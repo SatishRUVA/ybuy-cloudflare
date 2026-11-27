@@ -39,6 +39,8 @@ function reset() {
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
+    cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
+    earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
     stripe: {
       sessions: new Map(), // id -> session
       customers: new Map(), // user id -> customer id
@@ -107,6 +109,12 @@ const MOCK_CONFIG = {
   maxRentalDays: 30,
   maxDeliveryFeeCents: 2500,
   protectionRateBps: 1000,
+  serviceFeeMinCents: 0,
+  protectionOffered: true,
+  protectionPricingMode: "rental_bps",
+  protectionItemValueBps: 300,
+  protectionMinCents: 500,
+  damageWaiverDeductibleCents: 5000,
   protectionCoverageCents: 15000,
   bookingHoldMinutes: 35,
 };
@@ -145,6 +153,7 @@ function listingDetail(id) {
       { path: `${l.id}/b`, alt: null },
     ],
     dailyRateCents: l.rate,
+    itemValueCents: 20000,
     totalUnits: l.units,
     discountTiers: MOCK_TIERS,
     handoff: {
@@ -1578,6 +1587,69 @@ const server = createServer(async (req, res) => {
       state.dash.set(b.userId, b);
       return json(res, 200, { ok: true });
     }
+    // ---------------- Paid cancellations and owner earnings (Phase 9b). Stand-ins; the real tiers, fees
+    // and buckets are covered by supabase/tests/cancellation, owner-cancel and earnings. ----
+    if (p === "/__mock/cancel") {
+      const b = body();
+      state.cancel.set(b.bookingId, { quote: b.quote, ownerRow: b.ownerRow ?? null, nextTier: b.nextTier ?? null });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/cancel/advance") {
+      // The policy moves on (e.g. the clock passed a tier boundary) before the user confirms.
+      const c = state.cancel.get(body().bookingId);
+      if (c?.nextTier) c.quote = { ...c.quote, ...c.nextTier };
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/earnings") {
+      const b = body();
+      state.earnings.set(b.userId, { summary: b.summary, pages: b.pages ?? {} });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/booking_cancel_quote" || p === "/rest/v1/rpc/booking_cancel_paid") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const c = state.cancel.get(a.target);
+      if (!c) return json(res, 400, { code: "P0001", message: "booking_not_found" });
+      if (c.cancelled) return json(res, 400, { code: "P0001", message: "already_cancelled" });
+      if (p.endsWith("booking_cancel_quote")) return json(res, 200, c.quote);
+      if (a.p_expected_tier !== c.quote.tier) {
+        return json(res, 400, { code: "P0001", message: "tier_changed", details: JSON.stringify({ tier: c.quote.tier }) });
+      }
+      c.cancelled = true;
+      for (const d of state.dash.values()) {
+        if (d.details?.[a.target]) d.details[a.target] = { ...d.details[a.target], status: "cancelled", nextAction: "none" };
+      }
+      if (c.ownerRow) c.ownerRow = { ...c.ownerRow, status: "cancelled" };
+      return json(res, 200, {
+        status: "cancelled", tier: c.quote.tier, refundCents: c.quote.refundCents,
+        ownerFeeCents: c.quote.role === "owner" ? (c.quote.ownerFeeCents ?? 0) : null,
+        listingsPaused: false, refund: null,
+      });
+    }
+    if (p === "/rest/v1/bookings" && req.method === "GET") {
+      // Owner side of /bookings/[id] (owner-view.tsx): ?id=eq.<uuid>, maybeSingle.
+      const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
+      const row = state.cancel.get(id)?.ownerRow ?? null;
+      const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+      if (wantsObject) return row ? json(res, 200, row) : json(res, 406, { code: "PGRST116", message: "no rows" });
+      return json(res, 200, row ? [row] : []);
+    }
+    if (p === "/rest/v1/rpc/owner_earnings_summary" || p === "/rest/v1/rpc/owner_earnings_bookings") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const e = state.earnings.get(user.id);
+      if (!e) return json(res, 400, { code: "P0001", message: "no earnings fixture" });
+      if (p.endsWith("summary")) return json(res, 200, e.summary);
+      const a = body();
+      const pg = e.pages[a.p_tab] ?? { total: 0, rows: [] };
+      const per = 10;
+      const page = a.p_page ?? 1;
+      return json(res, 200, {
+        tab: a.p_tab, page, pageSize: per, total: pg.rows.length,
+        rows: pg.rows.slice((page - 1) * per, page * per), deductions: e.deductions ?? pg.deductions ?? [],
+      });
+    }
     if (p.startsWith("/rest/v1/rpc/dashboard_") || p === "/rest/v1/rpc/get_renter_booking_detail") {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
@@ -1619,6 +1691,7 @@ const server = createServer(async (req, res) => {
           listingsByStatus: by,
           auctionsRunning: (d.ownerAuctions ?? []).filter((x) => x.phase === "live").length,
           pendingEarningsCents: d.pendingEarningsCents ?? 0,
+          earningsNote: d.earningsNote ?? "Payouts start once enabled",
         });
       }
       if (name === "dashboard_badges") return json(res, 200, d.badges ?? { renting: 0, owning: 0 });

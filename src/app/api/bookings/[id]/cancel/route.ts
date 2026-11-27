@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
+import { cancelPaid } from "@/lib/payments/cancel-route";
 import { expireCheckoutSession } from "@/lib/payments/events";
 import { CheckoutContextSchema } from "@/lib/payments/schema";
 import { getStripe } from "@/lib/payments/stripe";
@@ -14,10 +15,14 @@ const json = (body: unknown, status = 200) =>
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/bookings/:id/cancel → the renter cancels their unpaid booking (releases the hold) and
- * its open Checkout Session is expired at Stripe. If the session can't be expired now,
- * reconciliation retries; a payment that still lands is refunded automatically.
- * 200 { status: "cancelled" } · 401 · 409 not_cancellable
+ * POST /api/bookings/:id/cancel
+ * - No body: the renter cancels their unpaid booking (releases the hold) and its open Checkout
+ *   Session is expired at Stripe. If the session can't be expired now, reconciliation retries; a
+ *   payment that still lands is refunded automatically.
+ * - { expectedTier, reason? } (Phase 9b): the renter cancels a paid booking under the
+ *   cancellation policy (see GET cancel-quote); the refund is sent right away.
+ * 200 { status: "cancelled", ... } · 400 · 401 · 404 · 409 not_cancellable | already_cancelled |
+ * auction_not_cancellable | tier_changed
  */
 export async function POST(request: Request, { params }: Ctx) {
   const { id } = await params;
@@ -30,6 +35,11 @@ export async function POST(request: Request, { params }: Ctx) {
     data: { user },
   } = await reader.auth.getUser();
   if (!user) return json({ error: "unauthorized", message: "Sign in to change this booking." }, 401);
+
+  const body: unknown = await request.json().catch(() => null);
+  if (body && typeof body === "object" && "expectedTier" in body) {
+    return cancelPaid(request, reader, id, body, { reasonRequired: false });
+  }
 
   // RLS-bound: renters can cancel only their own unpaid, unexpired booking.
   const { data: cancelled, error } = await reader.rpc("cancel_booking", { target: id });

@@ -182,6 +182,7 @@ async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
         paymentIntentId: result.paymentIntentId,
         bookingId: result.bookingId,
         amountCents: result.amountCents ?? 0,
+        stripeKey: result.refundStripeKey,
       });
     }
     if (result.outcome === "confirmed" || result.outcome === "refund_required") {
@@ -201,14 +202,15 @@ const stripeCode = (err: unknown) =>
 
 /**
  * Sends one queued refund (payment_refunds row) for its amount. A payment can have several
- * refunds (one per reason), so the Stripe idempotency key is the row: `refund:<row id>`.
+ * refunds (one per reason), so the Stripe idempotency key is the row: `refund:<row id>`. Rows
+ * queued before the 9a migration keep their original key, `refund:<payment intent>` (`stripeKey`).
  * The row id is also in the refund's metadata so refund.* events find it. Idempotent.
  */
 export const refundKey = (refundId: string) => `refund:${refundId}`;
 
 export async function refundPayment(
   deps: PaymentDeps,
-  r: { refundId: string; paymentIntentId: string; bookingId: string; amountCents: number },
+  r: { refundId: string; paymentIntentId: string; bookingId: string; amountCents: number; stripeKey?: string | null },
 ): Promise<boolean> {
   try {
     const refund = await deps.stripe.refunds.create(
@@ -218,7 +220,7 @@ export async function refundPayment(
         reason: "requested_by_customer",
         metadata: { booking_id: r.bookingId, payment_refund_id: r.refundId },
       },
-      { idempotencyKey: refundKey(r.refundId) },
+      { idempotencyKey: r.stripeKey || refundKey(r.refundId) },
     );
     const ok = refund.status !== "failed" && refund.status !== "canceled";
     await deps.db.rpc("record_refund_result_by_id", {

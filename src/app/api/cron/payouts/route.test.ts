@@ -6,7 +6,7 @@ const rpc = vi.fn();
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 const stripe = {
   charges: { retrieve: vi.fn() },
-  transfers: { create: vi.fn(), list: vi.fn() },
+  transfers: { create: vi.fn(), list: vi.fn(), createReversal: vi.fn() },
   paymentIntents: { retrieve: vi.fn() },
   balanceTransactions: { retrieve: vi.fn() },
 };
@@ -31,7 +31,10 @@ const call = (auth?: string) =>
   POST(new Request("http://x.test/api/cron/payouts", { method: "POST", headers: auth ? { authorization: auth } : {} }));
 
 const db = (data: Record<string, unknown>) =>
-  rpc.mockImplementation(async (fn: string) => ({ data: data[fn] ?? { outcome: "transferred" }, error: null }));
+  rpc.mockImplementation(async (fn: string) => ({
+    data: data[fn] ?? (fn === "claim_due_reversals" ? [] : { outcome: "transferred" }),
+    error: null,
+  }));
 
 const empty = async function* () {};
 
@@ -113,4 +116,32 @@ it("backfills a missing charge fee", async () => {
 it("500 when the database fails", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
   expect((await call("Bearer cron_secret_value")).status).toBe(500);
+});
+
+it("sends queued reversals with a stable key and records the transfer's new amount_reversed", async () => {
+  const REV = { id: "90000000-0000-4000-8000-000000000001", transferId: "tr_1", bookingId: BOOKING, amountCents: 300 };
+  db({ claim_due_transfers: [], claim_due_reversals: [REV], payout_reconcile_candidates: none });
+  stripe.transfers.createReversal.mockResolvedValue({ id: "trr_1", transfer: { id: "tr_1", amount_reversed: 300 } });
+  const res = await call("Bearer cron_secret_value");
+  expect(await res.json()).toMatchObject({ reversed: 1, errors: 0 });
+  expect(stripe.transfers.createReversal).toHaveBeenCalledWith(
+    "tr_1",
+    expect.objectContaining({ amount: 300, expand: ["transfer"] }),
+    { idempotencyKey: `reversal:${REV.id}` },
+  );
+  expect(rpc).toHaveBeenCalledWith("record_reversal_result", {
+    p_id: REV.id,
+    p_reversal_id: "trr_1",
+    p_ok: true,
+    p_error: null,
+    p_amount_reversed: 300,
+  });
+});
+
+it("a reversal with no answer from Stripe is left for the next run", async () => {
+  const REV = { id: "90000000-0000-4000-8000-000000000002", transferId: "tr_1", bookingId: BOOKING, amountCents: 300 };
+  db({ claim_due_transfers: [], claim_due_reversals: [REV], payout_reconcile_candidates: none });
+  stripe.transfers.createReversal.mockRejectedValue(Object.assign(new Error("down"), { type: "StripeConnectionError" }));
+  expect(await (await call("Bearer cron_secret_value")).json()).toMatchObject({ reversed: 0, deferred: 1 });
+  expect(rpc).not.toHaveBeenCalledWith("record_reversal_result", expect.anything());
 });

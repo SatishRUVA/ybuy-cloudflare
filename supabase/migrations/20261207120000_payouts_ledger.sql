@@ -125,7 +125,10 @@ alter table public.payment_refunds
   add column idempotency_key text,
   add column parts jsonb not null default '{}'::jsonb,
   add column owner_cents integer not null default 0 check (owner_cents >= 0),
-  add column actor text not null default 'system';
+  add column actor text not null default 'system',
+  -- Stripe idempotency key. Rows from before this migration keep the key they were (maybe) already
+  -- sent with, refund:<payment intent>; new rows use refund:<row id>.
+  add column stripe_key text;
 alter table public.payment_refunds drop constraint if exists payment_refunds_status_check;
 alter table public.payment_refunds add constraint payment_refunds_status_check
   check (status in ('pending', 'created', 'failed'));
@@ -141,6 +144,7 @@ $$;
 
 update public.payment_refunds r
    set idempotency_key = public.payment_refund_key(r.booking_id, r.reason, r.payment_intent_id),
+       stripe_key = 'refund:' || r.payment_intent_id,
        owner_cents = coalesce((
          select least(p.owner_share_cents, case
                   when r.reason in ('owner_no_show', 'amount_mismatch', 'duplicate_payment', 'booking_not_pending')
@@ -158,6 +162,7 @@ returns trigger language plpgsql set search_path = '' as $$
 begin
   new.idempotency_key := coalesce(new.idempotency_key,
                                   public.payment_refund_key(new.booking_id, new.reason, new.payment_intent_id));
+  new.stripe_key := coalesce(new.stripe_key, 'refund:' || new.id);
   return new;
 end;
 $$;
@@ -166,6 +171,8 @@ create trigger payment_refunds_defaults before insert on public.payment_refunds
 
 alter table public.payment_refunds alter column idempotency_key set not null;
 alter table public.payment_refunds add constraint payment_refunds_idempotency_key_key unique (idempotency_key);
+alter table public.payment_refunds alter column stripe_key set not null;
+alter table public.payment_refunds add constraint payment_refunds_stripe_key_key unique (stripe_key);
 
 update public.booking_payments p
    set refunded_cents = least(p.amount_cents, coalesce((select sum(r.amount_cents) from public.payment_refunds r
@@ -291,7 +298,7 @@ begin
   -- Reconciliation sends each refund row with its own key.
   src := pg_get_functiondef('public.payment_reconcile_candidates(integer)'::regprocedure);
   fixed := replace(src, 'jsonb_build_object(''paymentIntentId'', x.payment_intent_id,',
-                        'jsonb_build_object(''refundId'', x.id, ''idempotencyKey'', x.idempotency_key, ''paymentIntentId'', x.payment_intent_id,');
+                        'jsonb_build_object(''refundId'', x.id, ''idempotencyKey'', x.idempotency_key, ''stripeKey'', x.stripe_key, ''paymentIntentId'', x.payment_intent_id,');
   if fixed = src then raise exception 'payment_reconcile_candidates: patch not applied'; end if;
   execute fixed;
 
@@ -300,6 +307,8 @@ begin
   fixed := replace(src, '''paymentIntentId'', p_payment_intent, ''amountCents'', p_amount_cents);',
                         '''paymentIntentId'', p_payment_intent, ''amountCents'', p_amount_cents, '
                         || '''refundId'', (select r.id from public.payment_refunds r where r.payment_intent_id = p_payment_intent '
+                        || 'and r.booking_id = b.id order by r.created_at limit 1), '
+                        || '''refundStripeKey'', (select r.stripe_key from public.payment_refunds r where r.payment_intent_id = p_payment_intent '
                         || 'and r.booking_id = b.id order by r.created_at limit 1));');
   if fixed = src then raise exception 'payment_session_completed: patch not applied'; end if;
   execute fixed;

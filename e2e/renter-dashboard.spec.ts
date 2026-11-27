@@ -129,7 +129,7 @@ test("tabs show bookings, saved and bids with the right cards", async ({ page, r
   await expect(paid).toContainText("Mar 10 – Mar 12");
   await expect(paid).toContainText("Pickup");
   await expect(paid).toContainText("$58.90");
-  await expect(paid).toContainText("Need to cancel? Contact support.");
+  await expect(paid).toContainText("Need to cancel? Open the booking.");
   await expect(paid.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
 
   const pending = page.getByRole("article", { name: "Folding tables 2" });
@@ -187,7 +187,7 @@ test("booking detail: breakdown, hold note and the pickup address when paid", as
   await expect(lines).toContainText("$58.90");
   await expect(page.getByTestId("hold-note")).toContainText("$150.00");
   await expect(page.getByTestId("pickup-address")).toContainText("742 Evergreen Terrace");
-  await expect(page.getByTestId("cancel-help")).toContainText("Need to cancel? Contact support.");
+  await expect(page.getByTestId("cancel-open")).toBeVisible();
   await expectNoA11yViolations(page);
 });
 
@@ -212,6 +212,7 @@ test("booking detail hides the exact address until paid and offers payment", asy
   await expect(page.locator("body")).not.toContainText("Evergreen");
   await expect(page.getByRole("button", { name: "Continue to payment" })).toBeVisible();
   await expect(page.getByTestId("cancel-help")).toHaveCount(0);
+  await expect(page.getByTestId("cancel-open")).toHaveCount(0);
   // A booking that isn't the caller's is "not found" (streamed, so the status line is already 200).
   await page.goto(`/bookings/${uid(99)}`);
   await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();

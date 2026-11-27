@@ -176,6 +176,8 @@ export const OwnerSummarySchema = z.object({
   }),
   auctionsRunning: z.number().int(),
   pendingEarningsCents: z.number().int(),
+  /** Server copy under the earnings tile (Phase 9b). */
+  earningsNote: z.string().optional(),
 });
 export type OwnerSummary = z.infer<typeof OwnerSummarySchema>;
 

@@ -117,3 +117,45 @@ export async function findOrResendTransfer(
     return classifyTransferError(err);
   }
 }
+
+/** A queued transfer reversal (Phase 9b): an owner-share refund after the share was sent. */
+export const ReversalItemSchema = z.object({
+  id: z.uuid(),
+  transferId: z.string(),
+  bookingId: z.uuid(),
+  amountCents: z.number().int().positive(),
+});
+export type ReversalItem = z.infer<typeof ReversalItemSchema>;
+
+export const reversalKey = (id: string) => `reversal:${id}`;
+
+export type ReversalOutcome =
+  | { status: "sent"; reversalId: string; amountReversed: number | null }
+  | { status: "unknown" | "retryable" | "fatal"; error: string };
+
+/**
+ * Reverses part of a sent transfer. The transfer comes back expanded so the database can record
+ * its new `amount_reversed` under the same ledger key as the transfer.reversed webhook.
+ */
+export async function sendReversal(stripe: Stripe, r: ReversalItem): Promise<ReversalOutcome> {
+  try {
+    const rev = await stripe.transfers.createReversal(
+      r.transferId,
+      {
+        amount: r.amountCents,
+        metadata: { transfer_reversal_id: r.id, booking_id: r.bookingId },
+        expand: ["transfer"],
+      },
+      { idempotencyKey: reversalKey(r.id) },
+    );
+    const tr = rev.transfer;
+    return {
+      status: "sent",
+      reversalId: rev.id,
+      amountReversed: tr && typeof tr === "object" ? tr.amount_reversed : null,
+    };
+  } catch (err) {
+    const out = classifyTransferError(err);
+    return out.status === "sent" ? { status: "unknown", error: "unexpected" } : out;
+  }
+}

@@ -21,17 +21,28 @@ export const AMOUNTS = {
 
 const root = join(__dirname, "..", "..");
 
-export async function buildSnapshot(): Promise<File | Blob> {
+const migrationFiles = () =>
+  readdirSync(join(root, "migrations"))
+    .filter((f) => !f.includes("_extension_"))
+    .sort();
+
+/** Snapshot after every migration, or only those whose file name sorts before `opts.before`. */
+export async function buildSnapshot(opts: { before?: string } = {}): Promise<File | Blob> {
   const seed = new PGlite();
   await seed.exec(readFileSync(join(root, "tests", "supabase-shim.sql"), "utf8"));
-  for (const file of readdirSync(join(root, "migrations"))
-    .filter((f) => !f.includes("_extension_"))
-    .sort()) {
+  for (const file of migrationFiles().filter((f) => !opts.before || f < opts.before)) {
     await seed.exec(readFileSync(join(root, "migrations", file), "utf8"));
   }
   const snap = await seed.dumpDataDir("none");
   await seed.close();
   return snap;
+}
+
+/** Applies the migrations whose file name sorts at or after `from` (pairs with `before`). */
+export async function migrateFrom(db: PGlite, from: string) {
+  for (const file of migrationFiles().filter((f) => f >= from)) {
+    await db.exec(readFileSync(join(root, "migrations", file), "utf8"));
+  }
 }
 
 export type Db = {

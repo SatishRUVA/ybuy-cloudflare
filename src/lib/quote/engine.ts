@@ -29,7 +29,11 @@ import type {
  *    type it is firm: drop-off or return pickup = 1 trip, both ways = 2 trips minus the owner's
  *    round-trip discount (if any, rounded once on the two-trip amount). Never per unit or day.
  * 6. Installation is the owner's flat fee, once per booking, and needs a drop-off leg.
- *    Protection is `protection_rate_bps` of the rental after discount (off by default).
+ *    Protection (off by default) is offered only while `protection_offered` is on and the
+ *    declared item value is above the deductible. Price: `rental_bps` = protection_rate_bps of
+ *    the rental after discount; `item_value_bps` = max(protection_item_value_bps of the item
+ *    value, protection_min_cents).
+ * 6b. Service fee = max(service_fee_bps of the rental after discount, service_fee_min_cents).
  * 7. The refundable hold is returned separately and is never added to the total.
  *
  * DAYS: return date − pickup date, minimum 1. Nov 25 → Nov 26 is 1 day, a same-day return is
@@ -217,6 +221,15 @@ export function computeQuote(
     });
   }
 
+  const protectionAvailable =
+    config.protectionOffered && inputs.itemValueCents > config.damageWaiverDeductibleCents;
+  if (wantsProtection && !protectionAvailable) {
+    return fail(400, {
+      error: "protection_unavailable",
+      message: "Damage protection isn't available for this item.",
+    });
+  }
+
   // ---- Availability (server-decided; the UI only shows the result) ----
   if (inputs.blockedRanges.length > 0) {
     return fail(409, {
@@ -245,7 +258,8 @@ export function computeQuote(
   const tier = pickDiscountTier(inputs.discountTiers, days);
   const discountCents = tier ? applyBps(rentalCents, tier.percentOffBps) : 0;
   const discountedRentalCents = rentalCents - discountCents;
-  const serviceFeeCents = applyBps(discountedRentalCents, config.serviceFeeBps);
+  const serviceFeeBpsCents = applyBps(discountedRentalCents, config.serviceFeeBps);
+  const serviceFeeCents = Math.max(serviceFeeBpsCents, config.serviceFeeMinCents);
   const tripFee = deliveryFee ?? 0;
   const deliveryCents =
     req.handoff !== "delivery"
@@ -253,7 +267,10 @@ export function computeQuote(
       : deliveryType
         ? deliveryPrice(tripFee, deliveryType, inputs.roundTripDiscountBps)
         : tripFee;
-  const protectionOfferCents = applyBps(discountedRentalCents, config.protectionRateBps);
+  const protectionOfferCents =
+    config.protectionPricingMode === "item_value_bps"
+      ? Math.max(applyBps(inputs.itemValueCents, config.protectionItemValueBps), config.protectionMinCents)
+      : applyBps(discountedRentalCents, config.protectionRateBps);
   const protectionCents = wantsProtection ? protectionOfferCents : 0;
   const installationCents = wantsInstallation ? (inputs.installationFeeCents ?? 0) : 0;
 
@@ -289,7 +306,10 @@ export function computeQuote(
   lines.push({
     kind: "service_fee",
     label: "Service fee",
-    detail: `${formatBps(config.serviceFeeBps)} of the rental`,
+    detail:
+      serviceFeeCents > serviceFeeBpsCents
+        ? "Minimum service fee"
+        : `${formatBps(config.serviceFeeBps)} of the rental`,
     amountCents: serviceFeeCents,
     isFromPrice: false,
   });
@@ -325,7 +345,11 @@ export function computeQuote(
     lines.push({
       kind: "protection",
       label: "Damage protection",
-      detail: `${formatBps(config.protectionRateBps)} of the rental · covers up to ${formatCents(config.protectionCoverageCents)}`,
+      detail: `${
+        config.protectionPricingMode === "item_value_bps"
+          ? "Based on the declared item value"
+          : `${formatBps(config.protectionRateBps)} of the rental`
+      } · you pay at most ${formatCents(config.damageWaiverDeductibleCents)} per claim`,
       amountCents: protectionCents,
       isFromPrice: false,
     });
@@ -370,11 +394,23 @@ export function computeQuote(
       hold: { label: "Refundable hold", amountCents: config.holdAmountCents },
       unitsAvailable: inputs.unitsAvailable,
       extras: { deliveryType, installation: wantsInstallation, protection: wantsProtection },
+      protection: {
+        available: protectionAvailable,
+        priceCents: protectionAvailable ? protectionOfferCents : 0,
+        deductibleCents: config.damageWaiverDeductibleCents,
+        coverageCents: config.protectionCoverageCents,
+      },
+      liability: {
+        declaredValueCents: inputs.itemValueCents,
+        withoutProtectionMaxCents: inputs.itemValueCents,
+        withProtectionMaxCents: protectionAvailable
+          ? Math.min(inputs.itemValueCents, config.damageWaiverDeductibleCents)
+          : null,
+      },
       offers: {
-        protection: {
-          amountCents: protectionOfferCents,
-          coverageCents: config.protectionCoverageCents,
-        },
+        protection: protectionAvailable
+          ? { amountCents: protectionOfferCents, coverageCents: config.protectionCoverageCents }
+          : null,
         installation:
           inputs.installationOffered && inputs.installationFeeCents !== null
             ? { amountCents: inputs.installationFeeCents }

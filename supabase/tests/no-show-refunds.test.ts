@@ -140,7 +140,7 @@ describe("delivery bookings", () => {
       `update public.platform_config set tax_rate_bps = 700, tax_includes_protection = true,
          tax_includes_installation = true, tax_base = 'rental_service_fee_and_delivery'`,
     );
-    const row = `jsonb_populate_record(b, '{"delivery_cents":600,"installation_cents":300,"protection_cents":100,"tax_cents":77}'::jsonb)`;
+    const row = `jsonb_populate_record(b, '{"delivery_cents":600,"installation_cents":300,"protection_cents":100,"tax_cents":77,"tax_lines":null}'::jsonb)`;
     return t.one<Record<string, number>>(
       `select public.renter_no_show_refund(${row}) as r from public.bookings b where b.id = $1`,
       [id],
@@ -150,7 +150,8 @@ describe("delivery bookings", () => {
   it("renter no-show: owner keeps the drop-off, refunds the return leg, installation, protection and their tax", async () => {
     const r = await refundFor("both_ways");
     expect(r).toMatchObject({ protectionCents: 100, installationCents: 300, returnDeliveryCents: 300 });
-    // Tax on 100 + 300 + 300 at 7% = 49 (under the 77 tax paid).
+    // Phase 9b: tax per refunded part from the tax lines (protection 7, installation 21, half of
+    // delivery's 42) = 49, under the 77 tax paid.
     expect(r.taxCents).toBe(49);
     expect(r.totalCents).toBe(100 + 300 + 300 + 49);
   });
