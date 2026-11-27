@@ -1,0 +1,384 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Review Booking (Delivery)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col pb-28 lg:pb-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage-desktop/HomepageDesktop.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../04-review-booking-pickup-desktop/ReviewBookingPickupDesktop.html" class="text-label-md text-primary hover:underline min-h-[44px] px-2 inline-flex items-center">Switch to Pickup</a>
+        <a href="../13-notifications-desktop/NotificationsDesktop.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+    <!-- Left Column -->
+    <div class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- Item Summary -->
+      <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDab_GGxvhfsBaSl3ToqBFp_6CMSjUTN8e_Y33O7DAhSzIPNjuLAMhD7fPugjgvvnVL1_YcjIM7O5ghR10YBNk2gCqJPzUC0xwJsw7OkdWS7uNltEPSDrm3qYl9CTzsheNG3xa6Bw2_RNtfw1iPCYoix4iOkDiCc56CQsfZP_t7rYzxqjsY4tHaDS0qv3ovLMVVz-a7dqk7_jCZMgeabmj-2o2gLgbWogMYnAfOgTaqYabbKREvk2reIl66" alt="Round Wooden Coffee Table" class="w-16 h-16 rounded-lg object-cover shrink-0">
+          <div>
+            <h2 class="font-title text-title-md text-on-surface">Round Wooden Coffee Table</h2>
+            <p class="text-body-md text-on-surface-variant">Nov 28 – Nov 29 · 3 units</p>
+          </div>
+        </div>
+        <a href="../03-listing-detail/ListingDetail.html" class="min-h-[44px] px-3 inline-flex items-center text-label-lg text-primary hover:underline">Change</a>
+      </section>
+
+      <!-- Delivery Always Both Ways -->
+      <section class="flex flex-col gap-3">
+        <h2 class="font-headline text-headline-md text-on-surface">Round-trip delivery</h2>
+        <div class="bg-secondary-container border-2 border-primary rounded-xl p-4 flex items-center justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-title text-title-md text-on-secondary-container">Both ways included</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-lowest text-primary text-label-sm font-semibold">Drop-off + return pickup</span>
+            </div>
+            <span class="text-body-md text-on-surface-variant">Owner delivers to your address and picks up at the end of your rental.</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-price text-price-md tabular-nums text-on-secondary-container">+$3.50</span>
+            <span class="material-symbols-outlined text-primary text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Delivery Address Form -->
+      <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+        <h2 class="font-title text-title-lg text-on-surface">Delivery address</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="sm:col-span-2 flex flex-col gap-1.5">
+            <span class="text-label-md text-on-surface">Street address</span>
+            <input type="text" value="4812 Dodge St" class="min-h-[48px] px-4 py-2.5 rounded-md bg-surface-container-low border border-outline-variant text-body-lg text-on-surface focus:bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-label-md text-on-surface">Apt / Suite (optional)</span>
+            <input type="text" placeholder="Apt 2B" class="min-h-[48px] px-4 py-2.5 rounded-md bg-surface-container-low border border-outline-variant text-body-lg text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-label-md text-on-surface">ZIP code</span>
+            <input type="text" value="68132" inputmode="numeric" class="min-h-[48px] px-4 py-2.5 rounded-md bg-surface-container-low border border-outline-variant text-body-lg text-on-surface tabular-nums">
+          </label>
+        </div>
+      </section>
+
+      <!-- Guaranteed Time Windows -->
+      <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-5">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">Guaranteed time windows</h2>
+          <p class="text-body-md text-on-surface-variant mt-1">The owner will arrive within your window. If they miss it, you get a full refund of delivery and installation fees.</p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="text-label-md text-on-surface">Drop-off window · Nov 28</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" disabled class="min-h-[48px] px-2 py-2 rounded-md bg-surface-container-high border border-outline-variant text-label-md text-on-surface cursor-not-allowed flex flex-col items-center justify-center">
+              <span>9am–12pm</span>
+              <span class="text-label-sm text-on-surface-variant">Full</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-2 py-2 rounded-md bg-secondary-container border-2 border-primary text-label-md text-on-secondary-container flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <span>12–3pm</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-2 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface hover:border-primary">
+              <span>3–6pm</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="text-label-md text-on-surface">Return pickup window · Nov 29</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="min-h-[48px] px-2 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface hover:border-primary">
+              <span>9am–12pm</span>
+            </button>
+            <button type="button" disabled class="min-h-[48px] px-2 py-2 rounded-md bg-surface-container-high border border-outline-variant text-label-md text-on-surface cursor-not-allowed flex flex-col items-center justify-center">
+              <span>12–3pm</span>
+              <span class="text-label-sm text-on-surface-variant">Full</span>
+            </button>
+            <button type="button" class="min-h-[48px] px-2 py-2 rounded-md bg-secondary-container border-2 border-primary text-label-md text-on-secondary-container flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <span>3–6pm</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Installation Card: Provided by the owner -->
+      <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-center justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-title text-title-md text-on-surface">Setup &amp; installation</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm">Provided by the owner</span>
+            <span class="text-label-md text-primary font-semibold tabular-nums">+$10.00</span>
+          </div>
+          <p class="text-body-md text-on-surface-variant">Claire will carry the tables inside, level the legs, and place them in your room.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer min-w-[52px] min-h-[44px] justify-end">
+          <input type="checkbox" id="installToggle" checked onchange="recalc()" class="sr-only peer" aria-label="Add owner installation for $10.00">
+          <div class="w-12 h-7 bg-surface-container-highest rounded-full peer peer-checked:bg-primary after:content-[&#39;&#39;] after:absolute after:top-[10px] after:right-[22px] peer-checked:after:translate-x-5 after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-transform"></div>
+        </label>
+      </section>
+
+      <!-- Optional Damage Protection -->
+      <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-center justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-title text-title-md text-on-surface">Damage protection</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">Optional</span>
+            <span class="text-label-md text-primary font-semibold tabular-nums">+$1.50</span>
+          </div>
+          <p class="text-body-md text-on-surface-variant">Covers accidental scratches or minor wear up to $150 during your rental.</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer min-w-[52px] min-h-[44px] justify-end">
+          <input type="checkbox" id="protectionToggleDel" onchange="recalc()" class="sr-only peer" aria-label="Add optional damage protection for $1.50">
+          <div class="w-12 h-7 bg-surface-container-highest rounded-full peer peer-checked:bg-primary after:content-[&#39;&#39;] after:absolute after:top-[10px] after:right-[22px] peer-checked:after:translate-x-5 after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-transform"></div>
+        </label>
+      </section>
+
+    </div>
+
+    <!-- Right Column: Sticky Price Summary -->
+    <aside class="lg:col-span-5 lg:sticky lg:top-24 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm flex flex-col gap-5">
+      <h2 class="font-headline text-headline-md text-on-surface">Price summary</h2>
+
+      <div class="flex flex-col gap-3 text-body-md">
+        <div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-on-surface">Rental · 3 units · 1 day</span>
+            <span class="font-price tabular-nums text-on-surface font-medium">$15.00</span>
+          </div>
+          <span class="text-label-sm text-on-surface-variant">$5.00 per unit per day</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Service fee</span>
+          <span class="font-price tabular-nums text-on-surface">$2.25</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Protection</span>
+          <span id="protectionLineDel" class="font-price tabular-nums text-on-surface">$0.00</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Delivery (Both ways)</span>
+          <span id="deliveryFeeLine" class="font-price tabular-nums text-on-surface">$3.50</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Installation</span>
+          <span id="installFeeLine" class="font-price tabular-nums text-on-surface">$10.00</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Estimated tax</span>
+          <span class="font-price tabular-nums text-on-surface">$2.15</span>
+        </div>
+
+        <!-- YBuy Points Toggle inside Price Summary -->
+        <div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">stars</span>
+            <div>
+              <span class="text-label-md text-on-surface block">Use YBuy points</span>
+              <span class="text-label-sm text-on-surface-variant tabular-nums">420 pts available · -$4.20</span>
+            </div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer min-w-[52px] min-h-[44px] justify-end">
+            <input type="checkbox" id="pointsToggleDel" onchange="recalc()" class="sr-only peer" aria-label="Apply 420 YBuy points for $4.20 off">
+            <div class="w-12 h-7 bg-surface-container-highest rounded-full peer peer-checked:bg-primary after:content-[&#39;&#39;] after:absolute after:top-[10px] after:right-[22px] peer-checked:after:translate-x-5 after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-transform"></div>
+          </label>
+        </div>
+
+        <div id="pointsRowDel" class="hidden items-baseline justify-between text-primary">
+          <span>YBuy points (420 pts)</span>
+          <span class="font-price tabular-nums font-medium">-$4.20</span>
+        </div>
+        <div class="flex items-baseline justify-between pt-3 border-t border-outline-variant">
+          <span class="font-title text-title-lg text-on-surface">Due today</span>
+          <span id="dueTodayDel" class="font-price text-price-lg tabular-nums text-on-surface">$32.90</span>
+        </div>
+      </div>
+
+      <!-- Amber Hold Callout -->
+      <div class="p-4 rounded-lg bg-warning-container border border-warning/40 text-on-warning-container flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">shield</span>
+        <span class="text-label-md tabular-nums">Refundable hold $15.00 · not charged today</span>
+      </div>
+
+      <div class="hidden lg:flex flex-col gap-2">
+        <a href="../15-payment-checkout-desktop/PaymentCheckoutDesktop.html" class="w-full min-h-14 px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change inline-flex items-center justify-center">
+          Continue to payment
+        </a>
+        <p class="text-center text-label-sm text-on-surface-variant flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>
+          You&#39;ll pay on a secure Stripe page
+        </p>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- Mobile Sticky Bottom Bar -->
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant px-4 py-3 flex items-center justify-between gap-4 shadow-lg">
+    <div>
+      <span class="text-label-sm text-on-surface-variant block">Due today</span>
+      <span id="dueTodayDelMob" class="font-price text-price-lg tabular-nums text-on-surface">$32.90</span>
+    </div>
+    <a href="../15-payment-checkout-desktop/PaymentCheckoutDesktop.html" class="inline-flex items-center justify-center min-h-[52px] px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg shrink-0">
+      Continue to payment
+    </a>
+  </div>
+
+  <script>
+    function recalc() {
+      var inst = document.getElementById('installToggle').checked ? 10.00 : 0.00;
+      var prot = document.getElementById('protectionToggleDel').checked ? 1.50 : 0.00;
+      var pts = document.getElementById('pointsToggleDel').checked ? 4.20 : 0.00;
+      document.getElementById('installFeeLine').textContent = '$' + inst.toFixed(2);
+      document.getElementById('protectionLineDel').textContent = '$' + prot.toFixed(2);
+      var pointsRow = document.getElementById('pointsRowDel');
+      pointsRow.classList.toggle('hidden', pts === 0);
+      pointsRow.classList.toggle('flex', pts > 0);
+      var total = 15.00 + 2.25 + prot + 3.50 + inst + 2.15 - pts;
+      document.getElementById('dueTodayDel').textContent = '$' + total.toFixed(2);
+      document.getElementById('dueTodayDelMob').textContent = '$' + total.toFixed(2);
+    }
+  </script>
+
+
+</body></html>

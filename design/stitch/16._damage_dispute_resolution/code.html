@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Damage &amp; Dispute Resolution</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-24 md:pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 flex flex-col gap-6">
+    <div>
+      <a href="../12-handoff-pin/HandoffPin.html" class="inline-flex items-center gap-1 text-label-lg text-primary min-h-[44px]">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        <span>Back to handoff</span>
+      </a>
+      <h1 class="font-headline text-headline-md text-on-surface mt-1">Damage &amp; dispute resolution</h1>
+      <p class="text-body-md text-on-surface-variant">Compare pickup vs. return photos, upload evidence, and track hold resolution.</p>
+    </div>
+
+    <!-- Resolution State Switcher -->
+    <section class="bg-surface-container-low rounded-xl border border-outline-variant p-3 flex flex-wrap items-center gap-2">
+      <span class="text-label-sm text-on-surface-variant px-1">Case status:</span>
+      <button type="button" onclick="setCase(&#39;new&#39;)" id="cs-new" class="min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm">Report issue</button>
+      <button type="button" onclick="setCase(&#39;review&#39;)" id="cs-review" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Under review</button>
+      <button type="button" onclick="setCase(&#39;resolved&#39;)" id="cs-resolved" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Resolved</button>
+    </section>
+
+    <!-- Hold Status Banner -->
+    <div id="holdBanner" class="p-4 rounded-xl bg-warning-container border border-warning/40 text-on-warning-container flex items-start gap-3">
+      <span class="material-symbols-outlined text-[22px] shrink-0 mt-0.5" aria-hidden="true">shield</span>
+      <div>
+        <p id="holdTitle" class="font-title text-title-md">Security hold paused · $15.00</p>
+        <p id="holdSub" class="text-body-md">Hold remains authorized while YBuy reviews pickup and return photos (24-hour SLA).</p>
+      </div>
+    </div>
+
+    <!-- Pickup vs Return Comparison -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+      <h2 class="font-title text-title-lg text-on-surface">Pickup vs. return comparison</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col gap-1.5">
+          <div class="relative aspect-square rounded-lg overflow-hidden border border-outline-variant">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBtWeAFKzVvGfArWAYdBwsOXEPfLtOtsjQ1KfdDEyqresi6dngFPN1d6KZLjfB_WstPYVNpbmnBR3TURENHtePu2oZTiAWQSMZczIAwZikdJSmrkbkxfJv8y-WNVnB1gHKXqee5-1FjYXvs00ISCCnHlvjUW7Z-LYv74oD2LqRIJkMj4RFe-VWiCbPT0DqXtd-dJOnTU8Sm2wqoHuU_6qq07d4gNkMdqzYlKTE7wsnoyOdHs_urSPA-dfLN0kQ" alt="Pickup condition" class="w-full h-full object-cover">
+            <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container text-label-sm">Pickup</span>
+          </div>
+          <span class="text-label-sm text-on-surface-variant tabular-nums">Nov 28 · 12:18 PM</span>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <div class="relative aspect-square rounded-lg overflow-hidden border border-outline-variant">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD3hJqlS88XeqUjknUkw2PkXk0e0qyYQUiJn92KwBkFCpDG4ECVmSRjezPSSmIaf8OVjVWZDvJL6UMpzKoez7rUV13L2eYjx1HJR4XOmhrxTfCXn4XTlHTOWUB7PwOZrEZdDRTiaVDLRRfFw_E9u2WPUsze0yEs4jm66ej70Uou6Sw7GE-S5xL2gjGbPv8FlsVZaCN8UgyCCZ6Vek07JzmcuD0qdImJ1q2iq4Hclux-dVYPbCoMEr3faz08" alt="Return condition" class="w-full h-full object-cover">
+            <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-warning-container text-on-warning-container text-label-sm">Return</span>
+          </div>
+          <span class="text-label-sm text-on-surface-variant tabular-nums">Nov 29 · 4:10 PM</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Report Form -->
+    <section id="disputeForm" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+      <h2 class="font-title text-title-lg text-on-surface">Submit evidence</h2>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-md text-on-surface">Issue type</span>
+        <select class="min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">
+          <option>Surface scratch / scuff</option>
+          <option>Functional damage</option>
+          <option>Missing part or accessory</option>
+          <option>Late return / no-show</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-1.5">
+        <span class="text-label-md text-on-surface">Description</span>
+        <textarea rows="3" placeholder="Describe the issue and which unit is affected..." class="px-3.5 py-2.5 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"></textarea>
+      </label>
+
+      <div class="flex flex-col gap-2">
+        <span class="text-label-md text-on-surface">Evidence photos (<span id="evCount" class="tabular-nums">0</span> added)</span>
+        <div id="evPreview" class="flex flex-wrap gap-2"></div>
+        <div class="flex flex-wrap gap-2">
+          <input type="file" id="evCam" accept="image/*" capture="environment" class="hidden" onchange="addEv(this.files)">
+          <input type="file" id="evFile" accept="image/*" multiple class="hidden" onchange="addEv(this.files)">
+          <button type="button" onclick="document.getElementById(&#39;evCam&#39;).click()" class="min-h-[44px] px-4 py-2 rounded-md bg-secondary-container border border-primary/40 text-on-secondary-container text-label-md inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_camera</span>
+            <span>Take photo</span>
+          </button>
+          <button type="button" onclick="document.getElementById(&#39;evFile&#39;).click()" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-on-surface text-label-md inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>
+            <span>Upload files</span>
+          </button>
+        </div>
+      </div>
+
+      <button type="button" onclick="setCase(&#39;review&#39;)" class="w-full min-h-[52px] px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container">
+        Submit dispute for review
+      </button>
+    </section>
+
+    <!-- Resolution Timeline -->
+    <section id="timelineCard" class="hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex-col gap-4">
+      <h2 class="font-title text-title-lg text-on-surface">Case #DISP-3041 timeline</h2>
+      <ul class="flex flex-col gap-3 text-body-md">
+        <li class="flex items-center gap-2.5 text-primary font-medium">
+          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <span>1. Claim &amp; timestamped photos submitted</span>
+        </li>
+        <li class="flex items-center gap-2.5 text-primary font-medium">
+          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <span>2. Counterparty notified (24h response window)</span>
+        </li>
+        <li id="step3" class="flex items-center gap-2.5 text-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pending</span>
+          <span id="step3Text">3. YBuy specialist review in progress</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    var evTotal = 0;
+    function addEv(files) {
+      if (!files || !files.length) return;
+      var wrap = document.getElementById('evPreview');
+      Array.from(files).forEach(function(f) {
+        var img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.alt = 'Evidence photo';
+        img.className = 'w-16 h-16 rounded-lg object-cover border border-primary';
+        wrap.appendChild(img);
+        evTotal += 1;
+      });
+      document.getElementById('evCount').textContent = String(evTotal);
+    }
+
+    function setCase(sc) {
+      ['new', 'review', 'resolved'].forEach(function(k) {
+        document.getElementById('cs-' + k).className = k === sc
+          ? 'min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm'
+          : 'min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm';
+      });
+      document.getElementById('disputeForm').classList.toggle('hidden', sc !== 'new');
+      document.getElementById('timelineCard').classList.toggle('hidden', sc === 'new');
+      document.getElementById('timelineCard').classList.toggle('flex', sc !== 'new');
+      if (sc === 'resolved') {
+        document.getElementById('holdTitle').textContent = 'Resolved · $8.00 repair credit applied';
+        document.getElementById('holdSub').textContent = 'Remaining $7.00 of the $15.00 security hold has been released to Renter.';
+        document.getElementById('step3').className = 'flex items-center gap-2.5 text-primary font-medium';
+        document.getElementById('step3Text').textContent = '3. Resolved — $8.00 approved, $7.00 released';
+      } else {
+        document.getElementById('holdTitle').textContent = 'Security hold paused · $15.00';
+        document.getElementById('holdSub').textContent = 'Hold remains authorized while YBuy reviews pickup and return photos (24-hour SLA).';
+        document.getElementById('step3').className = 'flex items-center gap-2.5 text-on-surface-variant';
+        document.getElementById('step3Text').textContent = '3. YBuy specialist review in progress';
+      }
+    }
+  </script>
+
+
+</body></html>

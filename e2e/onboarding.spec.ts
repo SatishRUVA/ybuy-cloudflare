@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoA11yViolations } from "./a11y";
+import {
+  gotoHydrated,
+  lastEmail,
+  mockState,
+  resetMock,
+  setScenario,
+  signInWithEmailCode,
+  solidPng,
+} from "./helpers";
+
+test.beforeEach(async ({ request }) => {
+  await resetMock(request);
+});
+
+async function fillProfile(page: Page) {
+  await page.getByLabel("First name").fill("Claire");
+  await page.getByLabel("Last name").fill("Bennett");
+  await page.getByLabel("City").fill("Omaha");
+  await page.getByLabel("ZIP code").fill("68132");
+}
+
+function saveButton(page: Page) {
+  // Desktop renders it in the side panel, mobile in the sticky bar; exactly one is visible.
+  return page.getByRole("button", { name: "Save & enter YBuy" }).locator("visible=true");
+}
+
+test("onboarding page is accessible and shows the checks", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "a11y@example.com");
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Profile completeness" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  await expectNoA11yViolations(page);
+});
+
+test("validates each field and summarises errors", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "validate@example.com");
+  await expect(page).toHaveURL(/\/onboarding/);
+  await page.getByLabel("ZIP code").fill("68");
+  await saveButton(page).click();
+  await expect(page.getByText("Some details need attention")).toBeVisible();
+  await expect(page.getByText("Enter your first name.")).toBeVisible();
+  await expect(page.getByText("Enter a 5-digit ZIP code, like 68132.")).toBeVisible();
+  await expect(
+    page.getByText("Agree to the Terms of Service and Privacy Policy to continue."),
+  ).toBeVisible();
+  await expect(page.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("uploads a compressed profile photo and rejects bad files", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "photo@example.com");
+  await expect(page).toHaveURL(/\/onboarding/);
+  const input = page.locator('input[type="file"]');
+
+  await input.setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("hi"),
+  });
+  await expect(page.getByText("Use a JPG, PNG or WebP photo.")).toBeVisible();
+
+  await input.setInputFiles({
+    name: "tiny.png",
+    mimeType: "image/png",
+    buffer: solidPng(200, 200),
+  });
+  await expect(page.getByText("Choose a photo at least 320 × 320 pixels.")).toBeVisible();
+
+  await input.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: solidPng(1200, 800) });
+  await expect(page.getByText("Photo saved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+
+  const state = await mockState(request);
+  const [object] = state.objects;
+  expect(object).toMatch(/^avatars\/[0-9a-f-]+\/avatar-\d+\.(webp|jpg)$/);
+  expect(state.profiles[0]?.avatar_path).toBe(object?.replace("avatars/", ""));
+});
+
+test("completes onboarding, returns to the destination and wires the mode switch", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/owner");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fowner/);
+  await signInWithEmailCode(page, request, "finisher@example.com", "/owner");
+  await expect(page).toHaveURL(/\/onboarding\?next=%2Fowner$/);
+
+  // Not onboarded yet: protected pages send you back here.
+  await page.goto("/activity");
+  await expect(page).toHaveURL(/\/onboarding\?next=%2Factivity$/);
+
+  await fillProfile(page);
+  await page.getByLabel("I plan to use YBuy for").selectOption("both");
+  await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/activity$/);
+
+  // Renting → Owning persists on the profile and moves to the owner dashboard.
+  await gotoHydrated(page, "/activity");
+  const modes = page.getByRole("navigation", { name: "Account mode" });
+  await expect(modes.getByRole("link", { name: "Renting" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await modes.getByRole("link", { name: "Owning" }).click();
+  await expect(page).toHaveURL(/\/owner$/);
+  await expect(modes.getByRole("link", { name: "Owning" })).toHaveAttribute("aria-current", "page");
+  const state = await mockState(request);
+  expect(state.profiles[0]?.active_mode).toBe("owning");
+  expect(state.profiles[0]?.owner_enabled_at).not.toBeNull();
+  await expectNoA11yViolations(page);
+
+  // Mode survives a reload (real state, not the URL).
+  await page.reload();
+  await expect(
+    page.getByRole("navigation", { name: "Account mode" }).getByRole("link", { name: "Owning" }),
+  ).toHaveAttribute("aria-current", "page");
+  // Finished users don't see onboarding again.
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+});
+
+test("unverified provider email must be confirmed by email link before finishing", async ({
+  page,
+  request,
+}) => {
+  await setScenario(request, {
+    outcome: "unverified",
+    email: "fb-user@example.com",
+    name: "Fay Book",
+  });
+  await gotoHydrated(page, "/sign-in");
+  await page.getByRole("button", { name: "Continue with Facebook" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole("heading", { name: "Email verification" })).toBeVisible();
+
+  await fillProfile(page);
+  await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
+  await saveButton(page).click();
+  await expect(page.getByText("Confirm your email to finish")).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill("fay@example.com");
+  await page.getByRole("button", { name: "Send verification link" }).click();
+  await expect(page.getByText("Check your inbox")).toBeVisible();
+  const mail = await lastEmail(request, "fay@example.com");
+  expect(mail.type).toBe("email_change");
+  await page.goto(
+    `/auth/confirm?token_hash=${mail.token_hash}&type=email_change&next=%2Fonboarding`,
+  );
+  await expect(page).toHaveURL(/\/onboarding\?email_verified=1$/);
+  await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
+});

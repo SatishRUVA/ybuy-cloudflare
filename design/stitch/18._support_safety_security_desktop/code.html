@@ -1,0 +1,327 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Support, Safety &amp; Security</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.96) translateY(6px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 240ms cubic-bezier(0.2, 0, 0, 1); }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col pb-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage-desktop/HomepageDesktop.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../13-notifications-desktop/NotificationsDesktop.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-6 flex flex-col gap-6">
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="../11-account-desktop/AccountDesktop.html" class="inline-flex items-center gap-1 text-label-lg text-primary min-h-[44px]">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>Back to Account</span>
+        </a>
+        <span class="text-outline-variant">|</span>
+        <h1 class="font-headline text-headline-lg text-on-surface">Support, safety &amp; account security</h1>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">24/7 Omaha Trust &amp; Safety</span>
+    </div>
+
+    <div id="ticket-success" class="hidden animate-pop p-4 rounded-xl bg-success-container border-2 border-primary text-on-success-container items-center gap-3">
+      <span class="material-symbols-outlined text-[24px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+      <div>
+        <p class="font-title text-title-md">Support ticket #SUP-4092 submitted</p>
+        <p class="text-body-md">Our Omaha support team replies within 2 hours.</p>
+      </div>
+    </div>
+
+    <div id="report-success" class="hidden animate-pop p-4 rounded-xl bg-success-container border-2 border-primary text-on-success-container items-center gap-3">
+      <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">shield</span>
+      <div>
+        <p class="font-title text-title-md">Safety report received</p>
+        <p class="text-body-md">Trust &amp; Safety is reviewing this account. You will not be matched with them again.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Support & Ticket Tracker -->
+      <div class="lg:col-span-6 flex flex-col gap-5">
+        <form onsubmit="submitTicket(event)" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4" novalidate>
+          <h2 class="font-title text-title-md text-on-surface">Submit a support ticket</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="sup-topic" class="block text-label-md text-on-surface mb-1">Topic</label>
+              <select id="sup-topic" class="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-3 text-body-md">
+                <option>Payment or security hold</option>
+                <option>Pickup / delivery issue</option>
+                <option>Payout delay</option>
+                <option>Account or sign-in help</option>
+              </select>
+            </div>
+            <div>
+              <label for="sup-ref" class="block text-label-md text-on-surface mb-1">Booking ID</label>
+              <input id="sup-ref" type="text" value="#YB-84920" class="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-3 text-body-md tabular-nums">
+            </div>
+          </div>
+          <div>
+            <label for="sup-desc" class="block text-label-md text-on-surface mb-1">How can we help?</label>
+            <textarea id="sup-desc" rows="3" class="w-full rounded-md border border-outline-variant bg-surface p-3 text-body-md">Need help releasing the $15.00 hold after return.</textarea>
+            <p id="sup-err" class="hidden text-label-sm text-error mt-1">Please describe your issue.</p>
+          </div>
+          <button type="submit" class="w-full min-h-[48px] rounded-md bg-primary text-on-primary text-label-lg">Submit ticket</button>
+        </form>
+
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Your support tickets</h2>
+          <div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+            <div>
+              <p class="font-title text-label-lg text-on-surface">#SUP-4081 · Payout bank update</p>
+              <p class="text-label-sm text-on-surface-variant">Updated 2h ago · Assigned to Omaha Ops</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container text-label-sm">In progress</span>
+          </div>
+          <div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+            <div>
+              <p class="font-title text-label-lg text-on-surface">#SUP-3910 · Late return fee waived</p>
+              <p class="text-label-sm text-on-surface-variant">Closed May 2</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-success-container text-on-success-container text-label-sm">Resolved</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Safety + Account Security -->
+      <div class="lg:col-span-6 flex flex-col gap-5">
+        <form onsubmit="submitReport(event)" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Safety &amp; reporting</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="rep-target" class="block text-label-md text-on-surface mb-1">Neighbor or listing</label>
+              <input id="rep-target" type="text" value="Jake R. · Gas Generator" class="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-3 text-body-md">
+            </div>
+            <div>
+              <label for="rep-reason" class="block text-label-md text-on-surface mb-1">Reason</label>
+              <select id="rep-reason" class="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-3 text-body-md">
+                <option>Unsafe equipment</option>
+                <option>Off-platform payment</option>
+                <option>No-show at handoff</option>
+                <option>Harassment or spam</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="min-h-[44px] px-5 rounded-md bg-error text-on-primary text-label-md self-start">Submit safety report</button>
+
+          <div class="pt-3 border-t border-outline-variant">
+            <p class="text-label-md text-on-surface mb-2">Blocked neighbors</p>
+            <div id="blocked-row" class="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+              <div>
+                <p class="font-title text-label-lg text-on-surface">Jake R.</p>
+                <p class="text-label-sm text-on-surface-variant">Blocked Apr 18 · Cannot message or book</p>
+              </div>
+              <button type="button" onclick="document.getElementById(&#39;blocked-row&#39;).innerHTML=&#39;&lt;p class=\&#39;text-body-md text-on-surface-variant\&#39;&gt;No blocked neighbors.&lt;/p&gt;&#39;" class="min-h-[44px] px-4 rounded-md border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface">Unblock</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Account security &amp; sessions</h2>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+              <p class="font-title text-label-lg text-on-surface">Google</p>
+              <p class="text-label-sm text-primary mt-1">Connected</p>
+            </div>
+            <div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+              <p class="font-title text-label-lg text-on-surface">Apple</p>
+              <p class="text-label-sm text-primary mt-1">Connected</p>
+            </div>
+            <div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+              <p class="font-title text-label-lg text-on-surface">SMS Phone</p>
+              <p class="text-label-sm text-primary mt-1 tabular-nums">(402) 555-0194</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <p class="text-label-md text-on-surface">Active sessions</p>
+            <button type="button" onclick="document.getElementById(&#39;other-session&#39;).classList.add(&#39;hidden&#39;)" class="text-label-md text-primary min-h-[44px]">Sign out other devices</button>
+          </div>
+          <div class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between">
+            <span class="text-body-md text-on-surface">iPhone 15 Pro · Omaha, NE</span>
+            <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">This device</span>
+          </div>
+          <div id="other-session" class="p-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between">
+            <span class="text-body-md text-on-surface">MacBook Pro · Omaha, NE</span>
+            <span class="text-label-sm text-on-surface-variant">Chrome · Yesterday</span>
+          </div>
+
+          <div class="pt-3 border-t border-outline-variant flex items-center justify-between gap-3">
+            <div>
+              <p class="font-title text-label-lg text-error">Deactivate account</p>
+              <p class="text-label-sm text-on-surface-variant">Pauses listings after active bookings finish.</p>
+            </div>
+            <button type="button" onclick="document.getElementById(&#39;deact-confirm&#39;).classList.remove(&#39;hidden&#39;)" class="min-h-[44px] px-4 rounded-md border border-error text-error text-label-md shrink-0">Deactivate</button>
+          </div>
+          <div id="deact-confirm" class="hidden p-3 rounded-lg bg-error-container text-on-error-container text-label-md">
+            Deactivation confirmation sent to (402) 555-0194.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    function submitTicket(e) {
+      e.preventDefault();
+      var desc = document.getElementById('sup-desc').value.trim();
+      var err = document.getElementById('sup-err');
+      if (!desc) { err.classList.remove('hidden'); return; }
+      err.classList.add('hidden');
+      document.getElementById('ticket-success').classList.remove('hidden');
+      document.getElementById('ticket-success').classList.add('flex');
+    }
+    function submitReport(e) {
+      e.preventDefault();
+      document.getElementById('report-success').classList.remove('hidden');
+      document.getElementById('report-success').classList.add('flex');
+    }
+  </script>
+
+
+</body></html>

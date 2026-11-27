@@ -1,0 +1,199 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+const readerRpc = vi.fn();
+const writerRpc = vi.fn();
+const getUser = vi.fn();
+let reader: unknown;
+let writer: unknown;
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: async () => reader }));
+vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => writer }));
+
+import type { QuoteInputs } from "@/lib/quote/schema";
+import { POST } from "./route";
+
+const LISTING = "30000000-0000-4000-8000-000000000001";
+const RENTER = "00000000-0000-4000-8000-00000000000b";
+const BOOKING = "60000000-0000-4000-8000-000000000001";
+const SLOT_A = "50000000-0000-4000-8000-000000000001";
+const SLOT_B = "50000000-0000-4000-8000-000000000002";
+
+const inputs = (o: Partial<QuoteInputs> = {}): QuoteInputs => ({
+  listingId: LISTING,
+  dailyRateCents: 500,
+  totalUnits: 3,
+  unitsAvailable: 3,
+  discountTiers: [],
+  deliveryEnabled: true,
+  tripFeeCents: 1500,
+  roundTripDiscountBps: 1000,
+  installationOffered: true,
+  installationFeeCents: 1000,
+  deliveryZipCheck: { zip: "68132", known: true, withinRadius: true },
+  blockedRanges: [],
+  config: {
+    serviceFeeBps: 1000,
+    taxRateBps: 700,
+    taxBase: "rental_and_service_fee",
+    taxIncludesProtection: false,
+    taxIncludesInstallation: false,
+    holdAmountCents: 1500,
+    maxRentalDays: 30,
+    maxDeliveryFeeCents: 2500,
+    protectionRateBps: 1000,
+    protectionCoverageCents: 15000,
+    bookingHoldMinutes: 15,
+  },
+  ...o,
+});
+
+const pickup = {
+  listingId: LISTING,
+  startDate: "2027-03-10",
+  endDate: "2027-03-11",
+  quantity: 3,
+  handoff: "pickup",
+};
+const delivery = {
+  ...pickup,
+  handoff: "delivery",
+  installation: true,
+  delivery: {
+    type: "both_ways",
+    street: "4812 Dodge St",
+    zip: "68132",
+    dropOffSlotId: SLOT_A,
+    returnSlotId: SLOT_B,
+  },
+};
+
+async function post(body: unknown) {
+  const res = await POST(
+    new Request("http://x.test/api/bookings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+  return { status: res.status, json: await res.json() };
+}
+
+beforeEach(() => {
+  readerRpc.mockReset();
+  writerRpc.mockReset();
+  getUser.mockReset().mockResolvedValue({ data: { user: { id: RENTER } } });
+  reader = { rpc: readerRpc, auth: { getUser } };
+  writer = { rpc: writerRpc };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-03-01T15:00:00Z"));
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("POST /api/bookings", () => {
+  it("prices on the server and writes the quote amounts with the service role", async () => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    writerRpc.mockResolvedValueOnce({
+      data: { id: BOOKING, status: "pending_payment", expiresAt: "2027-03-01T15:15:00Z" },
+      error: null,
+    });
+    const res = await post(delivery);
+    expect(res.status).toBe(201);
+    expect(readerRpc).toHaveBeenCalledWith("get_quote_inputs", {
+      target: LISTING,
+      start_date: "2027-03-10",
+      end_date: "2027-03-11",
+      delivery_zip: "68132",
+    });
+    const [fn, args] = writerRpc.mock.calls[0]!;
+    expect(fn).toBe("create_booking");
+    expect(args).toMatchObject({
+      renter: RENTER,
+      target: LISTING,
+      quantity: 3,
+      handoff: "delivery",
+      installation: true,
+      protection: false,
+      delivery_type: "both_ways",
+      delivery_postal_code: "68132",
+      drop_off_slot: SLOT_A,
+      return_slot: SLOT_B,
+      amounts: {
+        rentalCents: 1500,
+        discountCents: 0,
+        serviceFeeCents: 150,
+        deliveryCents: 2700,
+        installationCents: 1000,
+        protectionCents: 0,
+        taxCents: 116,
+        totalCents: 5466,
+        holdCents: 1500,
+      },
+    });
+    expect(res.json.booking).toEqual({
+      id: BOOKING,
+      status: "pending_payment",
+      expiresAt: "2027-03-01T15:15:00Z",
+    });
+    expect(res.json.quote.total.amountCents).toBe(5466);
+  });
+
+  it("ignores client-sent prices (strict schema)", async () => {
+    const res = await post({ ...pickup, totalCents: 1 });
+    expect(res.status).toBe(400);
+    expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it("401 when signed out", async () => {
+    getUser.mockResolvedValueOnce({ data: { user: null } });
+    expect((await post(pickup)).status).toBe(401);
+    expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it("400 for delivery without an address", async () => {
+    const res = await post({ ...pickup, handoff: "delivery" });
+    expect(res).toMatchObject({ status: 400, json: { error: "address_required" } });
+  });
+
+  it("returns quote rejections without writing (outside the delivery area)", async () => {
+    readerRpc.mockResolvedValueOnce({
+      data: inputs({ deliveryZipCheck: { zip: "68132", known: true, withinRadius: false } }),
+      error: null,
+    });
+    const res = await post(delivery);
+    expect(res).toMatchObject({ status: 409, json: { error: "outside_delivery_area" } });
+    expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["own_listing", 403],
+    ["slot_full", 409],
+    ["insufficient_quantity", 409],
+    ["listing_not_found", 404],
+  ] as const)("maps create_booking %s to %i", async (code, status) => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    writerRpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        message: code,
+        details: code === "insufficient_quantity" ? '{"unitsAvailable": 1}' : null,
+      },
+    });
+    const res = await post(pickup);
+    expect(res.status).toBe(status);
+    expect(res.json.error).toBe(code);
+    if (code === "insufficient_quantity") expect(res.json.unitsAvailable).toBe(1);
+  });
+
+  it("502 on unexpected database errors, 503 without a service client", async () => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    writerRpc.mockResolvedValueOnce({ data: null, error: { message: "connection reset" } });
+    expect((await post(pickup)).status).toBe(502);
+    writer = null;
+    expect((await post(pickup)).status).toBe(503);
+  });
+});

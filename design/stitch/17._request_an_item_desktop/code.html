@@ -1,0 +1,611 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Request an Item</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.96) translateY(6px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 240ms cubic-bezier(0.2, 0, 0, 1); }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col pb-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <canvas id="confettiCanvas" class="pointer-events-none fixed inset-0 z-50 w-full h-full hidden"></canvas>
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage-desktop/HomepageDesktop.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../17-request-item-desktop/RequestItemDesktop.html" aria-current="page" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md bg-secondary-container text-on-secondary-container text-label-lg">Requests</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../13-notifications-desktop/NotificationsDesktop.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-6 flex flex-col gap-6">
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="font-headline text-headline-lg text-on-surface">Request an item · Omaha marketplace</h1>
+        <p class="text-body-md text-on-surface-variant mt-1">Can&#39;t find what you need? Tell us what you&#39;re looking for. Local owners may have it available.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="switchMode(&#39;wizard&#39;, this)" id="mode-wizard" class="mode-tab min-h-[44px] px-4 py-2 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-md">Create Request</button>
+        <button type="button" onclick="switchMode(&#39;myrequests&#39;, this)" id="mode-myrequests" class="mode-tab min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">My Requests (4)</button>
+        <button type="button" onclick="switchMode(&#39;compare&#39;, this)" id="mode-compare" class="mode-tab min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Compare Offers (2)</button>
+        <button type="button" onclick="switchMode(&#39;owner&#39;, this)" id="mode-owner" class="mode-tab min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Renter Requests (Owner)</button>
+      </div>
+    </div>
+
+    <!-- Edge & Error State Previewer -->
+    <div class="bg-surface-container-low rounded-xl border border-outline-variant p-3 flex flex-wrap items-center gap-2">
+      <span class="text-label-sm text-on-surface-variant px-2">Edge &amp; error states:</span>
+      <button type="button" onclick="showEdgeAlert(&#39;none&#39;)" class="min-h-10 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant text-label-sm text-on-surface">Normal</button>
+      <button type="button" onclick="showEdgeAlert(&#39;nomatch&#39;)" class="min-h-10 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant text-label-sm text-on-surface">No matching items</button>
+      <button type="button" onclick="showEdgeAlert(&#39;expired&#39;)" class="min-h-10 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant text-label-sm text-on-surface">Expired / Unavailable</button>
+      <button type="button" onclick="showEdgeAlert(&#39;duplicate&#39;)" class="min-h-10 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant text-label-sm text-on-surface">Duplicate / Upload fail</button>
+    </div>
+
+    <div id="edgeAlertBox" class="hidden animate-pop p-4 rounded-xl bg-warning-container border border-warning/60 text-on-warning-container flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <p id="edgeAlertTitle" class="font-title text-title-md"></p>
+        <p id="edgeAlertBody" class="text-body-md"></p>
+      </div>
+      <div class="flex gap-2">
+        <a href="../02-search-results-desktop/SearchResultsDesktop.html" class="min-h-10 px-4 py-1.5 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface inline-flex items-center">Explore marketplace</a>
+        <button type="button" onclick="showEdgeAlert(&#39;none&#39;)" class="min-h-10 px-4 py-1.5 rounded-md bg-primary text-on-primary text-label-md">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODE 1: TWO-COLUMN 5-STEP WIZARD           -->
+    <!-- ========================================== -->
+    <section id="view-wizard" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-7 flex flex-col gap-5">
+        <!-- Progress Bar -->
+        <div class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between text-label-md">
+            <span id="wizStepLabel" class="font-title text-on-surface">Step 1 of 5 · What are you looking for?</span>
+            <span id="wizStepPct" class="text-primary font-semibold tabular-nums">20%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+            <div id="wizProgressBar" class="h-full bg-primary transition-all duration-300" style="width: 20%;"></div>
+          </div>
+        </div>
+
+        <!-- Step 1 -->
+        <div id="wiz-step-1" class="wiz-step bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-lg text-on-surface">What are you looking for?</h2>
+          <div>
+            <label for="wItemName" class="block text-label-md text-on-surface mb-1">Item name <span class="text-error">*</span></label>
+            <input id="wItemName" type="text" value="10x10 Pop-Up Canopy Tent" oninput="suggestCategory(this.value)" placeholder="e.g., Carpet cleaner, 6ft ladder, DSLR" class="w-full min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-3.5 text-body-md text-on-surface focus:bg-surface-container-lowest focus:border-primary">
+            <p id="wItemHint" class="text-label-sm text-primary mt-1">Autocomplete: &#34;10x10 Pop-Up Canopy Tent&#34; → Suggested: Event &amp; Party Gear</p>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="wCategory" class="block text-label-md text-on-surface mb-1">Category (auto-suggested)</label>
+              <select id="wCategory" onchange="syncSummary()" class="w-full min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-3.5 text-body-md text-on-surface">
+                <option>Event &amp; Party Gear</option><option>Furniture</option><option>Tools &amp; Equipment</option><option>Outdoors &amp; Recreation</option><option>Kitchen &amp; Appliances</option><option>Cameras &amp; Electronics</option><option>Sports &amp; Fitness</option><option>Baby &amp; Kids</option><option>Other</option><option>Not sure</option>
+              </select>
+            </div>
+            <div>
+              <label for="wBrand" class="block text-label-md text-on-surface mb-1">Brand or model (optional)</label>
+              <input id="wBrand" type="text" value="Eurmax or Coleman 10x10" class="w-full min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-3.5 text-body-md text-on-surface">
+            </div>
+          </div>
+          <div>
+            <label for="wDesc" class="block text-label-md text-on-surface mb-1">Item description</label>
+            <textarea id="wDesc" rows="3" class="w-full rounded-md border border-outline-variant bg-surface-container-low p-3 text-body-md text-on-surface">Looking for a clean 10x10 straight-leg canopy tent with sandbags or stakes for a backyard graduation dinner.</textarea>
+          </div>
+          <div>
+            <span class="block text-label-md text-on-surface mb-1">Optional photo / reference image</span>
+            <div class="p-4 rounded-lg border-2 border-dashed border-outline-variant bg-surface-container-low flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBw0sZ7PKf2QvP9aJ6rQhrp0Tm7laYRgOYD-d_V-iCZzTloQPGGyTJxVwYQIwl7VpZ1cMHcfjDlE_bXuz9lMkWHrLsFLpfSMXqYrP8eUKUNkatv66cSYHzz-YuzUjMmElJvmZvYGEVIqZZ5khj8rhm_aKTyaqLi-l3B6quomO5RhVQz6rqcHs9i01uyiLIumKaqKN_PoDeNzkHSIWZi98cQh11TTkJQtJLUlmdfsJCReoqwbo" alt="Reference preview" class="w-12 h-12 rounded-md object-cover">
+                <div class="text-label-sm"><span class="text-on-surface font-medium block">canopy-ref.jpg</span><span class="text-on-surface-variant">Uploaded · Ready</span></div>
+              </div>
+              <button type="button" onclick="showEdgeAlert(&#39;duplicate&#39;)" class="min-h-10 px-3 rounded-md border border-outline-variant bg-surface-container-lowest text-label-sm text-on-surface">Upload new</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="wiz-step-2" class="wiz-step hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-lg text-on-surface">When do you need it?</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Start date</span><input type="date" id="wStartDate" value="2026-11-28" min="2026-11-26" max="2027-05-25" onchange="syncSummary()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums"></label>
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">End date</span><input type="date" id="wEndDate" value="2026-12-01" min="2026-11-27" max="2027-05-25" onchange="syncSummary()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums"></label>
+          </div>
+          <div id="wDurationBadge" class="px-3.5 py-2.5 rounded-lg bg-secondary-container text-on-secondary-container text-label-md tabular-nums">Rental duration: <strong>3 days</strong> (Max 30 days · 180-day horizon)</div>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Preferred pickup</span><select class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-label-md"><option>9:00 AM – 12:00 PM</option><option>12:00 PM – 3:00 PM</option></select></label>
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Preferred return</span><select class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-label-md"><option>3:00 PM – 6:00 PM</option><option>9:00 AM – 12:00 PM</option></select></label>
+          </div>
+          <label class="flex items-center justify-between min-h-[48px] p-3.5 rounded-lg bg-surface-container-low border border-outline-variant cursor-pointer"><span class="text-body-md text-on-surface">Flexible dates (±1–2 days)</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="wiz-step-3" class="wiz-step hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-lg text-on-surface">Where do you need it?</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">ZIP code</span><input type="text" id="wZip" value="68132" maxlength="5" oninput="validateZip()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums"></label>
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Search radius</span><select id="wRadius" onchange="syncSummary()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md"><option>5 miles</option><option selected>10 miles</option><option>25 miles</option><option>50 miles</option></select></label>
+          </div>
+          <p id="wZipErr" class="hidden text-label-sm text-error">Please enter a valid 5-digit ZIP code.</p>
+          <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">City &amp; neighborhood</span><input type="text" id="wCity" value="Omaha, NE · Dundee" oninput="syncSummary()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md"></label>
+        </div>
+
+        <!-- Step 4 -->
+        <div id="wiz-step-4" class="wiz-step hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-lg text-on-surface">Budget &amp; preferences</h2>
+          <div class="grid grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Daily budget (optional)</span><input type="text" id="wDailyBudget" value="$15/day" oninput="syncSummary()" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums"></label>
+            <label class="flex flex-col gap-1"><span class="text-label-md text-on-surface">Max total (optional)</span><input type="text" value="$45" class="min-h-[48px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums"></label>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <label class="flex flex-col gap-1"><span class="text-label-sm text-on-surface">Quantity</span><input type="number" id="wQty" value="1" min="1" max="5" onchange="syncSummary()" class="min-h-[44px] px-3 rounded-md bg-surface-container-low border border-outline-variant tabular-nums"></label>
+            <label class="flex flex-col gap-1"><span class="text-label-sm text-on-surface">Delivery pref.</span><select id="wDeliveryPref" onchange="syncSummary()" class="min-h-[44px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-label-md"><option selected>Flexible</option><option>Yes</option><option>No</option></select></label>
+            <label class="flex flex-col gap-1"><span class="text-label-sm text-on-surface">Open to bidding</span><select id="wBidPref" onchange="syncSummary()" class="min-h-[44px] px-3 rounded-md bg-surface-container-low border border-outline-variant text-label-md"><option selected>Yes</option><option>No</option></select></label>
+          </div>
+          <label class="flex items-center justify-between min-h-[44px] p-3 rounded-lg bg-surface-container-low border border-outline-variant cursor-pointer"><span class="text-body-md text-on-surface">Pickup acceptable</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+        </div>
+
+        <!-- Step 5 -->
+        <div id="wiz-step-5" class="wiz-step hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-3">
+          <h2 class="font-title text-title-lg text-on-surface">Notification preferences</h2>
+          <label class="flex items-center justify-between min-h-[44px] px-3.5 rounded-md bg-surface-container-low cursor-pointer"><span class="text-label-md">In-app notifications</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+          <label class="flex items-center justify-between min-h-[44px] px-3.5 rounded-md bg-surface-container-low cursor-pointer"><span class="text-label-md">Email notifications</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+          <label class="flex items-center justify-between min-h-[44px] px-3.5 rounded-md bg-surface-container-low cursor-pointer"><span class="text-label-md">Notify me when an owner responds</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+          <label class="flex items-center justify-between min-h-[44px] px-3.5 rounded-md bg-surface-container-low cursor-pointer"><span class="text-label-md">Notify me when a matching item becomes available</span><input type="checkbox" checked class="w-5 h-5 rounded border-outline text-primary"></label>
+        </div>
+
+        <!-- Submission Success -->
+        <div id="wiz-success" class="hidden animate-pop bg-surface-container-lowest rounded-xl border-2 border-primary p-6 flex flex-col gap-4 text-center items-center">
+          <div class="w-14 h-14 rounded-full bg-success-container text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[32px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span></div>
+          <div>
+            <h2 class="font-headline text-headline-md text-on-surface">Your request is live!</h2>
+            <p class="text-body-md text-on-surface-variant mt-1">We&#39;ll notify you when local owners find a match.</p>
+          </div>
+          <div class="w-full rounded-xl bg-surface-container-low border border-outline-variant p-4 text-left text-label-md grid grid-cols-2 gap-y-2">
+            <span class="text-on-surface-variant">Reference</span><strong class="text-right tabular-nums">#REQ-4821</strong>
+            <span class="text-on-surface-variant">Requested item</span><strong class="text-right">10x10 Pop-Up Canopy Tent</strong>
+            <span class="text-on-surface-variant">Dates &amp; Location</span><strong class="text-right tabular-nums">Nov 28 – Dec 1 · Omaha, NE</strong>
+            <span class="text-on-surface-variant">Status</span><strong class="text-right text-primary">Published · Matching (3 found)</strong>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button type="button" onclick="switchMode(&#39;myrequests&#39;, document.getElementById(&#39;mode-myrequests&#39;))" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md">View My Requests</button>
+            <a href="../02-search-results-desktop/SearchResultsDesktop.html" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-on-surface text-label-md inline-flex items-center">Explore Marketplace</a>
+            <button type="button" onclick="this.textContent=&#39;Link copied!&#39;" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-on-surface text-label-md">Share Request</button>
+          </div>
+        </div>
+
+        <!-- Desktop Wizard Nav -->
+        <div id="wizBottomBar" class="flex items-center justify-between gap-3">
+          <button type="button" id="wizBackBtn" onclick="moveStep(-1)" class="min-h-[48px] px-6 rounded-md border border-outline-variant bg-surface-container-lowest text-label-lg text-on-surface">Back</button>
+          <button type="button" id="wizNextBtn" onclick="moveStep(1)" class="min-h-[48px] px-8 rounded-md bg-primary text-on-primary text-label-lg">Continue</button>
+        </div>
+      </div>
+
+      <!-- Persistent Desktop Request Summary -->
+      <aside class="lg:col-span-5 lg:sticky lg:top-24 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm flex flex-col gap-4">
+        <h3 class="font-title text-title-lg text-on-surface">Request summary</h3>
+        <dl class="grid grid-cols-2 gap-y-2.5 text-label-md border-t border-outline-variant pt-4">
+          <dt class="text-on-surface-variant">Item name</dt><dd id="sumItem" class="text-right font-medium text-on-surface">10x10 Pop-Up Canopy Tent</dd>
+          <dt class="text-on-surface-variant">Category</dt><dd id="sumCat" class="text-right text-on-surface">Event &amp; Party Gear</dd>
+          <dt class="text-on-surface-variant">Rental dates</dt><dd id="sumDates" class="text-right tabular-nums text-on-surface">2026-11-28 – 2026-12-01 (3d)</dd>
+          <dt class="text-on-surface-variant">Location &amp; radius</dt><dd id="sumLoc" class="text-right text-on-surface">Omaha, NE · Dundee · 10 miles</dd>
+          <dt class="text-on-surface-variant">Estimated budget</dt><dd id="sumBudget" class="text-right tabular-nums text-on-surface">$15/day est.</dd>
+          <dt class="text-on-surface-variant">Qty / Delivery / Bid</dt><dd id="sumPrefs" class="text-right text-on-surface">1 · Flexible · Bid Yes</dd>
+        </dl>
+        <p class="text-label-sm text-on-surface-variant bg-surface-container-low p-3 rounded-md">Budget is an estimate only. Owners send actual daily rates you can compare before booking.</p>
+      </aside>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE 2: RENTER MY REQUESTS DASHBOARD       -->
+    <!-- ========================================== -->
+    <section id="view-myrequests" class="hidden flex-col gap-5">
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button type="button" onclick="filterMyReqs(&#39;all&#39;, this)" class="req-tab min-h-10 px-4 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-md">Active (2)</button>
+        <button type="button" onclick="filterMyReqs(&#39;responses&#39;, this)" class="req-tab min-h-10 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Responses (1)</button>
+        <button type="button" onclick="filterMyReqs(&#39;matched&#39;, this)" class="req-tab min-h-10 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Matched (1)</button>
+        <button type="button" onclick="filterMyReqs(&#39;expired&#39;, this)" class="req-tab min-h-10 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Expired (1)</button>
+        <button type="button" onclick="filterMyReqs(&#39;cancelled&#39;, this)" class="req-tab min-h-10 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Cancelled (1)</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <article data-req-cat="all responses" class="my-req-card bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-start gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBw0sZ7PKf2QvP9aJ6rQhrp0Tm7laYRgOYD-d_V-iCZzTloQPGGyTJxVwYQIwl7VpZ1cMHcfjDlE_bXuz9lMkWHrLsFLpfSMXqYrP8eUKUNkatv66cSYHzz-YuzUjMmElJvmZvYGEVIqZZ5khj8rhm_aKTyaqLi-l3B6quomO5RhVQz6rqcHs9i01uyiLIumKaqKN_PoDeNzkHSIWZi98cQh11TTkJQtJLUlmdfsJCReoqwbo" alt="10x10 Pop-Up Canopy Tent" class="w-16 h-16 rounded-lg object-cover shrink-0">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm font-medium">Offer received (2)</span>
+                <span class="text-label-sm text-on-surface-variant tabular-nums">#REQ-4821 · Exp Dec 3</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface mt-1">10x10 Pop-Up Canopy Tent</h3>
+              <p class="text-label-md text-on-surface-variant">Nov 28 – Dec 1 · Omaha, NE · Est. $15/day</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-3 border-t border-outline-variant">
+            <button type="button" onclick="switchMode(&#39;compare&#39;, document.getElementById(&#39;mode-compare&#39;))" class="min-h-10 px-4 py-1.5 rounded-md bg-primary text-on-primary text-label-sm">Compare offers (2)</button>
+            <button type="button" onclick="this.textContent=&#39;Extended +7 days&#39;" class="min-h-10 px-3 py-1.5 rounded-md border border-outline-variant text-label-sm text-on-surface">Extend</button>
+            <button type="button" onclick="switchMode(&#39;wizard&#39;, document.getElementById(&#39;mode-wizard&#39;))" class="min-h-10 px-3 py-1.5 rounded-md border border-outline-variant text-label-sm text-on-surface">Edit</button>
+            <button type="button" onclick="this.closest(&#39;article&#39;).querySelector(&#39;span&#39;).textContent=&#39;Cancelled&#39;" class="min-h-10 px-3 py-1.5 rounded-md border border-outline-variant text-label-sm text-error">Cancel</button>
+          </div>
+        </article>
+
+        <article data-req-cat="all matched" class="my-req-card bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-start gap-3.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBAPdC3DLcVU8QoESy2H8MfQddYMyEstNsgPNSRJwj5qoFsuR7b2R1VOboblu4hYM26FTMCzRu7AseIc-Uld3OKBc9pvl7vIEXjumMijjdH1etxtkjpx0ibV1UpSZtpkxxYQatuEnBw_aXRNEjCwJgkQbVPUYGzUpXl6fT-yP1_jUO7kAbMVZmwDKtb-kKfaRp2o_k6h7FxhSFE4G2TySVfdWcaoN-ip1V5_VaK0qW9wVXLURpbBBQGUIs" alt="Outdoor Movie Projector" class="w-16 h-16 rounded-lg object-cover shrink-0">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-medium">Booking initiated</span>
+                <span class="text-label-sm text-on-surface-variant tabular-nums">#REQ-4790</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface mt-1">4K Outdoor Movie Projector</h3>
+              <p class="text-label-md text-on-surface-variant">Dec 5 – Dec 6 · Benson · Est. $22/day</p>
+            </div>
+          </div>
+          <div class="flex justify-end pt-3 border-t border-outline-variant mt-auto">
+            <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="min-h-10 px-4 py-1.5 rounded-md border border-outline-variant text-label-sm text-on-surface inline-flex items-center">View request &amp; listing</a>
+          </div>
+        </article>
+
+        <article data-req-cat="expired" class="my-req-card hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-center justify-between gap-3">
+          <div><span class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-label-sm">Expired</span><h3 class="font-title text-title-md text-on-surface mt-1">Tile Wet Saw · #REQ-4612</h3><p class="text-label-sm text-on-surface-variant">Expired Nov 20 after 7-day window</p></div>
+          <button type="button" onclick="this.textContent=&#39;Extended +7 days&#39;" class="min-h-10 px-4 py-1.5 rounded-md bg-primary text-on-primary text-label-sm">Extend</button>
+        </article>
+
+        <article data-req-cat="cancelled" class="my-req-card hidden bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-center justify-between gap-3">
+          <div><span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-label-sm">Cancelled</span><h3 class="font-title text-title-md text-on-surface mt-1">Portable Generator · #REQ-4580</h3><p class="text-label-sm text-on-surface-variant">Cancelled by you on Nov 18</p></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE 3: SIDE-BY-SIDE OFFER COMPARISON      -->
+    <!-- ========================================== -->
+    <section id="view-compare" class="hidden flex-col gap-5">
+      <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant text-body-md text-on-surface-variant">
+        Comparing 2 owner offers for <strong>10x10 Pop-Up Canopy Tent (#REQ-4821)</strong>. Accepting an offer does <strong>not</strong> charge your card — you&#39;ll confirm availability and pay via Stripe on the next screen.
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <article class="bg-surface-container-lowest rounded-xl border-2 border-primary p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDoWEqzc_cZlScDmk2E6kMEX89a0R6ZpOGYOhYDX15w_Ckg5VzWp6r2lLaiTj3W8Q0dNkvFlC9XT0CIUgkFKupGoipcJtsuqT798XKQbo2YShfOYdpLLo87pbm1zv1a0TCs06ctF-M6_qIgZrY--VAbORtsaSWqXqBNY-Io05SA6aeB04VRCbUi7HwkF3Y72hkgxSLgVkMUTtrmktK-Ds1dtKPnUutZ7jzMLV3d2QptV_I5s_jd0Q" alt="Marcus T." class="w-11 h-11 rounded-full object-cover">
+              <div><p class="font-title text-label-lg text-on-surface">Marcus T. · Dundee</p><p class="text-label-sm text-on-surface-variant">★ 4.9 (28 reviews) · Like new</p></div>
+            </div>
+            <div class="text-right tabular-nums"><p class="font-title text-title-lg text-primary">$12.00/day</p><p class="text-label-sm text-on-surface-variant">1 unit avail.</p></div>
+          </div>
+          <div class="flex items-center gap-3 p-3 rounded-lg bg-surface-container-low">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBw0sZ7PKf2QvP9aJ6rQhrp0Tm7laYRgOYD-d_V-iCZzTloQPGGyTJxVwYQIwl7VpZ1cMHcfjDlE_bXuz9lMkWHrLsFLpfSMXqYrP8eUKUNkatv66cSYHzz-YuzUjMmElJvmZvYGEVIqZZ5khj8rhm_aKTyaqLi-l3B6quomO5RhVQz6rqcHs9i01uyiLIumKaqKN_PoDeNzkHSIWZi98cQh11TTkJQtJLUlmdfsJCReoqwbo" alt="REI Canopy" class="w-16 h-16 rounded-md object-cover shrink-0">
+            <div class="text-label-md"><p class="font-title text-on-surface">REI Half Dome + 10x10 Canopy</p><p class="text-on-surface-variant">&#34;Available Nov 28–Dec 1. Instant delivery included.&#34;</p></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-label-sm tabular-nums bg-surface-container-low p-3 rounded-lg">
+            <div><span class="text-on-surface-variant block">Est. rental (3d)</span><strong>$36.00</strong></div>
+            <div><span class="text-on-surface-variant block">Service fee</span><strong>$5.40</strong></div>
+            <div><span class="text-on-surface-variant block">Delivery fee</span><strong>$2.00</strong></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-auto">
+            <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="min-h-[44px] rounded-md bg-primary text-on-primary text-label-md inline-flex items-center justify-center">Accept Offer</a>
+            <a href="../10-messaging-desktop/MessagingDesktop.html" class="min-h-[44px] rounded-md border border-outline-variant text-on-surface text-label-md inline-flex items-center justify-center">Message Owner</a>
+            <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="min-h-[40px] rounded-md border border-outline-variant text-on-surface text-label-sm inline-flex items-center justify-center">View Listing</a>
+            <button type="button" onclick="this.closest(&#39;article&#39;).classList.add(&#39;opacity-50&#39;)" class="min-h-[40px] rounded-md border border-outline-variant text-on-surface-variant text-label-sm">Decline Offer</button>
+          </div>
+        </article>
+
+        <article class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-11 h-11 rounded-full object-cover">
+              <div><p class="font-title text-label-lg text-on-surface">Claire B. · Benson</p><p class="text-label-sm text-on-surface-variant">★ 5.0 (19 reviews) · Good condition</p></div>
+            </div>
+            <div class="text-right tabular-nums"><p class="font-title text-title-lg text-on-surface">$10.00/day</p><p class="text-label-sm text-on-surface-variant">2 units avail.</p></div>
+          </div>
+          <p class="text-body-md text-on-surface-variant">&#34;Clean 10x10 canopy with sandbags ready for porch pickup.&#34;</p>
+          <div class="grid grid-cols-3 gap-2 text-label-sm tabular-nums bg-surface-container-low p-3 rounded-lg">
+            <div><span class="text-on-surface-variant block">Est. rental (3d)</span><strong>$30.00</strong></div>
+            <div><span class="text-on-surface-variant block">Service fee</span><strong>$4.50</strong></div>
+            <div><span class="text-on-surface-variant block">Pickup</span><strong>Free</strong></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-auto">
+            <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="min-h-[44px] rounded-md bg-secondary-container text-on-secondary-container text-label-md inline-flex items-center justify-center">Accept Offer</a>
+            <a href="../10-messaging-desktop/MessagingDesktop.html" class="min-h-[44px] rounded-md border border-outline-variant text-on-surface text-label-md inline-flex items-center justify-center">Message Owner</a>
+            <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="min-h-[40px] rounded-md border border-outline-variant text-on-surface text-label-sm inline-flex items-center justify-center">View Listing</a>
+            <button type="button" onclick="this.closest(&#39;article&#39;).classList.add(&#39;opacity-50&#39;)" class="min-h-[40px] rounded-md border border-outline-variant text-on-surface-variant text-label-sm">Decline Offer</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- MODE 4: OWNER DISCOVER & RESPOND           -->
+    <!-- ========================================== -->
+    <section id="view-owner" class="hidden flex-col gap-5">
+      <div class="flex flex-wrap items-center gap-3 bg-surface-container-lowest rounded-xl border border-outline-variant p-4">
+        <select aria-label="Filter category" class="min-h-10 rounded-md border border-outline-variant bg-surface-container-low px-3 text-label-md"><option>All categories</option><option>Tools &amp; Equipment</option><option>Event &amp; Party Gear</option></select>
+        <select aria-label="Filter distance" class="min-h-10 rounded-md border border-outline-variant bg-surface-container-low px-3 text-label-md"><option>Within 10 miles</option><option>Within 25 miles</option></select>
+        <label class="inline-flex items-center gap-2 text-label-md px-2"><input type="checkbox" checked class="rounded text-primary"> Delivery required</label>
+        <label class="inline-flex items-center gap-2 text-label-md px-2"><input type="checkbox" checked class="rounded text-primary"> Open to bidding</label>
+      </div>
+
+      <article class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm">68106 · Aksarben · 1.4 mi away</span>
+            <h3 class="font-title text-title-lg text-on-surface mt-2">3000 PSI Pressure Washer</h3>
+            <p class="text-body-md text-on-surface-variant">Nov 29 – Dec 1 (2 days) · Tools &amp; Equipment · Est. budget $28/day · Delivery: Yes · Bidding: Yes · Exp Dec 2</p>
+          </div>
+        </div>
+
+        <div id="ownerRespondForm" class="p-4 rounded-xl bg-surface-container-low border border-outline-variant grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <label class="md:col-span-4 flex flex-col gap-1"><span class="text-label-sm text-on-surface">Select active listing</span><select class="min-h-[44px] px-3 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md"><option>2100 PSI Pressure Washer (2 units)</option><option>Round Oak Coffee Table (3 units)</option></select></label>
+          <label class="md:col-span-2 flex flex-col gap-1"><span class="text-label-sm text-on-surface">Daily price</span><input type="text" value="$24.00/day" class="min-h-[44px] px-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md tabular-nums"></label>
+          <label class="md:col-span-3 flex flex-col gap-1"><span class="text-label-sm text-on-surface">Handoff option</span><select class="min-h-[44px] px-3 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md"><option>Delivery (+$4.00)</option><option>Pickup (Free)</option></select></label>
+          <div class="md:col-span-3 flex gap-2">
+            <button type="button" onclick="document.getElementById(&#39;ownerRespondForm&#39;).classList.add(&#39;hidden&#39;);document.getElementById(&#39;ownerOfferSent&#39;).classList.remove(&#39;hidden&#39;);" class="flex-1 min-h-[44px] px-4 rounded-md bg-primary text-on-primary text-label-md">Send Offer</button>
+            <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest text-label-sm text-on-surface inline-flex items-center">New listing</a>
+          </div>
+        </div>
+        <div id="ownerOfferSent" class="hidden p-3.5 rounded-lg bg-success-container text-on-success-container text-label-md flex items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+          <span>Offer sent at $24.00/day ($48.00 est.) · Renter notified.</span>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    var currentStep = 1;
+    var stepTitles = [
+      'Step 1 of 5 · What are you looking for?',
+      'Step 2 of 5 · When do you need it?',
+      'Step 3 of 5 · Where do you need it?',
+      'Step 4 of 5 · Budget & preferences',
+      'Step 5 of 5 · Notifications & review'
+    ];
+
+    function switchMode(mode, btn) {
+      document.querySelectorAll('.mode-tab').forEach(function(t) {
+        t.className = 'mode-tab min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md';
+      });
+      if (btn) btn.className = 'mode-tab min-h-[44px] px-4 py-2 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-md';
+      ['wizard', 'myrequests', 'compare', 'owner'].forEach(function(m) {
+        var el = document.getElementById('view-' + m);
+        el.classList.toggle('hidden', m !== mode);
+        if (m === 'wizard') el.classList.toggle('grid', m === mode);
+        else el.classList.toggle('flex', m === mode);
+      });
+    }
+
+    function moveStep(delta) {
+      if (delta > 0 && currentStep === 5) {
+        document.querySelectorAll('.wiz-step').forEach(function(s) { s.classList.add('hidden'); });
+        document.getElementById('wiz-success').classList.remove('hidden');
+        document.getElementById('wizBottomBar').classList.add('hidden');
+        launchConfetti();
+        return;
+      }
+      currentStep = Math.min(5, Math.max(1, currentStep + delta));
+      document.getElementById('wiz-success').classList.add('hidden');
+      for (var i = 1; i <= 5; i++) {
+        document.getElementById('wiz-step-' + i).classList.toggle('hidden', i !== currentStep);
+      }
+      document.getElementById('wizStepLabel').textContent = stepTitles[currentStep - 1];
+      document.getElementById('wizStepPct').textContent = (currentStep * 20) + '%';
+      document.getElementById('wizProgressBar').style.width = (currentStep * 20) + '%';
+      document.getElementById('wizNextBtn').textContent = currentStep === 5 ? 'Publish Request' : 'Continue';
+      document.getElementById('wizBackBtn').disabled = currentStep === 1;
+      syncSummary();
+    }
+
+    function suggestCategory(val) {
+      var hint = document.getElementById('wItemHint');
+      var cat = document.getElementById('wCategory');
+      var low = val.toLowerCase();
+      if (low.includes('saw') || low.includes('washer') || low.includes('drill')) cat.value = 'Tools & Equipment';
+      else if (low.includes('camera') || low.includes('lens') || low.includes('projector')) cat.value = 'Cameras & Electronics';
+      else if (low.includes('tent') || low.includes('canopy')) cat.value = 'Event & Party Gear';
+      hint.textContent = val ? ('Autocomplete: "' + val + '" → Suggested: ' + cat.value) : 'Start typing for category suggestions.';
+      syncSummary();
+    }
+
+    function validateZip() {
+      var z = document.getElementById('wZip').value.trim();
+      document.getElementById('wZipErr').classList.toggle('hidden', /^\d{5}$/.test(z));
+    }
+
+    function syncSummary() {
+      var s = document.getElementById('wStartDate').value;
+      var e = document.getElementById('wEndDate').value;
+      var days = Math.max(1, Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000));
+      document.getElementById('wDurationBadge').innerHTML = 'Rental duration: <strong>' + days + (days === 1 ? ' day' : ' days') + '</strong> (Max 30 days · 180-day horizon)';
+      document.getElementById('sumItem').textContent = document.getElementById('wItemName').value || '—';
+      document.getElementById('sumCat').textContent = document.getElementById('wCategory').value;
+      document.getElementById('sumDates').textContent = s + ' – ' + e + ' (' + days + 'd)';
+      document.getElementById('sumLoc').textContent = document.getElementById('wCity').value + ' · ' + document.getElementById('wRadius').value;
+      document.getElementById('sumBudget').textContent = (document.getElementById('wDailyBudget').value || 'Flexible') + ' est.';
+      document.getElementById('sumPrefs').textContent = document.getElementById('wQty').value + ' · ' + document.getElementById('wDeliveryPref').value + ' · Bid ' + document.getElementById('wBidPref').value;
+    }
+
+    function filterMyReqs(cat, btn) {
+      document.querySelectorAll('.req-tab').forEach(function(t) {
+        t.className = 'req-tab min-h-10 px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md';
+      });
+      btn.className = 'req-tab min-h-10 px-4 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-md';
+      document.querySelectorAll('.my-req-card').forEach(function(c) {
+        var cats = (c.getAttribute('data-req-cat') || '').split(' ');
+        c.classList.toggle('hidden', cats.indexOf(cat) === -1);
+      });
+    }
+
+    function showEdgeAlert(type) {
+      var box = document.getElementById('edgeAlertBox');
+      if (type === 'none') { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      var map = {
+        nomatch: ['No matching items or owner responses yet', 'Expand your search radius to 25 miles or enable flexible dates to reach more Omaha owners.'],
+        expired: ['Request expired or listing unavailable', 'This request passed its 7-day window (or the offered dates/quantity are no longer available). Extend it +7 days or browse similar listings.'],
+        duplicate: ['Duplicate request / image upload check', 'A similar active request (#REQ-4821) already exists, or the reference photo failed to upload. Retry upload or edit your existing request.']
+      };
+      document.getElementById('edgeAlertTitle').textContent = map[type][0];
+      document.getElementById('edgeAlertBody').textContent = map[type][1];
+    }
+
+    function launchConfetti() {
+      var canvas = document.getElementById('confettiCanvas');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      var ctx = canvas.getContext('2d');
+      var colors = ['#0F5A43', '#256A52', '#B76A1E', '#E3F1EA', '#14201B'];
+      var pieces = Array.from({ length: 70 }, function() {
+        return { x: Math.random() * canvas.width, y: -20 - Math.random() * 100, w: 8 + Math.random() * 5, h: 6 + Math.random() * 5, vy: 3 + Math.random() * 4, vx: (Math.random() - 0.5) * 3, r: Math.random() * Math.PI, c: colors[Math.floor(Math.random() * colors.length)] };
+      });
+      var frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(function(p) { p.y += p.vy; p.x += p.vx; p.r += 0.08; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+        frames += 1;
+        if (frames < 100) requestAnimationFrame(draw);
+        else canvas.classList.add('hidden');
+      }
+      requestAnimationFrame(draw);
+    }
+  </script>
+
+
+</body></html>

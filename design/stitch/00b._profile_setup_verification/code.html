@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Complete Profile &amp; Verification</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Unified Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage/Homepage.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding/Bidding.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard/RenterDashboard.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging/Messaging.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">
+          <span>Messages</span>
+          <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full mx-auto px-4 py-5 flex flex-col gap-5">
+
+    <!-- Profile Completeness Header -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-label-sm text-primary font-semibold">Step 2 of 2 · Profile Setup</span>
+        <span id="pctBadge" class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold tabular-nums">60% complete</span>
+      </div>
+      <h1 class="font-headline text-headline-md text-on-surface">Verify your profile</h1>
+      <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+        <div id="progressBar" class="h-full bg-primary rounded-full" style="width: 60%;"></div>
+      </div>
+      <p class="text-body-md text-on-surface-variant">Complete email, photo, mobile, and ID name checks to unlock booking &amp; 200 welcome pts.</p>
+    </section>
+
+    <!-- 1. Email Confirmation -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mark_email_read</span>
+        </div>
+        <div class="min-w-0">
+          <h2 class="font-title text-title-md text-on-surface">Email confirmed</h2>
+          <p class="text-body-md text-on-surface-variant truncate">claire.bennett@gmail.com</p>
+        </div>
+      </div>
+      <span class="material-symbols-outlined text-primary text-[22px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+    </section>
+
+    <!-- 2. Profile Photo -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Profile photo" class="w-12 h-12 rounded-full object-cover border-2 border-primary shrink-0">
+        <div>
+          <h2 class="font-title text-title-md text-on-surface">Profile photo</h2>
+          <p class="text-body-md text-on-surface-variant">Clear face photo added</p>
+        </div>
+      </div>
+      <button type="button" class="min-h-[44px] px-3 py-2 rounded-md border border-outline-variant text-label-md text-on-surface shrink-0">Change</button>
+    </section>
+
+    <!-- 3. Mobile Verification -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-title text-title-md text-on-surface">Mobile verification</h2>
+        <span id="phoneBadge" class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold">Pending</span>
+      </div>
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">Phone number</span>
+        <input type="tel" value="(402) 555-0194" class="min-h-[48px] px-3.5 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-lg text-on-surface tabular-nums">
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <input type="text" value="482916" inputmode="numeric" aria-label="6-digit SMS code" class="min-h-[48px] px-3.5 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-lg text-on-surface tabular-nums tracking-widest">
+        <button type="button" onclick="verifyPhone()" class="min-h-[48px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md">Verify mobile</button>
+      </div>
+    </section>
+
+    <!-- 4. Profile Info & Full Name -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-title text-title-md text-on-surface">Profile info &amp; full name</h2>
+        <span id="idBadge" class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold">Required</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="flex flex-col gap-1">
+          <span class="text-label-md text-on-surface">First name</span>
+          <input type="text" value="Claire" class="min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-label-md text-on-surface">Last name</span>
+          <input type="text" value="Bennett" class="min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">
+        </label>
+      </div>
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">Omaha neighborhood</span>
+        <input type="text" value="Dundee, Omaha, NE" class="min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">I plan to use YBuy for</span>
+        <select class="min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">
+          <option>Both renting &amp; owning</option>
+          <option>Renting from neighbors</option>
+          <option>Listing my own items</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">Short bio</span>
+        <textarea rows="2" class="px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface">Dundee neighbor who hosts backyard dinners and keeps gear in great shape.</textarea>
+      </label>
+      <label class="flex items-start gap-2.5 p-3 rounded-lg bg-surface-container-low border border-outline-variant">
+        <input type="checkbox" id="idConfirmCheck" onchange="confirmId()" class="mt-0.5 h-5 w-5 rounded border-outline text-primary focus:ring-primary">
+        <span class="text-body-md text-on-surface">Full name entered as it appears on my government-issued ID.</span>
+      </label>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Bar -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+    <div>
+      <span class="text-label-sm text-on-surface-variant block">Completeness</span>
+      <span id="mobPct" class="font-price text-price-md tabular-nums text-on-surface">60% ready</span>
+    </div>
+    <a href="../01-homepage/Homepage.html" class="inline-flex items-center justify-center min-h-[52px] px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg shrink-0">Save &amp; enter YBuy</a>
+  </div>
+
+  <script>
+    var phoneDone = false;
+    var idDone = false;
+
+    function updateCompleteness() {
+      var done = 3 + (phoneDone ? 1 : 0) + (idDone ? 1 : 0);
+      var pct = done * 20;
+      document.getElementById('pctBadge').textContent = pct + '% complete';
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('mobPct').textContent = pct + '% ready';
+    }
+
+    function verifyPhone() {
+      phoneDone = true;
+      var badge = document.getElementById('phoneBadge');
+      badge.textContent = 'Verified';
+      badge.className = 'px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold';
+      updateCompleteness();
+    }
+
+    function confirmId() {
+      idDone = document.getElementById('idConfirmCheck').checked;
+      var badge = document.getElementById('idBadge');
+      badge.textContent = idDone ? 'Confirmed' : 'Required';
+      badge.className = idDone
+        ? 'px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold'
+        : 'px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold';
+      updateCompleteness();
+    }
+  </script>
+
+
+</body></html>

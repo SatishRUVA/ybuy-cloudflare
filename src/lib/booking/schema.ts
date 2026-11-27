@@ -1,0 +1,99 @@
+import { z } from "zod";
+import {
+  DeliveryTypeSchema,
+  HandoffSchema,
+  IsoDate,
+  QuoteSchema,
+  ZipCode,
+} from "@/lib/quote/schema";
+
+/** POST /api/bookings. Prices are never sent by the client; the server quotes them. */
+export const CreateBookingRequestSchema = z.strictObject({
+  listingId: z.uuid(),
+  startDate: IsoDate,
+  endDate: IsoDate,
+  quantity: z.number().int().min(1).max(999),
+  handoff: HandoffSchema,
+  protection: z.boolean().optional(),
+  installation: z.boolean().optional(),
+  delivery: z
+    .strictObject({
+      type: DeliveryTypeSchema,
+      street: z.string().trim().min(3, "Enter a street address").max(200),
+      unit: z.string().trim().max(40).optional(),
+      zip: ZipCode,
+      dropOffSlotId: z.uuid().optional(),
+      returnSlotId: z.uuid().optional(),
+    })
+    .optional(),
+});
+export type CreateBookingRequest = z.infer<typeof CreateBookingRequestSchema>;
+
+export const BookingStatusSchema = z.enum([
+  "draft",
+  "pending_payment",
+  "confirmed",
+  "expired",
+  "cancelled",
+]);
+export type BookingStatus = z.infer<typeof BookingStatusSchema>;
+
+export const CreatedBookingSchema = z.object({
+  id: z.uuid(),
+  status: BookingStatusSchema,
+  expiresAt: z.string(),
+});
+
+export const CreateBookingResponseSchema = z.object({
+  booking: CreatedBookingSchema,
+  quote: QuoteSchema,
+});
+export type CreateBookingResponse = z.infer<typeof CreateBookingResponseSchema>;
+
+/** Stable error codes raised by public.create_booking (message of SQLSTATE P0001). */
+export const BOOKING_ERROR_STATUS = {
+  listing_not_found: 404,
+  own_listing: 403,
+  invalid_request: 400,
+  invalid_dates: 400,
+  address_required: 400,
+  unknown_zip: 400,
+  delivery_unavailable: 400,
+  trip_fee_over_max: 400,
+  installation_unavailable: 400,
+  slot_required: 400,
+  slot_invalid: 400,
+  dates_unavailable: 409,
+  insufficient_quantity: 409,
+  outside_delivery_area: 409,
+  slot_full: 409,
+} as const;
+export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
+
+export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
+  listing_not_found: "This listing isn't available.",
+  own_listing: "You can't book your own listing.",
+  invalid_request: "Check your booking details and try again.",
+  invalid_dates: "Check the dates and try again.",
+  address_required: "Add a delivery address and choose a delivery option.",
+  unknown_zip: "We don't recognise that ZIP code. Check it and try again.",
+  delivery_unavailable: "Delivery isn't available for this listing. Choose pickup instead.",
+  trip_fee_over_max: "Delivery isn't available for this listing. Choose pickup instead.",
+  installation_unavailable: "Installation isn't available with this option.",
+  slot_required: "Choose a delivery time window.",
+  slot_invalid: "That delivery window isn't available. Choose another.",
+  dates_unavailable: "Some of these dates aren't available. Try different dates.",
+  insufficient_quantity: "Not enough units are free for these dates.",
+  outside_delivery_area: "This address is outside the owner's delivery area.",
+  slot_full: "That delivery window just filled up. Choose another.",
+};
+
+export const DeliverySlotSchema = z.object({
+  id: z.uuid(),
+  date: IsoDate,
+  windowStart: z.string().regex(/^\d{2}:\d{2}$/),
+  windowEnd: z.string().regex(/^\d{2}:\d{2}$/),
+  full: z.boolean(),
+});
+export type DeliverySlot = z.infer<typeof DeliverySlotSchema>;
+export const DeliverySlotsSchema = z.array(DeliverySlotSchema);

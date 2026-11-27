@@ -1,0 +1,720 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy Admin — Operations Overview</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002C55',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D4E3FF',
+        'on-primary-container': '#001C39',
+        'secondary': '#4E45D5',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3DFFF',
+        'on-secondary-container': '#100069',
+        'tertiary': '#422500',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFDCBC',
+        'on-tertiary-container': '#2C1700',
+        'success': '#146C43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FADF',
+        'on-success-container': '#052E16',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'background': '#F8F9FF',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#DCE9FF',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#DFE2EC',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A5C9FD',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Mobile Drawer Backdrop -->
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-inverse-surface/40 z-30 lg:hidden"></div>
+
+  <!-- Collapsible Admin Sidebar (All 16 Admin Modules) -->
+  <aside id="adminSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[248px] bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] flex flex-col justify-between shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col">
+      <!-- Brand + Role Header -->
+      <div class="h-16 px-4 border-b border-outline-variant flex items-center justify-between gap-2">
+        <a href="AdminOverview.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center font-headline font-bold text-title-md shrink-0">Y</div>
+          <div class="sidebar-label flex flex-col min-w-0">
+            <span class="font-headline text-title-md text-on-surface truncate">YBuy Ops</span>
+            <span class="font-label text-label-sm text-primary truncate">Admin Console</span>
+          </div>
+        </a>
+        <button type="button" onclick="toggleCollapse()" aria-label="Collapse sidebar" class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded border border-outline-variant text-on-surface-variant hover:bg-surface-container-low">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+      </div>
+
+      <!-- Primary Admin Navigation (16 items) -->
+      <nav aria-label="Admin navigation" class="p-3 flex flex-col gap-0.5 overflow-y-auto">
+        <a href="AdminOverview.html" class="flex items-center gap-3 px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span>
+          <span class="sidebar-label truncate">Overview</span>
+        </a>
+        <a href="../admin-02-users/AdminUsers.html" class="flex items-center justify-between gap-2 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="flex items-center gap-3 min-w-0"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">group</span><span class="sidebar-label truncate">Users</span></span>
+          <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm tabular-nums">12</span>
+        </a>
+        <a href="#pending-listings" class="flex items-center justify-between gap-2 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="flex items-center gap-3 min-w-0"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">inventory_2</span><span class="sidebar-label truncate">Listings</span></span>
+          <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-label-sm tabular-nums">14</span>
+        </a>
+        <a href="#upcoming-handoffs" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span>
+          <span class="sidebar-label truncate">Bookings</span>
+        </a>
+        <a href="#auction-activity" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">gavel</span>
+          <span class="sidebar-label truncate">Auctions &amp; Bidding</span>
+        </a>
+        <a href="#failed-payments" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">credit_card</span>
+          <span class="sidebar-label truncate">Payments &amp; Refunds</span>
+        </a>
+        <a href="#open-disputes" class="flex items-center justify-between gap-2 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="flex items-center gap-3 min-w-0"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">balance</span><span class="sidebar-label truncate">Disputes &amp; Claims</span></span>
+          <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-error-container text-on-error-container text-label-sm tabular-nums">7</span>
+        </a>
+        <a href="#open-disputes" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified_user</span>
+          <span class="sidebar-label truncate">Protection &amp; Insurance</span>
+        </a>
+        <a href="#failed-payments" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">account_balance</span>
+          <span class="sidebar-label truncate">Payouts</span>
+        </a>
+        <a href="#operational-queues" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">post_add</span>
+          <span class="sidebar-label truncate">Requests for Items</span>
+        </a>
+        <a href="#support-tickets" class="flex items-center justify-between gap-2 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="flex items-center gap-3 min-w-0"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">support_agent</span><span class="sidebar-label truncate">Support &amp; Tickets</span></span>
+          <span class="sidebar-label px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm tabular-nums">9</span>
+        </a>
+        <a href="#reported-listings" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">flag</span>
+          <span class="sidebar-label truncate">Reviews &amp; Reports</span>
+        </a>
+        <a href="#recent-activity" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">notifications</span>
+          <span class="sidebar-label truncate">Notifications</span>
+        </a>
+        <a href="#analytics-charts" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">monitoring</span>
+          <span class="sidebar-label truncate">Analytics &amp; Reports</span>
+        </a>
+        <a href="#recent-activity" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">history</span>
+          <span class="sidebar-label truncate">Audit Activity</span>
+        </a>
+        <a href="#admin-account" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">manage_accounts</span>
+          <span class="sidebar-label truncate">My Account</span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Role Switcher to Super Admin -->
+    <div class="p-3 border-t border-outline-variant">
+      <a href="../superadmin-01-overview/SuperAdminOverview.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-secondary-container text-on-secondary-container hover:opacity-90 font-label text-label-md">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">admin_panel_settings</span>
+          <span class="sidebar-label truncate">Super Admin Portal</span>
+        </span>
+        <span class="sidebar-label material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 h-16 bg-surface-container-lowest border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-md text-on-surface-variant truncate">
+          <span class="text-primary font-semibold">Admin</span>
+          <span>/</span>
+          <span class="text-on-surface font-semibold">Operations Overview</span>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Global Search -->
+        <div class="hidden md:flex items-center gap-2 px-3 h-10 w-64 rounded border border-outline-variant bg-surface text-body-md">
+          <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search user, booking, listing ID..." class="w-full bg-transparent border-none p-0 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+        </div>
+
+        <!-- Demo Data Badge -->
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-on-surface-variant">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Demo Ops Data</span>
+        </span>
+
+        <!-- Notifications -->
+        <button type="button" onclick="showToast(&#39;7 unread operational alerts: 2 high-priority disputes, 3 listing reviews, 2 failed payouts.&#39;)" aria-label="Notifications" class="relative inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-error text-on-error text-label-sm flex items-center justify-center tabular-nums">7</span>
+        </button>
+
+        <!-- Profile Menu -->
+        <div class="flex items-center gap-2 pl-2 border-l border-outline-variant">
+          <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md">DK</div>
+          <div class="hidden sm:flex flex-col">
+            <span class="font-label text-label-md text-on-surface leading-tight">Devon Brooks</span>
+            <span class="font-label text-label-sm text-on-surface-variant leading-tight">Senior Ops Admin</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 lg:p-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
+
+      <!-- Page Title + Date Range Filter -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-headline text-headline-lg text-on-surface">Marketplace Operations Overview</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">Real-time operational queues, handoff volume, and financial reconciliation. Click any metric to open its filtered queue.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Date range selector">
+          <button type="button" onclick="setDateRange(&#39;Today&#39;, this)" class="date-btn min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">Today</button>
+          <button type="button" onclick="setDateRange(&#39;7d&#39;, this)" class="date-btn min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">7 days</button>
+          <button type="button" onclick="setDateRange(&#39;30d&#39;, this)" class="date-btn min-h-10 px-3 py-1.5 rounded border border-primary bg-primary text-on-primary text-label-md">30 days</button>
+          <button type="button" onclick="setDateRange(&#39;90d&#39;, this)" class="date-btn min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">90 days</button>
+          <button type="button" onclick="showToast(&#39;Custom date range picker opened (Nov 1 – Nov 26, 2026).&#39;)" class="min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">date_range</span>
+            <span>Custom</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 16 Summary Metrics Grid (Every metric links to corresponding filtered screen/section) -->
+      <section aria-label="Summary metrics" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-4 gap-3">
+        <a href="../admin-02-users/AdminUsers.html" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Total Registered Users</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">14,820</span>
+            <span class="font-label text-label-sm text-success tabular-nums">+6.2%</span>
+          </div>
+        </a>
+        <a href="../admin-02-users/AdminUsers.html?role=renter" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Active Renters</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">8,412</span>
+            <span class="font-label text-label-sm text-success tabular-nums">+8.1%</span>
+          </div>
+        </a>
+        <a href="../admin-02-users/AdminUsers.html?role=owner" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Active Owners</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">3,190</span>
+            <span class="font-label text-label-sm text-success tabular-nums">+4.5%</span>
+          </div>
+        </a>
+        <a href="#pending-listings" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Published Listings</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">6,745</span>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">92% active</span>
+          </div>
+        </a>
+
+        <a href="#pending-listings" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Pending Approval ($1k–$5k)</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-warning tabular-nums">14</span>
+            <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Needs Review</span>
+          </div>
+        </a>
+        <a href="#upcoming-handoffs" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Active Bookings</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">418</span>
+            <span class="font-label text-label-sm text-success tabular-nums">+11.3%</span>
+          </div>
+        </a>
+        <a href="#upcoming-handoffs" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Upcoming Pickups (24h)</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">64</span>
+            <span class="font-label text-label-sm text-primary tabular-nums">PIN ready</span>
+          </div>
+        </a>
+        <a href="#upcoming-handoffs" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Upcoming Returns (24h)</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">51</span>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">3 grace</span>
+          </div>
+        </a>
+
+        <a href="#auction-activity" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Active Auctions</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">29</span>
+            <span class="font-label text-label-sm text-primary tabular-nums">112 bids</span>
+          </div>
+        </a>
+        <a href="#failed-payments" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Pending / Failed Payments</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-error tabular-nums">18</span>
+            <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">6 failed</span>
+          </div>
+        </a>
+        <a href="#failed-payments" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Refund Requests</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">11</span>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">$1,420.00</span>
+          </div>
+        </a>
+        <a href="#open-disputes" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Open Disputes</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-error tabular-nums">7</span>
+            <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">2 High</span>
+          </div>
+        </a>
+
+        <a href="#support-tickets" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Support Tickets</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">23</span>
+            <span class="font-label text-label-sm text-warning tabular-nums">9 urgent</span>
+          </div>
+        </a>
+        <a href="#failed-payments" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Pending Owner Payouts</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">$19,480</span>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">84 owners</span>
+          </div>
+        </a>
+        <a href="#analytics-charts" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Gross Marketplace Volume</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-on-surface tabular-nums">$148,920</span>
+            <span class="font-label text-label-sm text-success tabular-nums">+12.4%</span>
+          </div>
+        </a>
+        <a href="#analytics-charts" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 hover:border-primary transition-colors duration-state-change flex flex-col gap-1">
+          <span class="font-label text-label-md text-on-surface-variant">Platform Revenue (Captured)</span>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-headline text-headline-md text-primary tabular-nums">$22,338</span>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">Excl. holds</span>
+          </div>
+        </a>
+      </section>
+
+      <!-- Charts Section -->
+      <section id="analytics-charts" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Chart 1: Booking Volume & Rental Revenue -->
+        <div class="lg:col-span-2 bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface">Booking Volume &amp; Captured Revenue (30d)</h2>
+              <p class="font-body text-body-md text-on-surface-variant">Security authorizations ($22,450 active) are tracked separately and excluded from revenue.</p>
+            </div>
+            <div class="flex items-center gap-4 text-label-sm text-on-surface-variant">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>Bookings</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-secondary"></span>Revenue</span>
+            </div>
+          </div>
+          <!-- Clean Bar Chart -->
+          <div class="grid grid-cols-7 gap-3 items-end h-44 pt-4 border-b border-outline-variant pb-2">
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[52%]" title="142 bookings"></div>
+                <div class="w-3 rounded-t bg-secondary h-[44%]" title="$2,840 revenue"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W1</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[64%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[58%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W2</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[58%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[54%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W3</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[78%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[72%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W4</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[70%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[65%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W5</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[88%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[84%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">W6</span>
+            </div>
+            <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+              <div class="w-full flex items-end justify-center gap-1 h-32">
+                <div class="w-3 rounded-t bg-primary h-[94%]"></div>
+                <div class="w-3 rounded-t bg-secondary h-[90%]"></div>
+              </div>
+              <span class="font-mono text-mono-md text-on-surface-variant">Now</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-4 text-body-md">
+            <div><span class="text-on-surface-variant">Booking status:</span> <strong class="text-on-surface tabular-nums">78% Confirmed · 14% Active · 8% Cancelled</strong></div>
+            <div><span class="text-on-surface-variant">Payment status:</span> <strong class="text-on-surface tabular-nums">94.2% Captured · 4.1% Hold · 1.7% Failed</strong></div>
+            <div><span class="text-on-surface-variant">Renter vs Owner:</span> <strong class="text-on-surface tabular-nums">2.64 : 1 ratio</strong></div>
+          </div>
+        </div>
+
+        <!-- Chart 2: Listings by Category & Auction / Dispute Health -->
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <h2 class="font-title text-title-md text-on-surface">Listings by Category &amp; Risk</h2>
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-label-md"><span class="text-on-surface">Tools &amp; Equipment</span><span class="font-mono text-on-surface-variant tabular-nums">1,890 (28%)</span></div>
+              <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[78%]"></div></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-label-md"><span class="text-on-surface">Outdoors &amp; Recreation</span><span class="font-mono text-on-surface-variant tabular-nums">1,415 (21%)</span></div>
+              <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[62%]"></div></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-label-md"><span class="text-on-surface">Cameras &amp; Electronics</span><span class="font-mono text-on-surface-variant tabular-nums">1,148 (17%)</span></div>
+              <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-secondary w-[50%]"></div></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-label-md"><span class="text-on-surface">Event &amp; Party Gear</span><span class="font-mono text-on-surface-variant tabular-nums">1,012 (15%)</span></div>
+              <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[44%]"></div></div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex justify-between text-label-md"><span class="text-on-surface">Furniture &amp; Kitchen</span><span class="font-mono text-on-surface-variant tabular-nums">1,280 (19%)</span></div>
+              <div class="h-2 rounded-full bg-surface-container-low overflow-hidden"><div class="h-full bg-primary w-[54%]"></div></div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-outline-variant flex items-center justify-between text-label-md">
+            <span class="text-on-surface-variant">Dispute rate: <strong class="text-success tabular-nums">0.68%</strong></span>
+            <span class="text-on-surface-variant">Auction fill: <strong class="text-primary tabular-nums">81.4%</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Operational Queues -->
+      <section id="operational-queues" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        <!-- Pending Listing Approvals (Workflow A) -->
+        <div id="pending-listings" class="bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface">Pending Listing Approvals</h2>
+              <p class="font-body text-body-md text-on-surface-variant">Values $1,001–$5,000 require Admin review; &gt;$5,000 blocked by Super Admin policy.</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">14 pending</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b border-outline-variant">
+                <tr>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">Listing</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">Declared Value</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">Rule</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-medium text-on-surface">Sony FX3 Cinema Camera Kit</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">LST-9104 · Owner: Elena Rostova</div>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums">$3,850.00</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Admin Review</span></td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button type="button" onclick="approveRow(this, &#39;LST-9104&#39;)" class="min-h-9 px-3 py-1 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90">Approve</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-medium text-on-surface">Honda EU2200i Inverter Generator</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">LST-9108 · Owner: David Park</div>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums">$1,290.00</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Admin Review</span></td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button type="button" onclick="approveRow(this, &#39;LST-9108&#39;)" class="min-h-9 px-3 py-1 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90">Approve</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-medium text-on-surface">Commercial Espresso Cart</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">LST-9112 · Owner: Marcus Chen</div>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-error tabular-nums">$6,400.00</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">Blocked &gt;$5k</span></td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button type="button" onclick="showToast(&#39;Override blocked: Listing exceeds $5,000 Super Admin threshold. Escalate to Super Admin.&#39;)" class="min-h-9 px-3 py-1 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label text-label-md hover:bg-surface-container-low">Escalate</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Open Disputes & High-Priority Support -->
+        <div id="open-disputes" class="bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md text-on-surface">Open Disputes &amp; High-Priority Tickets</h2>
+              <p class="font-body text-body-md text-on-surface-variant">Requires documented resolution reason and immutable audit entry.</p>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">2 High</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b border-outline-variant">
+                <tr>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">Case ID</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">Type</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant">At Risk</th>
+                  <th class="px-4 py-2.5 font-label text-label-md text-on-surface-variant text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant">
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-mono text-mono-md text-primary font-medium">DSP-4419</div>
+                    <div class="font-body text-body-md text-on-surface-variant">BKG-8821 · Pressure Washer</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Item damaged</td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums">$185.00</td>
+                  <td class="px-4 py-3 text-right"><span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">High · Evidence</span></td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-mono text-mono-md text-primary font-medium">DSP-4415</div>
+                    <div class="font-body text-body-md text-on-surface-variant">BKG-8790 · DJ Speaker Pair</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Late return (+4h)</td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums">$75.00</td>
+                  <td class="px-4 py-3 text-right"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">In Review</span></td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="font-mono text-mono-md text-primary font-medium">TKT-7703</div>
+                    <div class="font-body text-body-md text-on-surface-variant">Stripe auth hold release</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Support Ticket</td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface tabular-nums">$150.00</td>
+                  <td class="px-4 py-3 text-right"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Waiting Internal</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Secondary Operational Panels: Failed Payments, Upcoming Handoffs, Suspicious Activity & Audit -->
+      <section id="failed-payments" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div id="upcoming-handoffs" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Upcoming Rental Handoffs</h2>
+          <ul class="divide-y divide-outline-variant text-body-md">
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div><span class="font-mono text-mono-md text-on-surface-variant">BKG-8901</span> · <span class="text-on-surface font-medium">4-Person Camping Tent</span></div>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">12:00 PM Pickup</span>
+            </li>
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div><span class="font-mono text-mono-md text-on-surface-variant">BKG-8894</span> · <span class="text-on-surface font-medium">Breville Espresso Machine</span></div>
+              <span class="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">3:00 PM Return</span>
+            </li>
+          </ul>
+        </div>
+
+        <div id="auction-activity" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Failed Payments &amp; Suspicious Activity</h2>
+          <ul class="divide-y divide-outline-variant text-body-md">
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div><span class="font-mono text-mono-md text-error">PAY-5521</span> · <span class="text-on-surface">Card declined (Auction winner)</span></div>
+              <span class="font-mono text-mono-md text-on-surface tabular-nums">$64.00</span>
+            </li>
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div><span class="font-mono text-mono-md text-warning">USR-4810</span> · <span class="text-on-surface">3 rapid bids from shared IP</span></div>
+              <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Flagged</span>
+            </li>
+          </ul>
+        </div>
+
+        <div id="recent-activity" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface">Recent Admin Activity</h2>
+            <span class="font-label text-label-sm text-on-surface-variant">Immutable</span>
+          </div>
+          <ul class="divide-y divide-outline-variant text-body-md">
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div class="text-on-surface"><strong>D. Brooks</strong> approved <span class="font-mono text-mono-md">LST-9099</span></div>
+              <span class="font-mono text-mono-md text-on-surface-variant">10:18 AM</span>
+            </li>
+            <li class="py-2.5 flex items-center justify-between gap-2">
+              <div class="text-on-surface"><strong>M. Alvarez</strong> issued $28 refund on <span class="font-mono text-mono-md">BKG-8812</span></div>
+              <span class="font-mono text-mono-md text-on-surface-variant">09:42 AM</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="opsToast" class="hidden fixed bottom-5 right-5 z-50 max-w-md bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-lg border border-outline flex items-center gap-3">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">info</span>
+    <span id="opsToastMsg" class="font-body text-body-md"></span>
+  </div>
+
+  <script>
+    function toggleCollapse() {
+      var sb = document.getElementById('adminSidebar');
+      var collapsed = sb.getAttribute('data-collapsed') === 'true';
+      sb.setAttribute('data-collapsed', collapsed ? 'false' : 'true');
+      sb.classList.toggle('w-[248px]', collapsed);
+      sb.classList.toggle('w-[72px]', !collapsed);
+      document.querySelectorAll('.sidebar-label').forEach(function (el) {
+        el.classList.toggle('hidden', !collapsed);
+      });
+    }
+    function toggleMobileSidebar(open) {
+      document.getElementById('adminSidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobileBackdrop').classList.toggle('hidden', !open);
+    }
+    function setDateRange(label, btn) {
+      document.querySelectorAll('.date-btn').forEach(function (b) {
+        b.className = 'date-btn min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low';
+      });
+      btn.className = 'date-btn min-h-10 px-3 py-1.5 rounded border border-primary bg-primary text-on-primary text-label-md';
+      showToast('Dashboard metrics updated for range: ' + label);
+    }
+    function approveRow(btn, id) {
+      var td = btn.closest('td');
+      td.innerHTML = '<span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Approved</span>';
+      showToast('Listing ' + id + ' approved and published. Owner notified & audit entry recorded.');
+    }
+    function showToast(msg) {
+      var t = document.getElementById('opsToast');
+      document.getElementById('opsToastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._opsToastTimer);
+      window._opsToastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+  </script>
+
+
+</body></html>

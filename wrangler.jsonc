@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ybuy",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // ISR cache for listing pages (open-next.config.ts). Create once: `wrangler r2 bucket create ybuy-inc-cache`.
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "ybuy-inc-cache" }],
+  // Lets the memory queue re-render a stale page through this same Worker.
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "ybuy" }],
+  "observability": { "enabled": true },
+}

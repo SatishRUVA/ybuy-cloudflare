@@ -1,0 +1,55 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = Number(process.env.PORT ?? 3100);
+const MOCK_PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 55321);
+
+/**
+ * E2E runs against a production build made by `pnpm build:e2e`, which points the app at the
+ * in-memory Supabase mock (e2e/mock-supabase/server.mjs). Run: `pnpm build:e2e && pnpm test:e2e`.
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: false,
+  workers: 1, // tests share the mock's in-memory state
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"]],
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  projects: [
+    {
+      name: "mobile-390",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
+    {
+      name: "desktop-1280",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
+    },
+  ],
+  webServer: [
+    {
+      command: `node e2e/mock-supabase/server.mjs`,
+      url: `http://127.0.0.1:${MOCK_PORT}/__mock/health`,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        MOCK_SUPABASE_PORT: String(MOCK_PORT),
+        MOCK_SERVICE_ROLE_KEY: "mock-service-role-key",
+        MOCK_APP_URL: `http://127.0.0.1:${PORT}`,
+        MOCK_STRIPE_WEBHOOK_SECRET: "whsec_mock",
+      },
+    },
+    {
+      command: `pnpm start -p ${PORT}`,
+      url: `http://127.0.0.1:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
+        // Stripe is mocked by the same server (API + hosted checkout + signed webhooks).
+        STRIPE_SECRET_KEY: "sk_test_mock",
+        STRIPE_WEBHOOK_SECRET: "whsec_mock",
+        STRIPE_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+        NO_PROXY: "127.0.0.1,localhost",
+        no_proxy: "127.0.0.1,localhost",
+      },
+    },
+  ],
+});

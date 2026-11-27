@@ -1,0 +1,475 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy Admin — User Management &amp; Detail</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002C55',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D4E3FF',
+        'on-primary-container': '#001C39',
+        'secondary': '#4E45D5',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3DFFF',
+        'on-secondary-container': '#100069',
+        'tertiary': '#422500',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFDCBC',
+        'on-tertiary-container': '#2C1700',
+        'success': '#146C43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FADF',
+        'on-success-container': '#052E16',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'background': '#F8F9FF',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#DCE9FF',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#DFE2EC',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A5C9FD',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-inverse-surface/40 z-30 lg:hidden"></div>
+
+  <!-- Collapsible Admin Sidebar (Shared Shell) -->
+  <aside id="adminSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[248px] bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] flex flex-col justify-between shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col">
+      <div class="h-16 px-4 border-b border-outline-variant flex items-center justify-between gap-2">
+        <a href="../admin-01-overview/AdminOverview.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center font-headline font-bold text-title-md shrink-0">Y</div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md text-on-surface truncate">YBuy Ops</span>
+            <span class="font-label text-label-sm text-primary truncate">Admin Console</span>
+          </div>
+        </a>
+      </div>
+      <nav aria-label="Admin navigation" class="p-3 flex flex-col gap-0.5 overflow-y-auto">
+        <a href="../admin-01-overview/AdminOverview.html" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">dashboard</span><span>Overview</span>
+        </a>
+        <a href="AdminUsers.html" class="flex items-center justify-between gap-2 px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg">
+          <span class="flex items-center gap-3"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">group</span><span>Users</span></span>
+          <span class="px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm tabular-nums">12</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#pending-listings" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">inventory_2</span><span>Listings</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#upcoming-handoffs" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_month</span><span>Bookings</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#auction-activity" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">gavel</span><span>Auctions &amp; Bidding</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#failed-payments" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">credit_card</span><span>Payments &amp; Refunds</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#open-disputes" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">balance</span><span>Disputes &amp; Claims</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#open-disputes" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified_user</span><span>Protection &amp; Insurance</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#failed-payments" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">account_balance</span><span>Payouts</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#operational-queues" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">post_add</span><span>Requests for Items</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#open-disputes" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">support_agent</span><span>Support &amp; Tickets</span>
+        </a>
+        <a href="../admin-01-overview/AdminOverview.html#recent-activity" class="flex items-center gap-3 px-3 py-2 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">history</span><span>Audit Activity</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-3 border-t border-outline-variant">
+      <a href="../superadmin-01-overview/SuperAdminOverview.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-secondary-container text-on-secondary-container hover:opacity-90 font-label text-label-md">
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">admin_panel_settings</span><span>Super Admin Portal</span></span>
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-20 h-16 bg-surface-container-lowest border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-md text-on-surface-variant truncate">
+          <a href="../admin-01-overview/AdminOverview.html" class="text-primary font-semibold hover:underline">Admin</a>
+          <span>/</span>
+          <span class="text-on-surface font-semibold">Users</span>
+        </nav>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-on-surface-variant">Demo Ops Data</span>
+        <div class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md">DK</div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 lg:p-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
+
+      <!-- Page Header + State Preview Toggle -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-headline text-headline-lg text-on-surface">User Management</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">Verify identities, inspect rental &amp; financial activity, and apply audited restrictions.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="setTableView(&#39;data&#39;)" class="min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">Live Table</button>
+          <button type="button" onclick="setTableView(&#39;empty&#39;)" class="min-h-10 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">Empty State</button>
+          <button type="button" onclick="openRestrictModal()" class="min-h-10 px-4 py-1.5 rounded bg-error text-on-error text-label-md hover:opacity-90">Suspend / Restrict User</button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <section class="bg-surface-container-lowest rounded-lg border border-outline-variant p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <input id="userSearch" oninput="filterUsers()" type="search" placeholder="Search name, email, USR-ID..." class="lg:col-span-2 rounded border-outline-variant bg-surface text-body-md text-on-surface">
+        <select id="roleFilter" onchange="filterUsers()" class="rounded border-outline-variant bg-surface text-body-md text-on-surface">
+          <option value="all">Role: All</option>
+          <option value="Renter">Renter</option>
+          <option value="Owner">Owner</option>
+          <option value="Both">Both</option>
+        </select>
+        <select id="verifFilter" onchange="filterUsers()" class="rounded border-outline-variant bg-surface text-body-md text-on-surface">
+          <option value="all">Verification: All</option>
+          <option value="Verified">Verified</option>
+          <option value="Pending">Pending Review</option>
+        </select>
+        <select id="riskFilter" onchange="filterUsers()" class="rounded border-outline-variant bg-surface text-body-md text-on-surface">
+          <option value="all">Risk: All</option>
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+        </select>
+        <select class="rounded border-outline-variant bg-surface text-body-md text-on-surface">
+          <option>Location: All Cities</option>
+          <option>Omaha, NE</option>
+          <option>Lincoln, NE</option>
+        </select>
+      </section>
+
+      <!-- User Table + Detail Split -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+        <!-- Left: User Directory Table -->
+        <div class="xl:col-span-7 bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden">
+          <div id="userTableWrap" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-surface-container-low border-b border-outline-variant">
+                <tr>
+                  <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">User</th>
+                  <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Type</th>
+                  <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Verification</th>
+                  <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Risk</th>
+                  <th class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Rental Value</th>
+                </tr>
+              </thead>
+              <tbody id="userTbody" class="divide-y divide-outline-variant">
+                <tr onclick="selectUser(&#39;Marcus Chen&#39;, &#39;USR-4092&#39;)" class="user-row cursor-pointer bg-primary-container/25 hover:bg-surface-container-low" data-role="Both" data-verif="Verified" data-risk="Low">
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-semibold text-on-surface">Marcus Chen</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">USR-4092 · marcus.c@ybuy.demo</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Both</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Verified</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Low</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface text-right tabular-nums">$1,284.00</td>
+                </tr>
+                <tr onclick="selectUser(&#39;Elena Rostova&#39;, &#39;USR-3814&#39;)" class="user-row cursor-pointer hover:bg-surface-container-low" data-role="Owner" data-verif="Pending" data-risk="Medium">
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-semibold text-on-surface">Elena Rostova</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">USR-3814 · elena.r@ybuy.demo</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Owner</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Pending</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Medium</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface text-right tabular-nums">$4,920.00</td>
+                </tr>
+                <tr onclick="selectUser(&#39;Jordan Vance&#39;, &#39;USR-4810&#39;)" class="user-row cursor-pointer hover:bg-surface-container-low" data-role="Renter" data-verif="Verified" data-risk="High">
+                  <td class="px-4 py-3">
+                    <div class="font-body text-body-md font-semibold text-on-surface">Jordan Vance</div>
+                    <div class="font-mono text-mono-md text-on-surface-variant">USR-4810 · j.vance@ybuy.demo</div>
+                  </td>
+                  <td class="px-4 py-3 font-body text-body-md text-on-surface">Renter</td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Verified</span></td>
+                  <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">High</span></td>
+                  <td class="px-4 py-3 font-mono text-mono-md text-on-surface text-right tabular-nums">$310.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State -->
+          <div id="userEmptyState" class="hidden p-10 text-center flex flex-col items-center gap-3">
+            <span class="material-symbols-outlined text-[36px] text-on-surface-variant" aria-hidden="true">person_search</span>
+            <h3 class="font-title text-title-md text-on-surface">No users match the selected filters</h3>
+            <p class="font-body text-body-md text-on-surface-variant max-w-sm">Clear one or more role, verification, or risk filters to restore the full user directory.</p>
+            <button type="button" onclick="setTableView(&#39;data&#39;)" class="min-h-10 px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md">Reset Filters</button>
+          </div>
+        </div>
+
+        <!-- Right: User Detail Panel with 5 Required Tabs -->
+        <section class="xl:col-span-5 bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="detailName" class="font-headline text-headline-md text-on-surface">Marcus Chen</h2>
+                <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active</span>
+              </div>
+              <p id="detailMeta" class="font-mono text-mono-md text-on-surface-variant mt-0.5">USR-4092 · Omaha, NE · Joined Mar 14, 2025</p>
+            </div>
+            <button type="button" onclick="showToast(&#39;Escalated USR-4092 to Super Admin queue with audit reference.&#39;)" class="min-h-9 px-3 py-1 rounded border border-secondary text-secondary font-label text-label-md hover:bg-secondary-container/40">Escalate</button>
+          </div>
+
+          <!-- 5 Detail Tabs -->
+          <div role="tablist" aria-label="User detail sections" class="flex items-center gap-4 border-b border-outline-variant overflow-x-auto">
+            <button role="tab" onclick="switchUserTab(&#39;profile&#39;, this)" aria-selected="true" class="utab pb-2.5 border-b-2 border-primary text-primary font-label text-label-md whitespace-nowrap">Profile</button>
+            <button role="tab" onclick="switchUserTab(&#39;verification&#39;, this)" aria-selected="false" class="utab pb-2.5 border-b-2 border-transparent text-on-surface-variant font-label text-label-md whitespace-nowrap">Verification</button>
+            <button role="tab" onclick="switchUserTab(&#39;activity&#39;, this)" aria-selected="false" class="utab pb-2.5 border-b-2 border-transparent text-on-surface-variant font-label text-label-md whitespace-nowrap">Activity</button>
+            <button role="tab" onclick="switchUserTab(&#39;financial&#39;, this)" aria-selected="false" class="utab pb-2.5 border-b-2 border-transparent text-on-surface-variant font-label text-label-md whitespace-nowrap">Financial</button>
+            <button role="tab" onclick="switchUserTab(&#39;risk&#39;, this)" aria-selected="false" class="utab pb-2.5 border-b-2 border-transparent text-on-surface-variant font-label text-label-md whitespace-nowrap">Risk &amp; Reports</button>
+          </div>
+
+          <!-- Tab 1: Profile -->
+          <div id="upanel-profile" class="upanel flex flex-col gap-3 text-body-md">
+            <div class="grid grid-cols-2 gap-3 bg-surface-container-low p-3 rounded">
+              <div><span class="text-on-surface-variant block text-label-sm">Email</span><span class="text-on-surface font-medium">marcus.c@ybuy.demo</span></div>
+              <div><span class="text-on-surface-variant block text-label-sm">Phone</span><span class="font-mono text-mono-md text-on-surface">+1 (402) 555-0194</span></div>
+              <div><span class="text-on-surface-variant block text-label-sm">Roles</span><span class="text-on-surface font-medium">Renter &amp; Owner</span></div>
+              <div><span class="text-on-surface-variant block text-label-sm">Last Active</span><span class="font-mono text-mono-md text-on-surface">12 mins ago</span></div>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="showToast(&#39;Restriction applied: Bidding disabled for USR-4092 (audit logged).&#39;)" class="min-h-9 px-3 py-1 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">Restrict Bidding</button>
+              <button type="button" onclick="showToast(&#39;Restriction applied: Listing creation paused for USR-4092.&#39;)" class="min-h-9 px-3 py-1 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface hover:bg-surface-container-low">Restrict Listing</button>
+              <button type="button" onclick="openRestrictModal()" class="min-h-9 px-3 py-1 rounded bg-error text-on-error text-label-md hover:opacity-90">Suspend Account</button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Verification -->
+          <div id="upanel-verification" class="upanel hidden flex-col gap-3 text-body-md">
+            <div class="flex items-center justify-between p-3 rounded bg-surface-container-low">
+              <span>Email &amp; Phone Verified</span>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Passed</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded bg-surface-container-low">
+              <span>Government ID (Driver&#39;s License)</span>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Verified Nov 2025</span>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="showToast(&#39;Verification approved &amp; audit entry recorded.&#39;)" class="min-h-9 px-3 py-1 rounded bg-primary text-on-primary font-label text-label-md">Verify</button>
+              <button type="button" onclick="showToast(&#39;Verification rejected. Reason sent to user.&#39;)" class="min-h-9 px-3 py-1 rounded border border-error text-error font-label text-label-md">Reject</button>
+            </div>
+          </div>
+
+          <!-- Tab 3: Activity -->
+          <div id="upanel-activity" class="upanel hidden flex-col gap-2 text-body-md">
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Published Listings</span><strong class="font-mono tabular-nums">4 active</strong></div>
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Bookings as Renter</span><strong class="font-mono tabular-nums">11 completed</strong></div>
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Bookings as Owner</span><strong class="font-mono tabular-nums">19 completed</strong></div>
+            <div class="flex justify-between py-2"><span class="text-on-surface-variant">Auctions &amp; Bids</span><strong class="font-mono tabular-nums">6 bids · 2 won</strong></div>
+          </div>
+
+          <!-- Tab 4: Financial -->
+          <div id="upanel-financial" class="upanel hidden flex-col gap-2 text-body-md">
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Captured Payments</span><strong class="font-mono tabular-nums">$1,284.00</strong></div>
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Active Security Holds (Auth Only)</span><strong class="font-mono tabular-nums">$150.00</strong></div>
+            <div class="flex justify-between py-2 border-b border-outline-variant"><span class="text-on-surface-variant">Owner Net Payouts</span><strong class="font-mono tabular-nums">$2,410.50</strong></div>
+            <div class="flex justify-between py-2"><span class="text-on-surface-variant">Platform Fees Collected</span><strong class="font-mono tabular-nums">$256.80</strong></div>
+          </div>
+
+          <!-- Tab 5: Risk & Reports -->
+          <div id="upanel-risk" class="upanel hidden flex-col gap-3 text-body-md">
+            <div class="p-3 rounded bg-surface-container-low text-on-surface-variant">0 open user reports · 0 prior warnings · 0 unresolved disputes.</div>
+            <textarea rows="2" placeholder="Add internal admin note (immutable once saved)..." class="w-full rounded border-outline-variant bg-surface text-body-md"></textarea>
+            <button type="button" onclick="showToast(&#39;Internal admin note appended to USR-4092 audit log.&#39;)" class="self-start min-h-9 px-3 py-1 rounded bg-primary text-on-primary font-label text-label-md">Save Internal Note</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Suspension / Restriction Confirmation Modal (Requires Reason + Audit Entry) -->
+  <div id="restrictModal" class="hidden fixed inset-0 z-50 bg-inverse-surface/50 flex items-center justify-center p-4">
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant max-w-md w-full p-6 flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md text-on-surface">Confirm Account Restriction</h2>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">This action requires a documented reason and creates an immutable audit record.</p>
+        </div>
+        <button type="button" onclick="closeRestrictModal()" aria-label="Close modal" class="w-8 h-8 rounded border border-outline-variant flex items-center justify-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="p-3 rounded bg-error-container text-on-error-container font-body text-body-md">
+        <strong>Impact:</strong> Active listings will be paused; pending payouts will be held for review.
+      </div>
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-label-md text-on-surface">Reason (Required) *</span>
+        <textarea id="restrictReason" rows="3" placeholder="e.g., Repeated late returns or unverified identity mismatch..." class="w-full rounded border-outline-variant bg-surface text-body-md"></textarea>
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeRestrictModal()" class="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface">Cancel</button>
+        <button type="button" onclick="confirmRestrict()" class="min-h-10 px-4 py-2 rounded bg-error text-on-error text-label-md">Confirm &amp; Log Audit</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="opsToast" class="hidden fixed bottom-5 right-5 z-50 max-w-md bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-lg border border-outline flex items-center gap-3">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">info</span>
+    <span id="opsToastMsg" class="font-body text-body-md"></span>
+  </div>
+
+  <script>
+    function toggleMobileSidebar(open) {
+      document.getElementById('adminSidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobileBackdrop').classList.toggle('hidden', !open);
+    }
+    function selectUser(name, id) {
+      document.getElementById('detailName').textContent = name;
+      document.getElementById('detailMeta').textContent = id + ' · Omaha, NE · Active Session';
+      showToast('Loaded profile for ' + name + ' (' + id + ').');
+    }
+    function switchUserTab(tabId, btn) {
+      document.querySelectorAll('.utab').forEach(function (t) {
+        t.setAttribute('aria-selected', 'false');
+        t.className = 'utab pb-2.5 border-b-2 border-transparent text-on-surface-variant font-label text-label-md whitespace-nowrap';
+      });
+      btn.setAttribute('aria-selected', 'true');
+      btn.className = 'utab pb-2.5 border-b-2 border-primary text-primary font-label text-label-md whitespace-nowrap';
+      document.querySelectorAll('.upanel').forEach(function (p) { p.classList.add('hidden'); p.classList.remove('flex'); });
+      var active = document.getElementById('upanel-' + tabId);
+      active.classList.remove('hidden'); active.classList.add('flex');
+    }
+    function filterUsers() {
+      var q = document.getElementById('userSearch').value.toLowerCase();
+      var r = document.getElementById('roleFilter').value;
+      var v = document.getElementById('verifFilter').value;
+      var rk = document.getElementById('riskFilter').value;
+      var visible = 0;
+      document.querySelectorAll('.user-row').forEach(function (row) {
+        var match = row.textContent.toLowerCase().includes(q)
+          && (r === 'all' || row.dataset.role === r)
+          && (v === 'all' || row.dataset.verif === v)
+          && (rk === 'all' || row.dataset.risk === rk);
+        row.classList.toggle('hidden', !match);
+        if (match) visible++;
+      });
+      document.getElementById('userTableWrap').classList.toggle('hidden', visible === 0);
+      document.getElementById('userEmptyState').classList.toggle('hidden', visible > 0);
+    }
+    function setTableView(mode) {
+      document.getElementById('userTableWrap').classList.toggle('hidden', mode === 'empty');
+      document.getElementById('userEmptyState').classList.toggle('hidden', mode !== 'empty');
+    }
+    function openRestrictModal() { document.getElementById('restrictModal').classList.remove('hidden'); }
+    function closeRestrictModal() { document.getElementById('restrictModal').classList.add('hidden'); }
+    function confirmRestrict() {
+      var reason = document.getElementById('restrictReason').value.trim();
+      if (!reason) { showToast('A documented reason is required before confirming.'); return; }
+      closeRestrictModal();
+      showToast('Account suspended. Reason recorded in immutable Audit Activity.');
+    }
+    function showToast(msg) {
+      var t = document.getElementById('opsToast');
+      document.getElementById('opsToastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._opsToastTimer);
+      window._opsToastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+  </script>
+
+
+</body></html>

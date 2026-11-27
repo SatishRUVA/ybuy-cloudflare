@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+/*
+ * YBuy design tokens: the single source of truth.
+ * Values come from design/stitch/ybuy_design_system.md, with the audit fixes (docs/phase-0-audit.md §2.2):
+ *  - I5  spec shadows replace Tailwind defaults
+ *  - I12 field boundary (--color-input) raised to ≥3:1; warning text uses --color-warning-foreground
+ * Tailwind's default palette, type scale, radii and shadows are reset so only these tokens exist.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+
+  --color-background: #faf8f4;
+  --color-foreground: #14201b;
+  --color-card: #ffffff;
+  --color-card-foreground: #14201b;
+  --color-surface-low: #f3f1ec;
+  --color-surface-high: #eae7e0;
+  --color-surface-highest: #dce2dd;
+
+  --color-primary: #0f5a43;
+  --color-primary-foreground: #ffffff;
+  --color-primary-strong: #003828;
+  --color-secondary: #256a52;
+  --color-secondary-foreground: #ffffff;
+
+  /* Selected = sage tint, always paired with a 2px primary border AND a check icon. */
+  --color-selected: #e3f1ea;
+  --color-selected-foreground: #0f5a43;
+
+  --color-muted-foreground: #5b6a62;
+  --color-border: #dce2dd; /* decorative hairline (cards, dividers) */
+  --color-input: #8a978f; /* form-field boundary, 3.0:1 on white */
+  --color-ring: #0f5a43;
+
+  --color-success: #0f5a43;
+  --color-success-container: #e3f1ea;
+  --color-warning: #b76a1e; /* icons and borders only: 4.1:1 fails AA body text */
+  --color-warning-container: #fdf3e7;
+  --color-warning-foreground: #7a430d; /* warning text, 7.3:1 */
+  --color-destructive: #ba1a1a;
+  --color-destructive-container: #ffdad6;
+  --color-destructive-foreground: #93000a;
+  --color-scrim: rgb(20 32 27 / 0.48);
+
+  --font-*: initial;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-display-lg: 2.75rem;
+  --text-display-lg--line-height: 3.125rem;
+  --text-display-lg--letter-spacing: -0.025em;
+  --text-display-lg--font-weight: 700;
+  --text-display-sm: 1.875rem;
+  --text-display-sm--line-height: 2.25rem;
+  --text-display-sm--letter-spacing: -0.02em;
+  --text-display-sm--font-weight: 700;
+  --text-headline-lg: 1.75rem;
+  --text-headline-lg--line-height: 2.125rem;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-lg--font-weight: 700;
+  --text-headline-md: 1.375rem;
+  --text-headline-md--line-height: 1.75rem;
+  --text-headline-md--letter-spacing: -0.015em;
+  --text-headline-md--font-weight: 600;
+  --text-title-lg: 1.125rem;
+  --text-title-lg--line-height: 1.5rem;
+  --text-title-lg--letter-spacing: -0.01em;
+  --text-title-lg--font-weight: 600;
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.375rem;
+  --text-title-md--letter-spacing: -0.005em;
+  --text-title-md--font-weight: 600;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.5rem;
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-label-lg: 0.9375rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-lg--font-weight: 600;
+  --text-label-md: 0.8125rem;
+  --text-label-md--line-height: 1.125rem;
+  --text-label-md--letter-spacing: 0.01em;
+  --text-label-md--font-weight: 600;
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 1rem;
+  --text-label-sm--letter-spacing: 0.01em;
+  --text-label-sm--font-weight: 500;
+  --text-price-lg: 1.375rem;
+  --text-price-lg--line-height: 1.75rem;
+  --text-price-lg--letter-spacing: -0.015em;
+  --text-price-lg--font-weight: 700;
+  --text-price-md: 1rem;
+  --text-price-md--line-height: 1.375rem;
+  --text-price-md--font-weight: 600;
+
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-card: 0 2px 10px rgb(20 32 27 / 0.04);
+  --shadow-raised: 0 4px 16px rgb(20 32 27 / 0.08);
+  --shadow-sheet: 0 -4px 20px rgb(20 32 27 / 0.08);
+
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: ease-out;
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  --container-page: 80rem; /* 1280px max content width */
+
+  --animate-enter: enter 220ms var(--ease-enter);
+  --animate-exit: exit 150ms var(--ease-exit) forwards;
+  --animate-sheet-up: sheet-up 220ms var(--ease-enter);
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes exit {
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}
+
+/* Interaction sizes used by many components (44px minimum tap target per WCAG 2.5.5). */
+@utility tap-target {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+@utility max-h-sheet {
+  max-height: 90dvh;
+}
+
+/* iOS home-indicator safe area for fixed bottom bars. */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility pb-safe-3 {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background font-sans text-body-lg text-foreground antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: var(--color-selected);
+    color: var(--color-selected-foreground);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

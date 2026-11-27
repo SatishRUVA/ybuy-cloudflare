@@ -1,0 +1,205 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Stripe from "stripe";
+
+vi.mock("server-only", () => ({}));
+const rpc = vi.fn();
+vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
+vi.mock("@/lib/payments/stripe", async () => {
+  const S = (await import("stripe")).default;
+  const client = new S("sk_test_unit", { httpClient: S.createFetchHttpClient() });
+  return { getStripe: () => client, stripeCrypto: S.createSubtleCryptoProvider() };
+});
+
+import { getStripe } from "@/lib/payments/stripe";
+import { POST } from "./route";
+
+const stripe = getStripe()!;
+const refundsCreate = vi.spyOn(stripe.refunds, "create");
+
+const SECRET = "whsec_unit_test";
+const BOOKING = "60000000-0000-4000-8000-000000000001";
+
+function checkoutEvent(id: string, type: string, o: Record<string, unknown> = {}) {
+  return {
+    id,
+    object: "event",
+    type,
+    created: 1_800_000_000,
+    data: {
+      object: {
+        id: "cs_test_1",
+        object: "checkout.session",
+        amount_total: 1916,
+        payment_intent: "pi_1",
+        payment_status: type === "checkout.session.expired" ? "unpaid" : "paid",
+        status: type === "checkout.session.expired" ? "expired" : "complete",
+        metadata: { booking_id: BOOKING },
+        client_reference_id: BOOKING,
+        ...o,
+      },
+    },
+  };
+}
+
+async function deliver(event: object, secret = SECRET) {
+  const payload = JSON.stringify(event);
+  const header = await stripe.webhooks.generateTestHeaderStringAsync({
+    payload,
+    secret,
+    cryptoProvider: Stripe.createSubtleCryptoProvider(),
+  });
+  const res = await POST(
+    new Request("http://x.test/api/stripe/webhook", {
+      method: "POST",
+      headers: { "stripe-signature": header, "content-type": "application/json" },
+      body: payload,
+    }),
+  );
+  return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+}
+
+const outcome = (o: Record<string, unknown>) => {
+  rpc.mockImplementation(async (fn: string) =>
+    fn === "apply_stripe_event" ? { data: o, error: null } : { data: [], error: null },
+  );
+};
+
+beforeEach(() => {
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", SECRET);
+  vi.stubEnv("RESEND_API_KEY", "");
+  rpc.mockReset();
+  refundsCreate.mockReset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("POST /api/stripe/webhook", () => {
+  it("valid completed event: applied with the session's amount, payment intent and booking", async () => {
+    outcome({ outcome: "confirmed", bookingId: BOOKING });
+    const res = await deliver(checkoutEvent("evt_1", "checkout.session.completed"));
+    expect(res).toEqual({ status: 200, json: { received: true, outcome: "confirmed" } });
+    expect(rpc).toHaveBeenCalledWith("apply_stripe_event", {
+      p_event_id: "evt_1",
+      p_type: "checkout.session.completed",
+      p_created: new Date(1_800_000_000_000).toISOString(),
+      p_session_id: "cs_test_1",
+      p_booking: BOOKING,
+      p_payment_intent: "pi_1",
+      p_amount_cents: 1916,
+      p_payment_status: "paid",
+    });
+    expect(refundsCreate).not.toHaveBeenCalled();
+  });
+
+  it("bad signature: 400 and nothing applied", async () => {
+    const res = await deliver(checkoutEvent("evt_1", "checkout.session.completed"), "whsec_wrong");
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+    const missing = await POST(new Request("http://x.test", { method: "POST", body: "{}" }));
+    expect(missing.status).toBe(400);
+  });
+
+  it("duplicate delivery: 200 with no side effects", async () => {
+    outcome({ outcome: "duplicate" });
+    const res = await deliver(checkoutEvent("evt_1", "checkout.session.completed"));
+    expect(res.json.outcome).toBe("duplicate");
+    expect(refundsCreate).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("out of order: an expiry after confirmation is acknowledged and ignored", async () => {
+    outcome({ outcome: "ignored", bookingId: BOOKING });
+    const res = await deliver(checkoutEvent("evt_2", "checkout.session.expired", { payment_intent: null }));
+    expect(res).toEqual({ status: 200, json: { received: true, outcome: "ignored" } });
+    expect(rpc.mock.calls[0]![1]).toMatchObject({ p_type: "checkout.session.expired", p_payment_intent: null });
+  });
+
+  it("expired session releases the dates", async () => {
+    outcome({ outcome: "released", bookingId: BOOKING });
+    const res = await deliver(checkoutEvent("evt_3", "checkout.session.expired", { payment_intent: null }));
+    expect(res.json.outcome).toBe("released");
+  });
+
+  it("late payment after expiry: refunds idempotently and emails the renter", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const fetchMock = vi.fn(async () => Response.json({ id: "msg_1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === "apply_stripe_event")
+        return {
+          data: { outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916 },
+          error: null,
+        };
+      if (fn === "claim_notification_emails")
+        return {
+          data: [
+            {
+              id: "70000000-0000-4000-8000-000000000001",
+              kind: "payment_refunded",
+              recipientRole: "renter",
+              to: "renter@example.com",
+              firstName: "Rae",
+              bookingId: BOOKING,
+              listingTitle: "Cordless drill",
+              startDate: "2027-03-10",
+              endDate: "2027-03-11",
+              quantity: 1,
+              handoff: "pickup",
+              totalCents: 1916,
+              ownerShareCents: 1500,
+              refundCents: 1916,
+            },
+          ],
+          error: null,
+        };
+      return { data: null, error: null };
+    });
+    refundsCreate.mockResolvedValue({ id: "re_1", status: "succeeded" } as Stripe.Response<Stripe.Refund>);
+
+    const res = await deliver(checkoutEvent("evt_late", "checkout.session.completed"));
+    expect(res.json.outcome).toBe("refund_required");
+    expect(refundsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_intent: "pi_1", metadata: expect.objectContaining({ booking_id: BOOKING }) }),
+      { idempotencyKey: "refund:pi_1" },
+    );
+    expect(rpc).toHaveBeenCalledWith("record_refund_result", {
+      p_payment_intent: "pi_1",
+      p_refund_id: "re_1",
+      p_ok: true,
+      p_error: null,
+    });
+    const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect((init.headers as Record<string, string>)["idempotency-key"]).toBe(
+      "email-70000000-0000-4000-8000-000000000001",
+    );
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      to: ["renter@example.com"],
+      subject: "Refund for Cordless drill",
+    });
+    expect(rpc).toHaveBeenCalledWith("mark_notification_email", expect.objectContaining({ p_sent: true }));
+  });
+
+  it("a failed refund is recorded for reconciliation and the event still succeeds", async () => {
+    outcome({ outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916 });
+    refundsCreate.mockRejectedValue(new Error("stripe down"));
+    const res = await deliver(checkoutEvent("evt_4", "checkout.session.completed"));
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith("record_refund_result", expect.objectContaining({ p_ok: false, p_error: "stripe down" }));
+  });
+
+  it("database failure returns 500 so Stripe retries", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "connection reset" } });
+    const res = await deliver(checkoutEvent("evt_5", "checkout.session.completed"));
+    expect(res.status).toBe(500);
+  });
+
+  it("other event types are acknowledged without touching the database", async () => {
+    const res = await deliver({ id: "evt_6", object: "event", type: "customer.created", created: 1, data: { object: {} } });
+    expect(res.json.outcome).toBe("ignored");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
