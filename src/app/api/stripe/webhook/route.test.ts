@@ -130,7 +130,7 @@ describe("POST /api/stripe/webhook", () => {
     rpc.mockImplementation(async (fn: string) => {
       if (fn === "apply_stripe_event")
         return {
-          data: { outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916 },
+          data: { outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916, refundId: "70000000-0000-4000-8000-0000000000f1" },
           error: null,
         };
       if (fn === "claim_notification_emails")
@@ -163,10 +163,10 @@ describe("POST /api/stripe/webhook", () => {
     expect(res.json.outcome).toBe("refund_required");
     expect(refundsCreate).toHaveBeenCalledWith(
       expect.objectContaining({ payment_intent: "pi_1", metadata: expect.objectContaining({ booking_id: BOOKING }) }),
-      { idempotencyKey: "refund:pi_1" },
+      { idempotencyKey: "refund:70000000-0000-4000-8000-0000000000f1" },
     );
-    expect(rpc).toHaveBeenCalledWith("record_refund_result", {
-      p_payment_intent: "pi_1",
+    expect(rpc).toHaveBeenCalledWith("record_refund_result_by_id", {
+      p_refund: "70000000-0000-4000-8000-0000000000f1",
       p_refund_id: "re_1",
       p_ok: true,
       p_error: null,
@@ -184,11 +184,11 @@ describe("POST /api/stripe/webhook", () => {
   });
 
   it("a failed refund is recorded for reconciliation and the event still succeeds", async () => {
-    outcome({ outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916 });
+    outcome({ outcome: "refund_required", bookingId: BOOKING, paymentIntentId: "pi_1", amountCents: 1916, refundId: "70000000-0000-4000-8000-0000000000f1" });
     refundsCreate.mockRejectedValue(new Error("stripe down"));
     const res = await deliver(checkoutEvent("evt_4", "checkout.session.completed"));
     expect(res.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("record_refund_result", expect.objectContaining({ p_ok: false, p_error: "stripe down" }));
+    expect(rpc).toHaveBeenCalledWith("record_refund_result_by_id", expect.objectContaining({ p_ok: false, p_error: "stripe down" }));
   });
 
   it("database failure returns 500 so Stripe retries", async () => {
@@ -257,5 +257,93 @@ describe("POST /api/stripe/webhook: deposit holds (Phase 8a)", () => {
     const res = await deliver(holdEvent("evt_h9", "payment_intent.succeeded"));
     expect(res.json.outcome).toBe("ignored");
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
+  const ev = (id: string, type: string, object: Record<string, unknown>) => ({
+    id,
+    object: "event",
+    type,
+    created: 1_800_000_000,
+    data: { object },
+  });
+  const money = (o: Record<string, unknown>) =>
+    rpc.mockImplementation(async (fn: string) =>
+      fn === "apply_stripe_money_event" ? { data: o, error: null } : { data: null, error: null },
+    );
+  const btRetrieve = vi.spyOn(stripe.balanceTransactions, "retrieve");
+
+  it("transfer.reversed passes the transfer, reversal amount and metadata", async () => {
+    money({ outcome: "applied", bookingId: BOOKING });
+    const res = await deliver(
+      ev("evt_tr", "transfer.reversed", {
+        id: "tr_1",
+        object: "transfer",
+        amount: 1000,
+        amount_reversed: 400,
+        metadata: { owner_transfer_id: "x" },
+      }),
+    );
+    expect(res.json).toEqual({ received: true, outcome: "applied" });
+    expect(rpc).toHaveBeenCalledWith("apply_stripe_money_event", {
+      p_event_id: "evt_tr",
+      p_type: "transfer.reversed",
+      p_created: new Date(1_800_000_000_000).toISOString(),
+      p_object: { id: "tr_1", amount: 1000, amount_reversed: 400, metadata: { owner_transfer_id: "x" } },
+    });
+  });
+
+  it("charge.updated reads the fee from the balance transaction", async () => {
+    money({ outcome: "recorded", bookingId: BOOKING });
+    btRetrieve.mockResolvedValue({ id: "txn_1", fee: 86 } as Stripe.Response<Stripe.BalanceTransaction>);
+    await deliver(
+      ev("evt_ch", "charge.updated", {
+        id: "ch_1",
+        object: "charge",
+        amount: 1916,
+        amount_refunded: 0,
+        payment_intent: "pi_1",
+        balance_transaction: "txn_1",
+      }),
+    );
+    expect(btRetrieve).toHaveBeenCalledWith("txn_1");
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_stripe_money_event",
+      expect.objectContaining({
+        p_object: { id: "ch_1", payment_intent: "pi_1", amount: 1916, amount_refunded: 0, fee_cents: 86 },
+      }),
+    );
+  });
+
+  it("a Dashboard refund (no metadata) reaches the database for recording and flagging", async () => {
+    money({ outcome: "recorded_unknown", bookingId: BOOKING });
+    const res = await deliver(
+      ev("evt_rf", "refund.created", {
+        id: "re_dash",
+        object: "refund",
+        amount: 250,
+        status: "succeeded",
+        payment_intent: "pi_1",
+        charge: "ch_1",
+        metadata: {},
+      }),
+    );
+    expect(res.json.outcome).toBe("recorded_unknown");
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_stripe_money_event",
+      expect.objectContaining({
+        p_type: "refund.created",
+        p_object: { id: "re_dash", amount: 250, status: "succeeded", payment_intent: "pi_1", charge: "ch_1", metadata: {} },
+      }),
+    );
+  });
+
+  it("refund.failed and a database error return 500 so Stripe retries", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    const res = await deliver(
+      ev("evt_rf2", "refund.failed", { id: "re_1", object: "refund", amount: 1, status: "failed", metadata: {} }),
+    );
+    expect(res.status).toBe(500);
   });
 });

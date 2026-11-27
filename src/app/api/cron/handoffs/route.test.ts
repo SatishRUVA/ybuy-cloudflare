@@ -22,7 +22,7 @@ beforeEach(() => {
         data: {
           pending: [],
           stale: [],
-          refunds: [{ paymentIntentId: "pi_pay", bookingId: BOOKING, amountCents: 100 }],
+          refunds: [{ refundId: "70000000-0000-4000-8000-0000000000f1", idempotencyKey: `refund:${BOOKING}:renter_no_show`, paymentIntentId: "pi_pay", bookingId: BOOKING, amountCents: 100 }],
         },
         error: null,
       };
@@ -53,7 +53,7 @@ it("advances states, expires reschedules, assigns windows, then sends partial re
   ]);
   expect(refundsCreate).toHaveBeenCalledWith(
     expect.objectContaining({ payment_intent: "pi_pay", amount: 100 }),
-    { idempotencyKey: "refund:pi_pay" },
+    { idempotencyKey: "refund:70000000-0000-4000-8000-0000000000f1" },
   );
 });
 

@@ -77,6 +77,8 @@ export const PaymentOutcomeSchema = z.object({
   paymentIntentId: z.string().optional(),
   amountCents: z.number().int().optional(),
   reason: z.string().optional(),
+  /** payment_refunds row to send (late payments). */
+  refundId: z.uuid().nullish(),
 });
 export type PaymentOutcome = z.infer<typeof PaymentOutcomeSchema>;
 
@@ -84,9 +86,22 @@ export const ReconcileCandidatesSchema = z.object({
   pending: z.array(z.object({ bookingId: z.uuid(), sessionId: z.string() })),
   stale: z.array(z.object({ bookingId: z.uuid(), sessionId: z.string() })),
   refunds: z.array(
-    z.object({ paymentIntentId: z.string(), bookingId: z.uuid(), amountCents: z.number().int() }),
+    z.object({
+      refundId: z.uuid(),
+      idempotencyKey: z.string(),
+      paymentIntentId: z.string(),
+      bookingId: z.uuid(),
+      amountCents: z.number().int(),
+    }),
   ),
 });
+
+/** Result of apply_stripe_money_event (transfer.*, charge.*, refund.*; Phase 9a). */
+export const MoneyEventOutcomeSchema = z.object({
+  outcome: z.string(),
+  bookingId: z.uuid().optional(),
+});
+export type MoneyEventOutcome = z.infer<typeof MoneyEventOutcomeSchema>;
 
 /** public.get_booking_payment_status (renter only). Polled by the success and cancel pages. */
 export const BookingPaymentStatusSchema = z.object({
