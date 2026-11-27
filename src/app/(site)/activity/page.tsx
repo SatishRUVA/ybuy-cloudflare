@@ -1,6 +1,7 @@
 import { CalendarX2, Gavel, Heart } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Banner } from "@/components/ui/banner";
 import { BidCard, BookingCard, SavedCard } from "@/components/dashboard/renter-cards";
 import { DashHeader, Pager, SectionNav } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
@@ -55,6 +56,18 @@ export default async function RenterActivityPage({
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <DashHeader title="Your activity" intro="Bookings, saved listings and bids." />
+      {counts.needsWindows > 0 ? (
+        <Banner
+          tone="warning"
+          title={`${counts.needsWindows} ${counts.needsWindows === 1 ? "booking needs" : "bookings need"} pickup windows`}
+          description="Open the booking to choose when you'll meet the owner. If you don't, we'll assign the first open windows."
+          action={
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/activity?tab=upcoming">See upcoming</Link>
+            </Button>
+          }
+        />
+      ) : null}
       <SectionNav
         label="Rental sections"
         current={tab}

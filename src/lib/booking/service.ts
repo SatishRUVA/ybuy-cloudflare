@@ -118,6 +118,8 @@ export async function createBooking(
     delivery_postal_code: delivery?.zip ?? null,
     drop_off_slot: delivery?.dropOffSlotId ?? null,
     return_slot: delivery?.returnSlotId ?? null,
+    pickup_window: req.pickupSlot ?? null,
+    return_window: req.returnSlot ?? null,
   });
   if (error) {
     const mapped = mapBookingDbError(error as { message: string; details?: string | null });

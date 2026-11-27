@@ -78,3 +78,30 @@ $$;
 create function extensions.st_dwithin(a extensions.geography, b extensions.geography, metres double precision)
   returns boolean language sql immutable as $$ select extensions.st_distance(a, b) <= metres $$;
 grant execute on all functions in schema extensions to anon, authenticated, service_role;
+
+-- Stand-ins for Supabase Vault and pgcrypto's hmac() (Phase 8a handoff PINs). HMAC-SHA256 is
+-- built from the core sha256(), so it matches pgcrypto's output byte for byte.
+create schema vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+insert into vault.decrypted_secrets values ('handoff_pin_key', 'test-handoff-pin-key-0123456789');
+
+create function extensions.hmac(data text, key text, type text) returns bytea
+language plpgsql immutable as $$
+declare
+  k bytea := convert_to(key, 'UTF8');
+  ipad bytea;
+  opad bytea;
+  i integer;
+begin
+  if type <> 'sha256' then raise exception 'shim hmac supports sha256 only'; end if;
+  if length(k) > 64 then k := sha256(k); end if;
+  k := k || decode(repeat('00', 64 - length(k)), 'hex');
+  ipad := k;
+  opad := k;
+  for i in 0..63 loop
+    ipad := set_byte(ipad, i, get_byte(k, i) # 54);
+    opad := set_byte(opad, i, get_byte(k, i) # 92);
+  end loop;
+  return sha256(opad || sha256(ipad || convert_to(data, 'UTF8')));
+end;
+$$;

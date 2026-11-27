@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Clock, FilePen, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Clock, FilePen, PackageCheck, PackageOpen, Truck, ClipboardCheck, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
 import type {
   DashboardBookingStatus,
   DashboardListingStatus,
@@ -15,6 +15,14 @@ type Pill = { label: string; tone: Tone; icon: LucideIcon };
 export const BOOKING_STATUS: Record<DashboardBookingStatus, Pill> = {
   pending_payment: { label: "Payment pending", tone: "warning", icon: Clock },
   confirmed: { label: "Confirmed", tone: "success", icon: CircleCheck },
+  ready: { label: "Ready for pickup", tone: "success", icon: PackageCheck },
+  in_progress: { label: "In progress", tone: "info", icon: PackageOpen },
+  return_due: { label: "Return due", tone: "warning", icon: Truck },
+  overdue: { label: "Overdue", tone: "error", icon: CircleAlert },
+  owner_review: { label: "Owner reviewing", tone: "info", icon: ClipboardCheck },
+  completed: { label: "Completed", tone: "neutral", icon: CircleCheck },
+  no_show: { label: "No-show", tone: "neutral", icon: CircleX },
+  unresolved: { label: "Needs resolution", tone: "warning", icon: CircleAlert },
   cancelled: { label: "Cancelled", tone: "neutral", icon: CircleX },
   expired: { label: "Expired", tone: "neutral", icon: CircleX },
 };
@@ -46,8 +54,11 @@ export const AUCTION_PHASE: Record<string, Pill> = {
 
 export const NEXT_ACTION: Record<NextAction, string | null> = {
   continue_payment: "Complete payment to keep your dates",
+  choose_windows: "Choose your pickup and return windows",
   prepare_handoff: "Get ready for pickup or delivery",
   return_item: "Return the item on time",
+  return_overdue: "Your return is overdue. Return the item as soon as you can",
+  resolve_handoff: "A missed handoff wasn't resolved. Our team will contact you",
   none: null,
 };
 

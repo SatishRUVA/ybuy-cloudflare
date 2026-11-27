@@ -131,6 +131,8 @@ export const PayAuctionRequestSchema = CreateBookingRequestSchema.pick({
   protection: true,
   installation: true,
   delivery: true,
+  pickupSlot: true,
+  returnSlot: true,
 }).partial();
 export type PayAuctionRequest = z.infer<typeof PayAuctionRequestSchema>;
 

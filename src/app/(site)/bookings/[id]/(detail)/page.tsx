@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { formatDateSpan, formatWindow } from "@/components/booking/format";
+import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
 import { Thumb } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
@@ -15,6 +16,19 @@ import type { BookingDetail } from "@/lib/dashboard/schema";
 import { getRenterBookingDetail } from "@/lib/dashboard/service";
 import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { OwnerBookingView } from "./owner-view";
+
+const HANDOFF_STATUSES = new Set([
+  "confirmed",
+  "ready",
+  "in_progress",
+  "return_due",
+  "overdue",
+  "owner_review",
+  "completed",
+  "no_show",
+  "unresolved",
+]);
 
 export const metadata: Metadata = { title: "Booking details", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -113,7 +127,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl(`/bookings/${id}`));
   const d = await getRenterBookingDetail(db, id);
-  if (!d) notFound();
+  if (!d) return <OwnerBookingView db={db} id={id} />;
 
   const status = BOOKING_STATUS[d.status];
   const next = NEXT_ACTION[d.nextAction];
@@ -150,7 +164,10 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <Breakdown d={d} />
         <Handoff d={d} />
       </div>
-      {d.status === "confirmed" ? (
+      {HANDOFF_STATUSES.has(d.status) ? (
+        <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
+      ) : null}
+      {d.status === "confirmed" || d.status === "ready" ? (
         <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
           Need to cancel? Contact support.
         </p>

@@ -113,7 +113,12 @@ export async function placeBid(
 }
 
 const wantsExtras = (req: PayAuctionRequest) =>
-  req.handoff === "delivery" || req.protection === true || req.installation === true;
+  req.handoff === "delivery" ||
+  req.protection === true ||
+  req.installation === true ||
+  // Windows are part of the booking; once a session exists they are fixed too.
+  req.pickupSlot !== undefined ||
+  req.returnSlot !== undefined;
 
 /** Auctions are pickup-only for now (delivery for auctions is a later feature). */
 const asksForDelivery = (req: PayAuctionRequest) => req.handoff === "delivery" || req.delivery !== undefined;
@@ -259,6 +264,8 @@ export async function payAuction(
       delivery_postal_code: null,
       drop_off_slot: null,
       return_slot: null,
+      pickup_window: req.pickupSlot ?? null,
+      return_window: req.returnSlot ?? null,
     });
     if (rebooked.error) {
       const code = rebooked.error.message.trim();

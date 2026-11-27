@@ -203,3 +203,59 @@ describe("POST /api/stripe/webhook", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/stripe/webhook: deposit holds (Phase 8a)", () => {
+  const holdEvent = (id: string, type: string, o: Record<string, unknown> = {}) => ({
+    id,
+    object: "event",
+    type,
+    created: 1_800_000_000,
+    data: {
+      object: {
+        id: "pi_hold",
+        object: "payment_intent",
+        amount_capturable: 5000,
+        status: "requires_capture",
+        metadata: { booking_id: BOOKING, hold_id: "h" },
+        ...o,
+      },
+    },
+  });
+
+  it("amount_capturable_updated reaches apply_stripe_event with the hold intent", async () => {
+    outcome({ outcome: "authorized", bookingId: BOOKING });
+    const res = await deliver(holdEvent("evt_h1", "payment_intent.amount_capturable_updated"));
+    expect(res).toEqual({ status: 200, json: { received: true, outcome: "authorized" } });
+    expect(rpc).toHaveBeenCalledWith("apply_stripe_event", {
+      p_event_id: "evt_h1",
+      p_type: "payment_intent.amount_capturable_updated",
+      p_created: new Date(1_800_000_000_000).toISOString(),
+      p_session_id: null,
+      p_booking: BOOKING,
+      p_payment_intent: "pi_hold",
+      p_amount_cents: 5000,
+      p_payment_status: "requires_capture",
+      p_capture_before: null,
+    });
+  });
+
+  it("cancels an intent the database no longer needs", async () => {
+    const cancel = vi.spyOn(stripe.paymentIntents, "cancel").mockResolvedValue({} as never);
+    outcome({ outcome: "release_required", bookingId: BOOKING, cancelPaymentIntentId: "pi_hold" });
+    const res = await deliver(holdEvent("evt_h2", "payment_intent.amount_capturable_updated"));
+    expect(res.json.outcome).toBe("release_required");
+    expect(cancel).toHaveBeenCalledWith("pi_hold", undefined, { idempotencyKey: "hold-cancel:pi_hold" });
+  });
+
+  it("requires_action, payment_failed and canceled are applied; other intent events are ignored", async () => {
+    outcome({ outcome: "hold_lost", bookingId: BOOKING });
+    for (const type of ["payment_intent.requires_action", "payment_intent.payment_failed", "payment_intent.canceled"]) {
+      await deliver(holdEvent(`evt_${type}`, type));
+    }
+    expect(rpc.mock.calls.filter((c) => c[0] === "apply_stripe_event")).toHaveLength(3);
+    rpc.mockClear();
+    const res = await deliver(holdEvent("evt_h9", "payment_intent.succeeded"));
+    expect(res.json.outcome).toBe("ignored");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

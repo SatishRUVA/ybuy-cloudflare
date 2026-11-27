@@ -35,6 +35,8 @@ function reset() {
     bookings: [], // rows created by create_booking
     auctions: [], // Phase 5b: auctions created by /__mock/auction
     owner: { listings: new Map(), payouts: new Map(), deleted: [] }, // Phase 6 owner wizard
+    pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
+    handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     stripe: {
       sessions: new Map(), // id -> session
@@ -1435,6 +1437,62 @@ const server = createServer(async (req, res) => {
       if (!bk || bk.renter !== user.id || !isHoldActive(bk)) return json(res, 200, false);
       bk.status = "cancelled";
       return json(res, 200, true);
+    }
+
+    // ---------------- Pickup windows and handoff (Phase 8a). Stand-ins for the SECURITY DEFINER functions;
+    // the real rules (roles, windows, PINs, holds) are covered by supabase/tests/handoff.test.ts. ----
+    if (p === "/__mock/pickup-slots") {
+      const b = body();
+      state.pickup.set(b.listingId, b.slots);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/pickup_slots") return json(res, 200, state.pickup.get(body().target) ?? []);
+    if (p === "/rest/v1/listing_pickup_hours") {
+      const n = state.pickup.has((url.searchParams.get("listing_id") ?? "").replace(/^eq\./, "")) ? 1 : 0;
+      res.setHeader("content-range", n ? "0-0/1" : "*/0");
+      return json(res, 200, n ? [{ id: "hours" }] : []);
+    }
+    if (p === "/__mock/handoff") {
+      const b = body();
+      state.handoff.set(b.bookingId, b.state);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/handoff/patch") {
+      const b = body();
+      const cur = state.handoff.get(b.bookingId);
+      if (!cur) return json(res, 404, { error: "no_handoff" });
+      Object.assign(cur, b.patch ?? {});
+      if (b.leg) Object.assign(cur.legs.find((l) => l.leg === b.leg.leg) ?? {}, b.leg.patch);
+      return json(res, 200, cur);
+    }
+    const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation)$/.exec(p);
+    if (handoffRpc) {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const bookingId = a.target ?? [...state.handoff.keys()].find((k) => state.handoff.get(k).legs.some((l) => l.id === a.p_leg));
+      const st = state.handoff.get(bookingId);
+      if (!st) return json(res, 400, pgError("booking_not_found"));
+      const leg = st.legs.find((l) => l.id === a.p_leg);
+      const now = new Date().toISOString();
+      const fn = handoffRpc[1];
+      if (fn === "mark_arrived" && leg) {
+        leg.youArrivedAt = now;
+        leg.actions = leg.actions.filter((x) => x !== "arrived" && x !== "on_my_way").concat(["issue_pin", "fallback"]);
+      }
+      if (fn === "mark_on_my_way" && leg) {
+        leg.status = "en_route";
+        leg.onMyWayAt = now;
+        leg.actions = leg.actions.filter((x) => x !== "on_my_way");
+      }
+      if (fn === "issue_handoff_pin" && leg) {
+        const expiresAt = new Date(Date.now() + 3600_000).toISOString();
+        leg.pin = { expiresAt, attemptsLeft: 5 };
+        return json(res, 200, { pin: "123456", expiresAt, attemptsLeft: 5 });
+      }
+      if (fn === "respond_condition") st.actions = st.actions.filter((x) => x !== "respond_condition");
+      if (fn === "confirm_installation") st.actions = st.actions.filter((x) => x !== "confirm_installation");
+      return json(res, 200, st);
     }
 
     // ---------------- Dashboards (Phase 7). Stand-ins for the dashboard_* RPCs: they serve what a

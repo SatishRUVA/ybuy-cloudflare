@@ -19,6 +19,30 @@ pnpm dev                     # http://localhost:3000, gallery at /dev/ui
 Clone/keep the repo inside the WSL filesystem (e.g. `~/code/ybuy`), not under `/mnt/d/…`: file watching
 and installs are far faster there.
 
+### Local Supabase: Vault secrets for handoff (Phase 8a)
+
+Handoff PINs and the every-minute jobs read three Vault secrets. Without `handoff_pin_key` the PIN
+screens fail with `pin_key_missing`; without `app_base_url` and `cron_secret` the jobs (holds, handoff
+states, unresolved handoffs) simply do nothing. Create them once per local database (`supabase start`,
+then the SQL editor in Studio at http://127.0.0.1:54323, or `psql postgresql://postgres:postgres@127.0.0.1:54322/postgres`).
+Values are never committed.
+
+```sql
+-- Where pg_net (inside the Supabase container) reaches `pnpm dev` on your machine:
+select vault.create_secret('http://host.docker.internal:3000', 'app_base_url');
+-- HMAC key for PIN hashes: any random string of 16+ characters.
+select vault.create_secret('local-handoff-pin-key-change-me-0123456789', 'handoff_pin_key');
+-- Same value as CRON_SECRET in .env.local (the jobs send it as a bearer token):
+select vault.create_secret('<your CRON_SECRET>', 'cron_secret');
+```
+
+On Linux Docker Engine without Docker Desktop, `host.docker.internal` may not resolve; use the host's
+bridge address (often `http://172.17.0.1:3000`) instead. To change a value later:
+`select vault.update_secret(id, '<new value>') from vault.secrets where name = 'app_base_url';`. To run the
+jobs by hand instead of waiting a minute:
+`curl -X POST -H "authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/handoffs` (and `/api/cron/holds`).
+Changing `handoff_pin_key` invalidates every PIN issued before; they expire within the hour anyway.
+
 ## Scripts
 
 | Command                                                | What it does                                                                                         |

@@ -15,7 +15,16 @@
 // once, each on its own connection with its own JWT claims. place_bid locks the auction row, so
 // exactly one bid is accepted and the rest get too_low (the minimum moved up by the increment).
 //
-//   pnpm db:concurrency -- --yes [--only bookings|bids] [--bidders 8]
+//   pnpm db:concurrency -- --yes [--only bookings|bids|pins] [--bidders 8]
+//
+// Simultaneous PIN attempts (Phase 8a): one ready booking with an authorized hold and an open
+// pickup window; the renter issues a PIN, then N owner connections enter it at once.
+//   1. N wrong PINs together: verify_handoff_pin locks the leg row, so exactly
+//      pin_attempt_limit attempts are counted (no lost increments) and the rest get pin_locked.
+//   2. After a fresh PIN, N correct PINs together: exactly one completes the handoff and the
+//      rest get pin_used (no replay).
+// Needs the Vault secret `handoff_pin_key` (see the _extension_handoff_cron migration).
+//   pnpm db:concurrency -- --yes --only pins [--pin-attempts 8]
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import pg from "pg";
@@ -28,6 +37,7 @@ const { values: opts } = parseArgs({
     units: { type: "string", default: "3" },
     "hold-ms": { type: "string", default: "300" },
     bidders: { type: "string", default: "8" },
+    "pin-attempts": { type: "string", default: "8" },
     only: { type: "string" },
   },
 });
@@ -35,8 +45,10 @@ const REQUESTS = Number(opts.requests);
 const UNITS = Number(opts.units);
 const HOLD_SECONDS = Number(opts["hold-ms"]) / 1000;
 const BIDDERS = Number(opts.bidders);
-const RUN_BOOKINGS = opts.only !== "bids";
-const RUN_BIDS = opts.only !== "bookings";
+const PIN_ATTEMPTS = Number(opts["pin-attempts"]);
+const RUN_BOOKINGS = !opts.only || opts.only === "bookings";
+const RUN_BIDS = !opts.only || opts.only === "bids";
+const RUN_PINS = !opts.only || opts.only === "pins";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -57,7 +69,7 @@ if (!(UNITS >= 1 && REQUESTS > UNITS)) {
 }
 
 const ssl = /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false };
-const pool = new pg.Pool({ connectionString: url, ssl, max: Math.max(REQUESTS, BIDDERS) + 1 });
+const pool = new pg.Pool({ connectionString: url, ssl, max: Math.max(REQUESTS, BIDDERS, PIN_ATTEMPTS) + 1 });
 
 const owner = randomUUID();
 const renters = Array.from({ length: REQUESTS }, () => randomUUID());
@@ -65,6 +77,7 @@ const listing = randomUUID();
 const bidders = Array.from({ length: BIDDERS }, () => randomUUID());
 const auctionListing = randomUUID();
 const auction = randomUUID();
+const pinListing = randomUUID();
 const BID_CENTS = 700;
 const start = "2099-06-10";
 const end = "2099-06-11";
@@ -116,9 +129,17 @@ async function setup() {
 async function cleanup() {
   const c = await pool.connect();
   try {
-    // Auctions first (cascades bids, offers and events), then bookings, then the users.
-    await c.query("delete from public.auctions where listing_id = any($1::uuid[])", [[listing, auctionListing]]);
-    await c.query("delete from public.bookings where listing_id = any($1::uuid[])", [[listing, auctionListing]]);
+    const listings = [listing, auctionListing, pinListing];
+    // Auctions first (cascades bids, offers and events), then holds and payments (restrict),
+    // then bookings (cascades legs, PINs, events), then the users.
+    await c.query("delete from public.auctions where listing_id = any($1::uuid[])", [listings]);
+    for (const t of ["booking_holds", "booking_payments"]) {
+      await c.query(
+        `delete from public.${t} where booking_id in (select id from public.bookings where listing_id = any($1::uuid[]))`,
+        [listings],
+      );
+    }
+    await c.query("delete from public.bookings where listing_id = any($1::uuid[])", [listings]);
     // Cascades to profiles, the listings and their child rows.
     await c.query("delete from auth.users where id = any($1::uuid[])", [[owner, ...renters, ...bidders]]);
   } finally {
@@ -266,11 +287,137 @@ async function runBookings() {
   }
 }
 
+async function asUser(sub, sql, params) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ role: "authenticated", sub }),
+    ]);
+    const { rows } = await client.query(sql, params);
+    await client.query("commit");
+    return rows[0];
+  } catch (err) {
+    await client.query("rollback").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function setupPinBooking() {
+  const renter = renters[0];
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query(
+      `insert into public.listings (id, owner_id, title, status, approx_area, timezone)
+       values ($1, $2, 'Concurrency PIN item', 'published', 'Test', 'UTC')`,
+      [pinListing, owner],
+    );
+    await c.query("insert into public.listing_pricing (listing_id, daily_rate_cents, quantity) values ($1, 500, 1)", [
+      pinListing,
+    ]);
+    await c.query(
+      "insert into public.listing_handoff (listing_id, pickup_area, delivery_enabled) values ($1, 'Test', false)",
+      [pinListing],
+    );
+    const { rows } = await c.query(
+      `select (public.create_booking(renter => $1, target => $2, start_date => '2099-08-10', end_date => '2099-08-11',
+         quantity => 1, handoff => 'pickup', amounts => $3::jsonb,
+         quote => '{"concurrencyTest":true}'::jsonb) ->> 'id') as id`,
+      [renter, pinListing, JSON.stringify(amounts)],
+    );
+    const booking = rows[0].id;
+    await c.query(
+      `insert into public.booking_payments (booking_id, amount_cents, owner_share_cents, platform_share_cents, status, paid_at)
+       select id, total_cents, total_cents, 0, 'paid', now() from public.bookings where id = $1`,
+      [booking],
+    );
+    await c.query("update public.bookings set status = 'confirmed' where id = $1", [booking]);
+    // A zero hold stands in for an authorized Stripe hold (no Stripe call in this test).
+    await c.query(
+      "insert into public.booking_holds (booking_id, seq, amount_cents, status, authorized_at) values ($1, 1, 0, 'authorized', now())",
+      [booking],
+    );
+    await c.query("update public.bookings set status = 'ready' where id = $1", [booking]);
+    await c.query(
+      `update public.booking_legs set window_start = now() - interval '5 minutes', window_end = now() + interval '1 hour'
+        where booking_id = $1 and leg = 'pickup'`,
+      [booking],
+    );
+    const { rows: legs } = await c.query(
+      "select id from public.booking_legs where booking_id = $1 and leg = 'pickup'",
+      [booking],
+    );
+    await c.query("commit");
+    return { leg: legs[0].id, renter };
+  } catch (err) {
+    await c.query("rollback");
+    throw err;
+  } finally {
+    c.release();
+  }
+}
+
+async function pinAttempt(client, leg, pin) {
+  try {
+    await client.query("begin");
+    await client.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ role: "authenticated", sub: owner }),
+    ]);
+    const { rows } = await client.query("select public.verify_handoff_pin($1, $2) as r", [leg, pin]);
+    // Keep the leg row locked so the other attempts have to wait.
+    await client.query("select pg_sleep($1)", [HOLD_SECONDS]);
+    await client.query("commit");
+    return rows[0].r.ok ? "ok" : rows[0].r.error;
+  } catch (err) {
+    await client.query("rollback").catch(() => undefined);
+    return String(err.message);
+  }
+}
+
+async function runPins() {
+  const { leg, renter } = await setupPinBooking();
+  const issue = async () => (await asUser(renter, "select public.issue_handoff_pin($1) as r", [leg])).r;
+  const { rows: cfg } = await pool.query("select pin_attempt_limit as n from public.platform_config");
+  const limit = cfg[0].n;
+  const fire = async (pin) => {
+    const clients = await Promise.all(Array.from({ length: PIN_ATTEMPTS }, () => pool.connect()));
+    const out = await Promise.all(clients.map((c) => pinAttempt(c, leg, pin)));
+    clients.forEach((c) => c.release());
+    return out;
+  };
+
+  const first = await issue();
+  const wrong = first.pin === "000000" ? "111111" : "000000";
+  const wrongResults = await fire(wrong);
+  const { rows: pins } = await pool.query(
+    "select attempts from public.handoff_pins where leg_id = $1 and voided_at is null and used_at is null",
+    [leg],
+  );
+  const counted = pins[0].attempts;
+  const tally = {};
+  for (const r of wrongResults) tally[r] = (tally[r] ?? 0) + 1;
+  console.log(`wrong PINs ${PIN_ATTEMPTS}: attempts stored ${counted} (limit ${limit})`, tally);
+  let ok = counted === Math.min(limit, PIN_ATTEMPTS);
+
+  const second = await issue();
+  const rightResults = await fire(second.pin);
+  const wins = rightResults.filter((r) => r === "ok").length;
+  const unexpected = rightResults.filter((r) => r !== "ok" && !/pin_used/.test(r));
+  console.log(`correct PINs ${PIN_ATTEMPTS}: completed ${wins}`, unexpected);
+  ok = ok && wins === 1 && unexpected.length === 0;
+  console.log(ok ? "PASS: PIN attempts serialised; one handoff, no lost attempts." : "FAIL: PIN attempts not serialised");
+  return ok;
+}
+
 let failed = false;
 try {
   if (RUN_BOOKINGS) await runBookings();
-  else await setup(); // the auction test reuses the owner
+  else await setup(); // the auction and PIN tests reuse the owner and renters
   if (RUN_BIDS && !(await runBids())) failed = true;
+  if (RUN_PINS && !(await runPins())) failed = true;
 } catch (err) {
   failed = true;
   console.error("ERROR", err);

@@ -10,6 +10,8 @@ export const queryKeys = {
   quote: (req: object) => ["quote", req] as const,
   deliverySlots: (listingId: string, start: string, end: string) =>
     ["delivery-slots", listingId, start, end] as const,
+  pickupSlots: (listingId: string, date: string) => ["pickup-slots", listingId, date] as const,
+  handoff: (bookingId: string) => ["handoff", bookingId] as const,
   bookingStatus: (id: string) => ["booking-status", id] as const,
   auction: (id: string) => ["auction", id] as const,
   liveAuctions: (ids: string) => ["auctions-live", ids] as const,
