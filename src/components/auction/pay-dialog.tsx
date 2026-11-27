@@ -2,12 +2,14 @@
 
 import { Store } from "lucide-react";
 import { useState } from "react";
+import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { SwitchField } from "@/components/ui/switch";
 import { AuctionRejected } from "@/lib/api/auctions";
 import { useAuctionQuote, usePayAuction } from "@/lib/queries/use-auction";
+import { usePickupSlots } from "@/lib/queries/use-handoff";
 import { formatCents } from "@/lib/search/format";
 
 /**
@@ -17,22 +19,37 @@ import { formatCents } from "@/lib/search/format";
  */
 export function PayDialog({
   auctionId,
+  listingId,
+  startDate,
+  endDate,
   open,
   onOpenChange,
   paymentStarted,
 }: {
   auctionId: string;
+  listingId: string;
+  startDate: string;
+  endDate: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   paymentStarted: boolean;
 }) {
   const [protection, setProtection] = useState(false);
   const [installation, setInstallation] = useState(false);
+  const [pickupWin, setPickupWin] = useState<string | null>(null);
+  const [returnWin, setReturnWin] = useState<string | null>(null);
   const req = paymentStarted ? {} : { protection, installation };
   const quote = useAuctionQuote(auctionId, req, open);
   const pay = usePayAuction(auctionId);
   const q = quote.data?.quote ?? null;
   const locked = paymentStarted || quote.data?.extrasLocked === true;
+  // Windows are chosen here too. Once payment started the booking already has them (or the
+  // renter is asked for them afterwards), so the pickers go away.
+  const pickupQ = usePickupSlots(listingId, startDate, open && !paymentStarted);
+  const returnQ = usePickupSlots(listingId, endDate, open && !paymentStarted);
+  const windowsNeeded =
+    !paymentStarted &&
+    (pickupQ.isPending || returnQ.isPending || windowMissing(pickupQ.data, pickupWin) || windowMissing(returnQ.data, returnWin));
 
   const quoteError = quote.error instanceof AuctionRejected ? quote.error.message : null;
   const payError =
@@ -43,9 +60,20 @@ export function PayDialog({
         : null;
 
   const go = () =>
-    pay.mutate(locked ? {} : { protection, installation }, {
-      onSuccess: ({ url }) => window.location.assign(url),
-    });
+    pay.mutate(
+      {
+        ...(locked ? {} : { protection, installation }),
+        ...(!paymentStarted && pickupWin ? { pickupSlot: pickupWin } : {}),
+        ...(!paymentStarted && returnWin ? { returnSlot: returnWin } : {}),
+      },
+      {
+        onSuccess: ({ url }) => window.location.assign(url),
+        onError: () => {
+          void pickupQ.refetch();
+          void returnQ.refetch();
+        },
+      },
+    );
 
   return (
     <Dialog open={open} onOpenChange={(o) => !pay.isPending && onOpenChange(o)}>
@@ -59,7 +87,7 @@ export function PayDialog({
                 Not now
               </Button>
             </DialogClose>
-            <Button onClick={go} loading={pay.isPending} disabled={!locked && !q}>
+            <Button onClick={go} loading={pay.isPending} disabled={(!locked && !q) || windowsNeeded || pickupQ.isError || returnQ.isError}>
               Continue to payment
             </Button>
           </>
@@ -70,6 +98,18 @@ export function PayDialog({
             <Store aria-hidden="true" className="size-5 shrink-0" /> Pickup only. Delivery isn&apos;t available
             for auction rentals yet.
           </p>
+          {paymentStarted ? null : (
+            <div className="flex flex-col gap-4" data-testid="pay-windows">
+              <PickupWindowPicker label="Pickup window" query={pickupQ} value={pickupWin} onChange={setPickupWin} />
+              <PickupWindowPicker
+                label="Return window"
+                query={returnQ}
+                value={returnWin}
+                onChange={setReturnWin}
+                after={startDate === endDate ? pickupWin : null}
+              />
+            </div>
+          )}
           {locked ? (
             <p className="text-body-md text-foreground">
               Payment has started, so extras can&apos;t change. Continue to finish paying.

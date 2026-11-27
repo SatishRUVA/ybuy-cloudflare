@@ -1,0 +1,145 @@
+import { expect, test } from "@playwright/test";
+import { expectNoA11yViolations } from "./a11y";
+import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+
+// Pickup handoff (Phase 8a) as the renter, against the mock Supabase. The mock stands in for the
+// SECURITY DEFINER functions; the real rules (who may show or enter a PIN, windows, holds, refunds)
+// are covered by supabase/tests/handoff.test.ts and no-show-refunds.test.ts.
+
+const EMAIL = "renter@example.com";
+const LISTING = "5eed0000-0000-4000-8000-000000000001";
+const BOOKING = "80000000-0000-4000-8000-000000000001";
+const LEG = "81000000-0000-4000-8000-000000000001";
+const RETURN_LEG = "81000000-0000-4000-8000-000000000002";
+
+const iso = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+const detail = {
+  id: BOOKING,
+  listingId: LISTING,
+  listingTitle: "Folding tables",
+  photoPath: null,
+  ownerName: "Olivia O.",
+  status: "ready",
+  paymentStatus: "paid",
+  expiresAt: null,
+  confirmedAt: "2099-01-01T00:00:00Z",
+  startDate: "2099-03-10",
+  endDate: "2099-03-12",
+  quantity: 2,
+  handoff: "pickup",
+  windows: [],
+  isAuction: false,
+  nextAction: "prepare_handoff",
+  needsWindows: false,
+  breakdown: {
+    rentalCents: 5000,
+    discountCents: 0,
+    serviceFeeCents: 500,
+    deliveryCents: 0,
+    installationCents: 0,
+    protectionCents: 0,
+    taxCents: 390,
+    totalCents: 5890,
+  },
+  holdCents: 15000,
+  extras: { protection: false, installation: false, deliveryType: null },
+  pickup: {
+    area: "Near Memorial Park",
+    addressVisible: true,
+    address: { street: "742 Evergreen Terrace", unit: null, city: "Omaha", region: "NE", postalCode: "68132" },
+  },
+  deliveryAddress: null,
+};
+
+const leg = (id: string, kind: "pickup" | "return", over: Record<string, unknown> = {}) => ({
+  id,
+  leg: kind,
+  mode: "self",
+  status: "scheduled",
+  windowStart: iso(-10),
+  windowEnd: iso(50),
+  youGive: false,
+  youReceive: kind === "pickup",
+  youTravel: false,
+  onMyWayAt: null,
+  youArrivedAt: null,
+  otherArrivedAt: null,
+  completedAt: null,
+  completedVia: null,
+  ownerMissedAt: null,
+  pin: null,
+  reschedule: null,
+  actions: ["arrived", "propose_reschedule"],
+  ...over,
+});
+
+const handoff = {
+  bookingId: BOOKING,
+  status: "ready",
+  role: "renter",
+  timezone: "UTC",
+  needsWindows: false,
+  noShowParty: null,
+  reviewEndsAt: null,
+  damageReportedAt: null,
+  conditionFlagEndsAt: null,
+  hold: { status: "authorized", amountCents: 15000, actionDeadline: null, renewalFailedAt: null },
+  actions: [],
+  legs: [
+    leg(LEG, "pickup"),
+    leg(RETURN_LEG, "return", {
+      windowStart: iso(60 * 24 * 2),
+      windowEnd: iso(60 * 24 * 2 + 60),
+      youReceive: false,
+      youGive: true,
+      actions: ["propose_reschedule"],
+    }),
+  ],
+};
+
+test.beforeEach(async ({ request }) => {
+  await resetMock(request);
+});
+
+test("renter arrives, shows the PIN, then accepts the condition", async ({ page, request }) => {
+  const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+  await waitForHeader(page);
+
+  const panel = page.getByTestId("handoff-panel");
+  await expect(panel).toBeVisible();
+  await expect(page.getByText("Ready for pickup").first()).toBeVisible();
+  await expect(panel.getByTestId("hold-status")).toContainText("security hold is in place");
+  await expect(panel.getByTestId("leg-pickup-window")).toContainText(/\d/);
+  // Return actions aren't offered before the pickup is done; the PIN needs an arrival first.
+  await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  await panel.getByRole("button", { name: "I've arrived" }).click();
+  await panel.getByRole("button", { name: "Show my PIN" }).click();
+  await expect(panel.getByTestId("pin-code")).toHaveText("123456");
+  await expect(panel.getByRole("img", { name: "QR code with your PIN" })).toBeVisible();
+
+  // The owner enters the PIN: the pickup completes and the renter gets the accept/flag window.
+  await request.post(`${MOCK}/__mock/handoff/patch`, {
+    data: {
+      bookingId: BOOKING,
+      patch: { status: "in_progress", actions: ["respond_condition"], conditionFlagEndsAt: iso(15) },
+      leg: {
+        leg: "pickup",
+        patch: { status: "completed", completedAt: iso(0), completedVia: "pin", pin: null, actions: [] },
+      },
+    },
+  });
+  await page.reload();
+  await expect(panel.getByTestId("leg-pickup-done")).toContainText("with the PIN");
+  const respond = page.getByTestId("respond-condition");
+  await expect(respond).toContainText("Does the item look right?");
+  await expect(respond.getByRole("button", { name: "Flag a problem" })).toBeVisible();
+  await respond.getByRole("button", { name: "Looks good" }).click();
+  await expect(respond).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});

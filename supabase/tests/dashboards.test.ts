@@ -178,7 +178,8 @@ describe("renter bookings", () => {
     const first = await call<Page>("public.dashboard_renter_bookings('upcoming', 1, 0)");
     expect(first.total).toBe(2);
     expect(first.items).toHaveLength(1);
-    expect(first.items[0]!.nextAction).toBe("prepare_handoff");
+    // The fixture confirms without pickup windows, so the renter is asked to choose them (Phase 8a).
+    expect(first.items[0]!.nextAction).toBe("choose_windows");
     const second = await call<Page>("public.dashboard_renter_bookings('upcoming', 1, 1)");
     expect(second.items[0]).toMatchObject({ id: B_PENDING, nextAction: "continue_payment" });
   });

@@ -16,9 +16,30 @@ const Window = z.object({
 });
 export type HandoffWindow = z.infer<typeof Window>;
 
-const BookingStatus = z.enum(["pending_payment", "confirmed", "cancelled", "expired"]);
+const BookingStatus = z.enum([
+  "pending_payment",
+  "confirmed",
+  "ready",
+  "in_progress",
+  "return_due",
+  "overdue",
+  "owner_review",
+  "completed",
+  "no_show",
+  "unresolved",
+  "cancelled",
+  "expired",
+]);
 export type DashboardBookingStatus = z.infer<typeof BookingStatus>;
-const NextAction = z.enum(["continue_payment", "prepare_handoff", "return_item", "none"]);
+const NextAction = z.enum([
+  "continue_payment",
+  "choose_windows",
+  "prepare_handoff",
+  "return_item",
+  "return_overdue",
+  "resolve_handoff",
+  "none",
+]);
 export type NextAction = z.infer<typeof NextAction>;
 
 const paged = <T extends z.ZodType>(item: T) =>
@@ -40,6 +61,7 @@ export const RenterBookingSchema = z.object({
   paymentStatus: z.string(),
   isAuction: z.boolean(),
   nextAction: NextAction,
+  needsWindows: z.boolean().default(false),
 });
 export type RenterBooking = z.infer<typeof RenterBookingSchema>;
 export const RenterBookingsSchema = paged(RenterBookingSchema);
@@ -76,6 +98,8 @@ export const RenterCountsSchema = z.object({
   past: z.number().int(),
   saved: z.number().int(),
   bids: z.number().int(),
+  /** Bookings still waiting for the renter to choose pickup and return windows. */
+  needsWindows: z.number().int().default(0),
 });
 export type RenterCounts = z.infer<typeof RenterCountsSchema>;
 
@@ -104,6 +128,7 @@ export const BookingDetailSchema = z.object({
   windows: z.array(Window),
   isAuction: z.boolean(),
   nextAction: NextAction,
+  needsWindows: z.boolean().default(false),
   breakdown: z.object({
     rentalCents: z.number().int(),
     discountCents: z.number().int(),
@@ -178,6 +203,7 @@ export const OwnerBookingSchema = z.object({
   quantity: z.number().int(),
   handoff: z.enum(["pickup", "delivery"]),
   windows: z.array(Window),
+  needsWindows: z.boolean().default(false),
 });
 export type OwnerBooking = z.infer<typeof OwnerBookingSchema>;
 export const OwnerBookingsSchema = paged(OwnerBookingSchema);

@@ -4,6 +4,7 @@ import { CalendarClock, Lock, MapPin, ShieldCheck, Truck, Wrench } from "lucide-
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
+import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
@@ -22,6 +23,7 @@ import {
   useDeliverySlots,
   useStartCheckout,
 } from "@/lib/queries/use-booking";
+import { usePickupSlots } from "@/lib/queries/use-handoff";
 import { useQuote } from "@/lib/queries/use-quote";
 import type { DeliveryType, Handoff, Quote, QuoteRequest } from "@/lib/quote/schema";
 import { formatBps, formatCents } from "@/lib/search/format";
@@ -161,6 +163,8 @@ export function ReviewBookingView({
   const [zip, setZip] = useState("");
   const [dropOffSlot, setDropOffSlot] = useState<string | null>(null);
   const [returnSlot, setReturnSlot] = useState<string | null>(null);
+  const [pickupWin, setPickupWin] = useState<string | null>(null);
+  const [returnWin, setReturnWin] = useState<string | null>(null);
   const [installation, setInstallation] = useState(false);
   const [protection, setProtection] = useState(false);
 
@@ -168,6 +172,9 @@ export function ReviewBookingView({
   const needsDropOff = isDelivery && deliveryType !== "return_pickup";
   const needsReturn = isDelivery && deliveryType !== "drop_off";
   const installationAllowed = listing.installationOffered && needsDropOff;
+  // The legs the renter handles themselves (the owner delivers the others).
+  const selfPickup = !isDelivery || deliveryType === "return_pickup";
+  const selfReturn = !isDelivery || deliveryType === "drop_off";
   const debouncedZip = useDebounced(zip.trim(), 300);
   const zipComplete = ZIP_RE.test(debouncedZip);
 
@@ -220,6 +227,20 @@ export function ReviewBookingView({
     if (returnSlot && !ok(returnSlot)) setReturnSlot(null);
   }, [slotsQuery.data, dropOffSlot, returnSlot]);
 
+  const pickupQ = usePickupSlots(listing.id, startDate, selfPickup);
+  const returnQ = usePickupSlots(listing.id, endDate, selfReturn);
+  // A window that filled up (or vanished) since it was picked is cleared.
+  useEffect(() => {
+    const open = (q: typeof pickupQ, v: string | null) => q.data?.slots.some((x) => x.start === v && !x.full);
+    if (pickupWin && pickupQ.data && !open(pickupQ, pickupWin)) setPickupWin(null);
+    if (returnWin && returnQ.data && !open(returnQ, returnWin)) setReturnWin(null);
+  }, [pickupQ, returnQ, pickupWin, returnWin]);
+  const pickupMissing = selfPickup && (pickupQ.isPending || windowMissing(pickupQ.data, pickupWin));
+  const returnMissing = selfReturn && (returnQ.isPending || windowMissing(returnQ.data, returnWin));
+  const windowsReady = !pickupMissing && !returnMissing && !pickupQ.isError && !returnQ.isError;
+  const hasPickupWindows =
+    (selfPickup && pickupQ.data?.configured === true) || (selfReturn && returnQ.data?.configured === true);
+
   const booking = useCreateBooking();
   const checkout = useStartCheckout();
   const submitError = booking.error;
@@ -246,6 +267,7 @@ export function ReviewBookingView({
     quote !== null &&
     settled &&
     (!isDelivery || (addressReady && slotsReady && zipComplete)) &&
+    windowsReady &&
     !booking.isPending;
 
   function submit() {
@@ -257,6 +279,8 @@ export function ReviewBookingView({
       quantity,
       handoff,
       protection,
+      ...(selfPickup && pickupWin ? { pickupSlot: pickupWin } : {}),
+      ...(selfReturn && returnWin ? { returnSlot: returnWin } : {}),
       ...(isDelivery
         ? {
             installation: installation && installationAllowed,
@@ -275,6 +299,10 @@ export function ReviewBookingView({
       onSuccess: (created) => pay(created.booking.id),
       onError: (err) => {
         if (err instanceof BookingRejected && err.code === "slot_full") void slotsQuery.refetch();
+        if (err instanceof BookingRejected && err.code.startsWith("pickup_slot")) {
+          void pickupQ.refetch();
+          void returnQ.refetch();
+        }
       },
     });
   }
@@ -437,6 +465,38 @@ export function ReviewBookingView({
             />
           </RadioCardGroup>
         </section>
+
+        {hasPickupWindows ? (
+          <section aria-labelledby={`${ids}-pickup-windows`} className={card} data-testid="pickup-windows">
+            <div className="flex flex-col gap-1">
+              <h2 id={`${ids}-pickup-windows`} className="text-title-lg text-foreground">
+                Pickup and return windows
+              </h2>
+              <p className="text-body-md text-muted-foreground">
+                Choose when you&apos;ll meet the owner. Times are in the listing&apos;s time zone.
+              </p>
+            </div>
+            {selfPickup ? (
+              <PickupWindowPicker
+                label="Pickup window"
+                query={pickupQ}
+                value={pickupWin}
+                onChange={setPickupWin}
+                testId="pickup-window-picker"
+              />
+            ) : null}
+            {selfReturn ? (
+              <PickupWindowPicker
+                label="Return window"
+                query={returnQ}
+                value={returnWin}
+                onChange={setReturnWin}
+                after={startDate === endDate ? pickupWin : null}
+                testId="return-window-picker"
+              />
+            ) : null}
+          </section>
+        ) : null}
 
         {isDelivery ? (
           <>

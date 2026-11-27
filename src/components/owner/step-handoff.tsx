@@ -5,6 +5,7 @@ import { CheckboxField } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { SwitchField } from "@/components/ui/switch";
+import { PickupHoursFields, usePickupHours } from "@/components/owner/pickup-hours-editor";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
 import {
   bpsToPercent,
@@ -33,10 +34,11 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
   const [install, setInstall] = useState(h?.installationOffered ?? false);
   const [installFee, setInstallFee] = useState(centsToDollars(h?.installationFeeCents));
   const [local, setLocal] = useState<Record<string, string>>({});
+  const hours = usePickupHours(data.id);
   const pickupOnly = data.biddingEnabled;
   const slotHours = config.slotMinutes / 60;
 
-  function submit() {
+  async function submit() {
     const next: Record<string, string> = {};
     if (area.trim().length < 2) next.area = "Enter your neighborhood.";
     if (pickupArea.trim().length < 2) next.pickupArea = "Describe the pickup area.";
@@ -55,6 +57,9 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
     }
     setLocal(next);
     if (Object.keys(next).length > 0) return;
+    // Pickup hours save first; they move the listing's update token the handoff save must send.
+    const saved = await hours.persist();
+    if (!saved.ok) return;
     void save("handoff", {
       area,
       pickupArea,
@@ -69,7 +74,7 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
       capacity: delivery ? cap : null,
       installationOffered: delivery && install,
       installationFeeCents: delivery && install ? instFee : null,
-      expectedUpdatedAt: data.updatedAt,
+      expectedUpdatedAt: saved.updatedAt ?? data.updatedAt,
     });
   }
 
@@ -80,7 +85,7 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
       error={error}
       saving={saving}
       onBack={back}
-      onSubmit={submit}
+      onSubmit={() => void submit()}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Neighborhood" required error={local.area ?? fieldError(error, ["invalid_area"])}>
@@ -106,6 +111,8 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
           <Input {...c} value={pickupArea} maxLength={120} onChange={(e) => setPickupArea(e.target.value)} />
         )}
       </FormField>
+
+      <PickupHoursFields hours={hours} />
 
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
         <SwitchField

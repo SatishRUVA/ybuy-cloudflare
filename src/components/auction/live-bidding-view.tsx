@@ -288,6 +288,9 @@ export function LiveBiddingView({
       {deadline && state.viewer?.offer ? (
         <PayDialog
           auctionId={state.id}
+          listingId={state.listingId}
+          startDate={state.startDate}
+          endDate={state.endDate}
           open={payOpen}
           onOpenChange={setPayOpen}
           paymentStarted={state.viewer.offer.paymentStartedAt !== null}

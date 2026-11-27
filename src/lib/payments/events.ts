@@ -40,8 +40,34 @@ const bookingIdOf = (s: Stripe.Checkout.Session) => {
   return id && UUID_RE.test(id) ? id : null;
 };
 
-/** apply_stripe_event arguments for the Checkout events we act on; null for anything else. */
+/** Deposit-hold events (Phase 8a); Checkout PaymentIntents have no hold and are ignored by the DB. */
+const HOLD_EVENTS = new Set([
+  "payment_intent.amount_capturable_updated",
+  "payment_intent.requires_action",
+  "payment_intent.payment_failed",
+  "payment_intent.canceled",
+]);
+
+function holdEventArgs(event: Stripe.Event): Record<string, unknown> {
+  const pi = event.data.object as Stripe.PaymentIntent;
+  const booking = pi.metadata?.booking_id;
+  return {
+    p_event_id: event.id,
+    p_type: event.type,
+    p_created: new Date(event.created * 1000).toISOString(),
+    p_session_id: null,
+    p_booking: booking && UUID_RE.test(booking) ? booking : null,
+    p_payment_intent: pi.id,
+    p_amount_cents: pi.amount_capturable ?? 0,
+    p_payment_status: pi.status,
+    // The webhook payload has no expanded charge; the DB falls back to hold_auth_validity_hours.
+    p_capture_before: null,
+  };
+}
+
+/** apply_stripe_event arguments for the events we act on; null for anything else. */
 export function stripeEventArgs(event: Stripe.Event): Record<string, unknown> | null {
+  if (HOLD_EVENTS.has(event.type)) return holdEventArgs(event);
   if (!CHECKOUT_EVENTS.has(event.type)) return null;
   const s = event.data.object as Stripe.Checkout.Session;
   return {
@@ -77,6 +103,14 @@ export async function handleStripeEvent(event: Stripe.Event, deps: PaymentDeps):
 
 async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
   try {
+    if (result.cancelPaymentIntentId) {
+      // A hold that is no longer needed (or was replaced); release cron retries on failure.
+      await deps.stripe.paymentIntents
+        .cancel(result.cancelPaymentIntentId, undefined, {
+          idempotencyKey: `hold-cancel:${result.cancelPaymentIntentId}`,
+        })
+        .catch((err: unknown) => console.warn("[payments] hold cancel deferred", { err }));
+    }
     if (result.outcome === "refund_required" && result.paymentIntentId && result.bookingId) {
       await refundPayment(deps, {
         paymentIntentId: result.paymentIntentId,
@@ -99,7 +133,11 @@ async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
 const stripeCode = (err: unknown) =>
   typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
 
-/** Refunds a payment that arrived for a booking that no longer holds its dates. Idempotent. */
+/**
+ * Sends a queued refund (payment_refunds row) for its amount: the whole payment for a late
+ * payment or an owner no-show, part of it for a renter no-show or an owner-missed return.
+ * One refund per payment, so the idempotency key is the payment. Idempotent.
+ */
 export async function refundPayment(
   deps: PaymentDeps,
   r: { paymentIntentId: string; bookingId: string; amountCents: number },
@@ -108,8 +146,9 @@ export async function refundPayment(
     const refund = await deps.stripe.refunds.create(
       {
         payment_intent: r.paymentIntentId,
+        ...(r.amountCents > 0 ? { amount: r.amountCents } : {}),
         reason: "requested_by_customer",
-        metadata: { booking_id: r.bookingId, cause: "booking_not_pending" },
+        metadata: { booking_id: r.bookingId },
       },
       { idempotencyKey: `refund:${r.paymentIntentId}` },
     );

@@ -1,4 +1,4 @@
-import { Banknote, CalendarCheck, Gavel, LayoutList } from "lucide-react";
+import { Banknote, CalendarCheck, CalendarClock, Gavel, LayoutList } from "lucide-react";
 import Link from "next/link";
 import { formatDateSpan } from "@/components/booking/format";
 import { Button } from "@/components/ui/button";
@@ -115,12 +115,25 @@ export function OwnerBookingRow({ b }: { b: OwnerBooking }) {
           <StatusPill tone={status.tone} icon={status.icon}>
             {status.label}
           </StatusPill>
+          {b.needsWindows ? (
+            <StatusPill tone="warning" icon={CalendarClock}>
+              Waiting for renter&apos;s windows
+            </StatusPill>
+          ) : null}
         </div>
         <p className="text-body-md text-foreground">Renter: {b.renterName}</p>
         <p className="text-body-md text-muted-foreground">
           {formatDateSpan(b.startDate, b.endDate)} · {units}
         </p>
         <p className="text-body-md text-muted-foreground">{handoffSummary(b.handoff, b.windows)}</p>
+        {["confirmed", "ready", "in_progress", "return_due", "overdue", "owner_review", "unresolved"].includes(b.status) ? (
+          <Link
+            href={`/bookings/${b.id}`}
+            className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline"
+          >
+            Open handoff
+          </Link>
+        ) : null}
       </div>
     </article>
   );

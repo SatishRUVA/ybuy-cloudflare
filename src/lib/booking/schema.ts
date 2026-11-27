@@ -26,6 +26,9 @@ export const CreateBookingRequestSchema = z.strictObject({
       returnSlotId: z.uuid().optional(),
     })
     .optional(),
+  /** Pickup-hours window starts (UTC ISO) for the legs the renter handles (see pickup-slots). */
+  pickupSlot: z.iso.datetime({ offset: true }).optional(),
+  returnSlot: z.iso.datetime({ offset: true }).optional(),
 });
 export type CreateBookingRequest = z.infer<typeof CreateBookingRequestSchema>;
 
@@ -67,6 +70,9 @@ export const BOOKING_ERROR_STATUS = {
   insufficient_quantity: 409,
   outside_delivery_area: 409,
   slot_full: 409,
+  pickup_slot_required: 400,
+  pickup_slot_invalid: 400,
+  pickup_slot_full: 409,
 } as const;
 export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
 
@@ -86,6 +92,9 @@ export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
   insufficient_quantity: "Not enough units are free for these dates.",
   outside_delivery_area: "This address is outside the owner's delivery area.",
   slot_full: "That delivery window just filled up. Choose another.",
+  pickup_slot_required: "Choose a pickup and return time window.",
+  pickup_slot_invalid: "That pickup window isn't available. Choose another.",
+  pickup_slot_full: "That pickup window just filled up. Choose another.",
 };
 
 export const DeliverySlotSchema = z.object({

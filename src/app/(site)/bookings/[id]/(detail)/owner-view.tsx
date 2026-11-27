@@ -1,0 +1,63 @@
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { formatDateSpan } from "@/components/booking/format";
+import { HandoffPanel } from "@/components/handoff/handoff-panel";
+import { PageContainer } from "@/components/layout/page-container";
+import { StatusPill } from "@/components/ui/status-pill";
+import { BOOKING_STATUS } from "@/lib/dashboard/format";
+import type { DashboardBookingStatus } from "@/lib/dashboard/schema";
+import type { getSupabaseServerClient } from "@/lib/supabase/server";
+
+type Db = NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>;
+
+const Row = z.object({
+  id: z.uuid(),
+  listing_id: z.uuid(),
+  status: z.string(),
+  start_date: z.string(),
+  end_date: z.string(),
+  quantity: z.number().int(),
+  listings: z.object({ title: z.string() }).nullable(),
+});
+
+/**
+ * The owner's side of /bookings/[id]: only the handoff. The renter's price breakdown and
+ * address stay on the renter's page; row-level security limits this read to the two parties.
+ */
+export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
+  const { data } = await db
+    .from("bookings")
+    .select("id, listing_id, status, start_date, end_date, quantity, listings(title)")
+    .eq("id", id)
+    .maybeSingle();
+  const parsed = Row.safeParse(data);
+  if (!parsed.success) notFound();
+  const b = parsed.data;
+  const status = BOOKING_STATUS[b.status as DashboardBookingStatus];
+  return (
+    <PageContainer className="flex flex-col gap-6 py-8">
+      <Link
+        href="/owner"
+        className="inline-flex min-h-11 items-center gap-1 text-label-lg text-primary hover:underline"
+      >
+        <ChevronLeft aria-hidden="true" className="size-5" />
+        Your listings
+      </Link>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-headline-md text-foreground">{b.listings?.title ?? "Booking"}</h1>
+        {status ? (
+          <StatusPill tone={status.tone} icon={status.icon} className="self-start">
+            {status.label}
+          </StatusPill>
+        ) : null}
+        <p className="text-body-md text-muted-foreground">
+          {formatDateSpan(b.start_date, b.end_date)} · {b.quantity} {b.quantity === 1 ? "unit" : "units"}
+        </p>
+        <p className="font-mono text-body-sm text-muted-foreground">Reference {b.id.slice(0, 8)}</p>
+      </div>
+      <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
+    </PageContainer>
+  );
+}
