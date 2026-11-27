@@ -1,0 +1,41 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+
+async function post(path: string): Promise<{ url?: string; message?: string }> {
+  const res = await fetch(path, { method: "POST" });
+  const body = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+  if (!res.ok) throw new Error(body.message ?? "We couldn't open payout setup. Try again.");
+  return body;
+}
+
+/** Creates the Express account (idempotent) and opens Stripe's onboarding page. */
+export function PayoutSetupButton({
+  label,
+  variant = "primary",
+}: {
+  label: string;
+  variant?: "primary" | "secondary";
+}) {
+  const start = useMutation({
+    mutationFn: async () => {
+      await post("/api/owner/connect/account");
+      const { url } = await post("/api/owner/connect/link");
+      if (!url) throw new Error("We couldn't open payout setup. Try again.");
+      window.location.assign(url);
+    },
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant={variant} loading={start.isPending} onClick={() => start.mutate()}>
+        {label}
+      </Button>
+      {start.isError ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {start.error.message}
+        </p>
+      ) : null}
+    </div>
+  );
+}

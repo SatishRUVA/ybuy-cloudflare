@@ -9,7 +9,7 @@ export type AuthProviderId = z.infer<typeof AuthProviderIdSchema>;
  */
 export const AppConfigSchema = z.object({
   auth: z.object({
-    /** Decision 14: Google, Facebook, email at launch; Apple kept as a disabled option. */
+    /** Launch: Google and email enabled. Facebook and Apple kept as disabled options (docs/auth-setup.md §5, §7). */
     providers: z.array(z.object({ id: AuthProviderIdSchema, enabled: z.boolean() })),
     /** Seconds before "Resend" is allowed (matches the Supabase OTP rate limit). */
     emailResendSeconds: z.number().int().positive(),

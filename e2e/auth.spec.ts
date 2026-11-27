@@ -16,12 +16,13 @@ test.beforeEach(async ({ request }) => {
 });
 
 test.describe("sign-in page", () => {
-  test("shows Google, Facebook and email; Apple stays hidden while disabled", async ({ page }) => {
+  test("shows Google and email; Facebook and Apple stay hidden while disabled", async ({ page }) => {
     await gotoHydrated(page, "/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Sign in to YBuy" })).toBeVisible();
+    await expect(page.getByText("Continue with Google or email.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue with Facebook" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Facebook/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Apple/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Terms of Service" })).toBeVisible();
     const overflow = await page.evaluate(
@@ -102,14 +103,14 @@ test.describe("OAuth (mocked provider round-trip)", () => {
     await expect(page.getByRole("button", { name: /Account menu, Rae Gular/ })).toBeVisible();
   });
 
-  test("same verified email via Facebook signs into the existing account", async ({
+  test("same verified email via Google signs into the existing account", async ({
     page,
     request,
   }) => {
     await seedUser(request, { email: "linked@example.com", name: "Lin Ked", onboarded: true });
     await setScenario(request, { outcome: "success", email: "linked@example.com" });
     await gotoHydrated(page, "/sign-in?next=%2Factivity");
-    await page.getByRole("button", { name: "Continue with Facebook" }).click();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(page).toHaveURL(/\/activity$/);
     const state = await mockState(request);
     expect(state.users.filter((u) => u.email === "linked@example.com")).toHaveLength(1);
@@ -130,7 +131,7 @@ test.describe("OAuth (mocked provider round-trip)", () => {
   test("provider that shares no email is explained", async ({ page, request }) => {
     await setScenario(request, { outcome: "no_email" });
     await gotoHydrated(page, "/sign-in");
-    await page.getByRole("button", { name: "Continue with Facebook" }).click();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(page.getByText("Your account didn't share an email address")).toBeVisible();
   });
 
@@ -141,7 +142,7 @@ test.describe("OAuth (mocked provider round-trip)", () => {
     await seedUser(request, { email: "taken@example.com", onboarded: true });
     await setScenario(request, { outcome: "duplicate", email: "taken@example.com" });
     await gotoHydrated(page, "/sign-in");
-    await page.getByRole("button", { name: "Continue with Facebook" }).click();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(page).toHaveURL(/error=account_exists/);
     await expect(page.getByText("This email already has a YBuy account")).toBeVisible();
     const state = await mockState(request);

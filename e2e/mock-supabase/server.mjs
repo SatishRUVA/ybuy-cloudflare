@@ -34,6 +34,7 @@ function reset() {
     slotIds: new Map(), // "listing|date|start" -> stable uuid
     bookings: [], // rows created by create_booking
     auctions: [], // Phase 5b: auctions created by /__mock/auction
+    owner: { listings: new Map(), payouts: new Map(), deleted: [] }, // Phase 6 owner wizard
     stripe: {
       sessions: new Map(), // id -> session
       customers: new Map(), // user id -> customer id
@@ -222,6 +223,21 @@ function deliverySlots({ target, start_date, end_date }) {
   );
 }
 
+const OWNER_CATEGORY = "0c0c0c0c-0000-4000-8000-000000000001";
+const OWNER_TIERS = [
+  { label: "Standard", min_value_cents: 0, max_value_cents: 100001, outcome: "publish" },
+  { label: "High value", min_value_cents: 100001, max_value_cents: 500001, outcome: "review" },
+  { label: "Over the limit", min_value_cents: 500001, max_value_cents: null, outcome: "reject" },
+];
+const OWNER_CONFIG = {
+  min_listing_photos: 3, max_listing_photos: 8, max_photo_bytes: 3145728, max_rental_days: 30,
+  max_discount_tiers: 3, max_discount_bps: 5000, max_blocked_ranges: 50, max_delivery_fee_cents: 5000,
+  default_delivery_radius_miles: 10, max_delivery_radius_miles: 25, delivery_slot_minutes: 180,
+  default_slot_capacity: 2, max_slot_capacity: 10, max_installation_fee_cents: 10000,
+  auction_min_duration_minutes: 60, auction_max_duration_minutes: 10080,
+  auction_min_end_before_cutoff_minutes: 90, auction_floor_enabled: false, auction_cap_enabled: false,
+  auction_floor_bps: 3000, auction_cap_bps: 13000,
+};
 const pgError = (message, details = null) => ({ code: "P0001", message, details, hint: null });
 
 /** Stand-in for public.create_booking: the real rules are covered by supabase/tests/bookings. */
@@ -1418,6 +1434,148 @@ const server = createServer(async (req, res) => {
       if (!bk || bk.renter !== user.id || !isHoldActive(bk)) return json(res, 200, false);
       bk.status = "cancelled";
       return json(res, 200, true);
+    }
+
+    // ---------------- Owner listing wizard (Phase 6). Stand-ins for the 6a RPCs and tables; the real
+    // rules are covered by supabase/tests/listing-wizard. One in-memory listing per seeded id. ----
+    if (p === "/__mock/owner-listing") {
+      const b = body();
+      const id = b.id ?? randomUUID();
+      state.owner.listings.set(id, {
+        id,
+        owner_id: b.ownerId,
+        status: b.status ?? "draft",
+        wizard_step: 7,
+        updated_at: now(),
+        review_note: null,
+        bidding_enabled: false,
+        title: b.title ?? "Cordless drill",
+        description: "",
+        category_id: OWNER_CATEGORY,
+        item_value_cents: b.valueCents ?? 5000,
+        approx_area: "Dundee",
+        paused_reason: b.status === "paused" ? "owner" : null,
+        upcoming: b.upcoming ?? 0,
+        openAuction: Boolean(b.openAuction),
+      });
+      if (b.payouts !== undefined)
+        state.owner.payouts.set(b.ownerId, { details_submitted: b.payouts, payouts_enabled: b.payouts });
+      return json(res, 200, { id });
+    }
+    if (p === "/__mock/owner-state")
+      return json(res, 200, {
+        listings: [...state.owner.listings.values()],
+        deleted: state.owner.deleted,
+      });
+    const ownerUser = p.startsWith("/rest/v1/") ? bearerUser(req) : null;
+    const eq = (k) => (url.searchParams.get(k) ?? "").replace(/^eq\./, "");
+    const ownerRows = (rows) =>
+      (req.headers.accept ?? "").includes("vnd.pgrst.object")
+        ? rows.length === 1
+          ? json(res, 200, rows[0])
+          : json(res, 406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" })
+        : json(res, 200, rows);
+    if (p === "/rest/v1/platform_config") return ownerRows([OWNER_CONFIG]);
+    if (p === "/rest/v1/categories") return json(res, 200, [{ id: OWNER_CATEGORY, name: "Tools" }]);
+    if (p === "/rest/v1/listing_value_tiers") return json(res, 200, OWNER_TIERS);
+    if (p === "/rest/v1/owner_payout_accounts") {
+      const row = ownerUser && state.owner.payouts.get(ownerUser.id);
+      return json(res, 200, row ? [{ requirements_due: [], ...row }] : []);
+    }
+    if (p === "/rest/v1/listings" && req.method === "GET") {
+      if (!ownerUser) return json(res, 401, { code: "42501", message: "permission denied" });
+      const rows = [...state.owner.listings.values()].filter(
+        (l) =>
+          l.owner_id === ownerUser.id &&
+          (!eq("id") || l.id === eq("id")) &&
+          (!eq("status") || l.status === eq("status")),
+      );
+      return ownerRows(rows);
+    }
+    if (p === "/rest/v1/listing_pricing") {
+      const l = state.owner.listings.get(eq("listing_id"));
+      return ownerRows(l ? [{ daily_rate_cents: 2500, quantity: 1 }] : []);
+    }
+    if (
+      [
+        "listing_photos",
+        "listing_discount_tiers",
+        "listing_availability",
+        "listing_handoff",
+        "listing_auction_drafts",
+      ].some((t) => p === `/rest/v1/${t}`)
+    )
+      return ownerRows([]);
+    const ownerRpc = /^\/rest\/v1\/rpc\/(listing_[a-z_]+)$/.exec(p);
+    if (ownerRpc && ownerUser) {
+      const a = body();
+      const l = state.owner.listings.get(a.target);
+      const fn = ownerRpc[1];
+      if (fn === "listing_draft_create") {
+        const id = randomUUID();
+        state.owner.listings.set(id, {
+          id,
+          owner_id: ownerUser.id,
+          status: "draft",
+          wizard_step: 1,
+          updated_at: now(),
+          title: "",
+          description: "",
+          category_id: null,
+          item_value_cents: 0,
+          approx_area: "",
+          upcoming: 0,
+        });
+        return json(res, 200, { id });
+      }
+      if (!l || l.owner_id !== ownerUser.id) return json(res, 400, pgError("listing_not_found"));
+      const tier = (c) =>
+        OWNER_TIERS.find((t) => c >= t.min_value_cents && (t.max_value_cents == null || c < t.max_value_cents));
+      if (fn === "listing_edit_locks")
+        return json(res, 200, {
+          upcomingBookings: l.upcoming,
+          minQuantity: l.upcoming > 0 ? 1 : 0,
+          quantityLocked: l.upcoming > 0,
+          itemValueLocked: l.upcoming > 0,
+          deliveryLocked: false,
+          installationLocked: false,
+          auctionLocked: l.openAuction,
+          lockedRanges: [],
+          archiveBlockedBy: l.upcoming > 0 ? "has_upcoming_bookings" : l.openAuction ? "auction_open" : null,
+        });
+      if (fn === "listing_save_basics") {
+        const t = tier(a.p_item_value_cents);
+        if (t.outcome === "reject") return json(res, 400, pgError("value_too_high"));
+        if (l.upcoming > 0 && a.p_item_value_cents !== l.item_value_cents)
+          return json(res, 400, pgError("locked_item_value"));
+        Object.assign(l, { title: a.p_title, item_value_cents: a.p_item_value_cents, updated_at: now() });
+        if (l.status === "published" && t.outcome === "review") l.status = "pending_review";
+        return json(res, 200, { status: l.status, outcome: t.outcome, tierLabel: t.label, updatedAt: l.updated_at });
+      }
+      if (fn === "listing_publish") {
+        const payouts = state.owner.payouts.get(ownerUser.id);
+        if (!payouts?.details_submitted || !payouts.payouts_enabled)
+          return json(res, 400, pgError("connect_required"));
+        const t = tier(l.item_value_cents);
+        l.status = t.outcome === "review" ? "pending_review" : "published";
+        return json(res, 200, { status: l.status, outcome: t.outcome, tierLabel: t.label });
+      }
+      if (fn === "listing_delete_draft") {
+        if (l.status !== "draft") return json(res, 400, pgError("not_draft"));
+        state.owner.listings.delete(l.id);
+        state.owner.deleted.push(l.id);
+        return json(res, 200, { deleted: true, objects: [] });
+      }
+      if (fn === "listing_archive") {
+        if (l.upcoming > 0) return json(res, 400, pgError("has_upcoming_bookings"));
+        if (l.openAuction) return json(res, 400, pgError("auction_open"));
+        l.status = "archived";
+        return json(res, 200, { status: "archived" });
+      }
+      if (fn === "listing_set_paused") {
+        l.status = a.p_paused ? "paused" : "published";
+        return json(res, 200, { status: l.status });
+      }
     }
 
     if (p === "/rest/v1/zip_centroids") {
