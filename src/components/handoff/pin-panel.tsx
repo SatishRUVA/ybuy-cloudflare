@@ -33,7 +33,7 @@ export function ShowPin({ bookingId, leg }: { bookingId: string; leg: HandoffLeg
         <div className="flex flex-col items-start gap-3">
           <p className="text-body-md text-muted-foreground">Show this to the other person. They enter or scan it.</p>
           <p
-            className="font-mono text-display-sm tracking-[0.3em] text-foreground"
+            className="font-mono text-display-sm tracking-widest text-foreground"
             data-testid="pin-code"
             aria-label={`PIN ${pin.pin.split("").join(" ")}`}
           >
@@ -152,7 +152,7 @@ export function EnterPin({ bookingId, leg }: { bookingId: string; leg: HandoffLe
             maxLength={6}
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            className="font-mono text-title-lg tracking-[0.3em]"
+            className="font-mono text-title-lg tracking-widest"
           />
         )}
       </FormField>

@@ -31,7 +31,23 @@ export const AccountEmailSchema = z.object({
   pausedListings: z.number().int(),
 });
 
-export const QueuedEmailSchema = z.union([BookingEmailSchema, AccountEmailSchema]);
+/** Critical in-app events that also go out by email (copy comes from notification_event_map). */
+export const NotificationEmailSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal("notification"),
+  recipientRole: z.enum(["renter", "owner"]),
+  to: z.string().nullable(),
+  firstName: z.string().nullable(),
+  bookingId: z.uuid(),
+  listingTitle: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  title: z.string(),
+  body: z.string(),
+  notificationType: z.string(),
+});
+
+export const QueuedEmailSchema = z.union([NotificationEmailSchema, BookingEmailSchema, AccountEmailSchema]);
 export type QueuedEmail = z.infer<typeof QueuedEmailSchema>;
 
 export type RenderedEmail = { subject: string; text: string; html: string };
@@ -50,6 +66,19 @@ const longDate = (iso: string) =>
 /** Plain transactional copy. Amounts are the stored snapshot, formatted only. */
 export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
   const hello = e.firstName ? `Hi ${e.firstName},` : "Hi,";
+  if (e.kind === "notification") {
+    const lines = [
+      hello,
+      `${e.title}: ${e.listingTitle}.`,
+      e.body,
+      `Details: ${siteUrl.replace(/\/$/, "")}/bookings/${e.bookingId}`,
+    ];
+    return {
+      subject: e.title,
+      text: lines.join("\n\n"),
+      html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
+    };
+  }
   if (e.kind === "payouts_disabled") {
     const lines = [
       hello,

@@ -140,6 +140,12 @@ const MESSAGES: Record<string, string> = {
   invalid_hours: "Check the pickup hours.",
   listing_not_found: "We couldn't find that listing.",
   stale: "This listing changed elsewhere. Reload and try again.",
+  thread_closed: "Messages open once the booking is paid.",
+  invalid_message: "Write a message (it can be up to the allowed length).",
+  rate_limited: "You are sending too fast. Wait a moment.",
+  message_not_found: "We couldn't find that message.",
+  own_message: "You can't report your own message.",
+  critical_locked: "This alert can't be turned off.",
 };
 
 const STATUS: Record<string, number> = {
@@ -154,6 +160,8 @@ const STATUS: Record<string, number> = {
   already_confirmed: 409,
   proposal_closed: 409,
   stale: 409,
+  rate_limited: 429,
+  message_not_found: 404,
 };
 
 export class HandoffError extends Error {

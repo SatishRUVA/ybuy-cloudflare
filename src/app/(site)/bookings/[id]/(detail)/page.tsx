@@ -152,6 +152,11 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         </div>
       </div>
       {next ? <p className="text-body-lg text-foreground">{next}</p> : null}
+      {HANDOFF_STATUSES.has(d.status) ? (
+        <Link href={`/bookings/${d.id}/messages`} className="inline-flex min-h-11 items-center self-start text-label-lg text-primary hover:underline">
+          Message the owner
+        </Link>
+      ) : null}
       {d.status === "pending_payment" && d.expiresAt ? (
         <Banner
           tone="warning"

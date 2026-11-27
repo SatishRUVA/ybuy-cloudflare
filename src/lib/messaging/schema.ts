@@ -1,0 +1,64 @@
+import { z } from "zod";
+
+export const MessageSchema = z.object({
+  id: z.number().int(),
+  body: z.string(),
+  redacted: z.boolean(),
+  createdAt: z.string(),
+  mine: z.boolean(),
+  role: z.enum(["renter", "owner"]),
+  senderName: z.string().nullable(),
+});
+export type ChatMessage = z.infer<typeof MessageSchema>;
+
+export const ThreadSchema = z.object({
+  threadId: z.uuid(),
+  viewerRole: z.enum(["renter", "owner"]),
+  otherRole: z.enum(["renter", "owner"]),
+  otherName: z.string().nullable(),
+  listingTitle: z.string().nullable(),
+  messages: z.array(MessageSchema),
+  hasMore: z.boolean(),
+});
+export type Thread = z.infer<typeof ThreadSchema>;
+
+export const InboxItemSchema = z.object({
+  bookingId: z.uuid(),
+  listingTitle: z.string(),
+  otherRole: z.enum(["renter", "owner"]),
+  lastAt: z.string().nullable(),
+  lastBody: z.string().nullable(),
+  unread: z.number().int(),
+});
+export type InboxItem = z.infer<typeof InboxItemSchema>;
+
+export const SendBodySchema = z.strictObject({ body: z.string().min(1).max(10000) });
+export const ReportBodySchema = z.strictObject({ reason: z.string().trim().min(1).max(1000) });
+
+export const UnreadSchema = z.object({
+  messages: z.number().int().nonnegative(),
+  notifications: z.number().int().nonnegative(),
+});
+
+export const NotificationSchema = z.object({
+  id: z.number().int(),
+  type: z.string(),
+  bookingId: z.uuid().nullable(),
+  title: z.string(),
+  body: z.string(),
+  listingTitle: z.string().nullable(),
+  readAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type NotificationItem = z.infer<typeof NotificationSchema>;
+export const NotificationListSchema = z.object({ items: z.array(NotificationSchema) });
+
+export const PreferenceSchema = z.object({
+  type: z.string(),
+  label: z.string(),
+  description: z.string(),
+  critical: z.boolean(),
+  inApp: z.boolean(),
+  email: z.boolean(),
+});
+export type Preference = z.infer<typeof PreferenceSchema>;

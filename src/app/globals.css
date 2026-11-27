@@ -163,6 +163,11 @@
   min-width: 2.75rem;
 }
 
+/* Pickup-hours editor row: day label, open, close, capacity. */
+@utility grid-cols-hours {
+  grid-template-columns: 10rem 1fr 1fr 6rem;
+}
+
 @utility max-h-sheet {
   max-height: 90dvh;
 }

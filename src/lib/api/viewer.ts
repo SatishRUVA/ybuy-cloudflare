@@ -31,7 +31,18 @@ export async function getViewer(): Promise<Viewer> {
     },
     mode: profile.activeMode,
     onboardingComplete: profile.onboardingCompleted,
-    // TODO(api-gaps#viewer-summary): replace with GET /me/summary.
-    unread: { messages: 0, notifications: 0 },
+    unread: await getUnread(),
   });
+}
+
+/** GET /api/me/summary; counts fall back to 0 so a failed call never breaks the header. */
+async function getUnread(): Promise<{ messages: number; notifications: number }> {
+  try {
+    const res = await fetch("/api/me/summary", { cache: "no-store" });
+    if (!res.ok) return { messages: 0, notifications: 0 };
+    const body = (await res.json()) as { unread?: { messages?: number; notifications?: number } };
+    return { messages: body.unread?.messages ?? 0, notifications: body.unread?.notifications ?? 0 };
+  } catch {
+    return { messages: 0, notifications: 0 };
+  }
 }

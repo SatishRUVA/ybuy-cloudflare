@@ -1,0 +1,84 @@
+import { expect, test } from "@playwright/test";
+import { expectNoA11yViolations } from "./a11y";
+import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+
+// Booking messages (Phase 8b) against the mock Supabase. The mock stands in for the SECURITY
+// DEFINER functions; parties, redaction, rate limit and unread rules are covered by
+// supabase/tests/messaging.test.ts and src/lib/messaging/redact.test.ts.
+
+const EMAIL = "renter@example.com";
+const BOOKING = "80000000-0000-4000-8000-000000000002";
+const PAGE = `/bookings/${BOOKING}/messages`;
+
+test.beforeEach(async ({ request }) => {
+  await resetMock(request);
+  await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/messaging`, {
+    data: {
+      bookingId: BOOKING,
+      thread: {
+        unread: 1,
+        messages: [
+          {
+            id: 1,
+            body: "The tables are in the garage.",
+            redacted: false,
+            createdAt: "2099-01-01T10:00:00Z",
+            mine: false,
+            role: "owner",
+            senderName: "Olivia",
+          },
+        ],
+      },
+    },
+  });
+});
+
+test("shows role labels, hides phone numbers and keeps dates", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, EMAIL, PAGE);
+  await waitForHeader(page);
+
+  const thread = page.getByTestId("thread");
+  await expect(thread).toContainText("Phone numbers are hidden");
+  await expect(thread.getByTestId("message")).toHaveCount(1);
+  await expect(thread.getByTestId("message").first()).toContainText("Owner");
+  await expectNoA11yViolations(page);
+
+  const box = page.getByLabel("Message the owner");
+  await box.fill("Text me on +1 (555) 123-4567");
+  await expect(thread).toContainText("Phone numbers are hidden before sending.");
+  await page.getByRole("button", { name: "Send" }).click();
+  const mine = thread.getByTestId("message").nth(1);
+  await expect(mine).toContainText("[phone hidden]");
+  await expect(mine).toContainText("A phone number was hidden.");
+  await expect(mine).not.toContainText("555");
+
+  await box.fill("Pickup 2026-12-05 at 9");
+  await page.getByRole("button", { name: "Send" }).click();
+  const dated = thread.getByTestId("message").nth(2);
+  await expect(dated).toContainText("2026-12-05");
+  await expect(dated).not.toContainText("phone number was hidden");
+});
+
+test("reports the other person's message, not your own", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, EMAIL, PAGE);
+  await waitForHeader(page);
+
+  const thread = page.getByTestId("thread");
+  page.once("dialog", (d) => void d.accept("Rude"));
+  await thread.getByRole("button", { name: "Report" }).click();
+  await expect(thread.getByRole("button", { name: "Reported" })).toBeDisabled();
+  const reports = (await (await request.get(`${MOCK}/__mock/messaging/reports`)).json()) as { reason: string }[];
+  expect(reports).toEqual([{ messageId: 1, reason: "Rude" }]);
+
+  await page.getByLabel("Message the owner").fill("Thanks");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(thread.getByTestId("message")).toHaveCount(2);
+  await expect(thread.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
+});
+
+test("a booking without a thread shows the closed message", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/80000000-0000-4000-8000-0000000000ff/messages`);
+  await waitForHeader(page);
+  await expect(page.getByText("Messages open once the booking is paid.")).toBeVisible();
+});
