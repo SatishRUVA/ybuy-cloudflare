@@ -49,7 +49,12 @@ emails go to the renter only; the owner never had a confirmed booking.
 
 Webhook endpoint (Dashboard → Developers → Webhooks): `https://<site>/api/stripe/webhook` with events
 `checkout.session.completed`, `checkout.session.expired`,
-`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`.
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`; Phase 8a adds the
+`payment_intent.*` hold events; Phase 9a adds `transfer.created`, `transfer.updated`, `transfer.reversed`,
+`charge.succeeded`, `charge.updated`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`.
+
+Owner payouts (Phase 9a) run from `/api/cron/payouts` every 10 minutes (migration
+`20261207120100_extension_...`, same `app_base_url` / `cron_secret` Vault secrets as the 8a jobs).
 
 Owner payouts (Connect, Phase 6a): enable Connect (Express) in the Dashboard, then add a **second**
 endpoint listening to *events on connected accounts*: `https://<site>/api/stripe/connect-webhook`

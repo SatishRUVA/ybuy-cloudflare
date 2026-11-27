@@ -3,7 +3,14 @@ import type Stripe from "stripe";
 import { deliverPendingEmails } from "@/lib/notifications/email";
 import type { RpcClient } from "@/lib/search/service";
 import { PaymentError } from "./checkout";
-import { PaymentOutcomeSchema, ReconcileCandidatesSchema, type PaymentOutcome } from "./schema";
+import { feeOfCharge } from "./fees";
+import {
+  MoneyEventOutcomeSchema,
+  PaymentOutcomeSchema,
+  ReconcileCandidatesSchema,
+  type MoneyEventOutcome,
+  type PaymentOutcome,
+} from "./schema";
 import { stripeCrypto } from "./stripe";
 
 export type PaymentDeps = {
@@ -82,6 +89,60 @@ export function stripeEventArgs(event: Stripe.Event): Record<string, unknown> | 
   };
 }
 
+/** Phase 9a: transfers, charge fees and refunds (apply_stripe_money_event). */
+const MONEY_EVENTS = new Set([
+  "transfer.created",
+  "transfer.updated",
+  "transfer.reversed",
+  "charge.succeeded",
+  "charge.updated",
+  "charge.refunded",
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+]);
+
+const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
+
+/** The fields apply_stripe_money_event reads (charges get their fee from the balance transaction). */
+export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Promise<Record<string, unknown>> {
+  if (event.type.startsWith("transfer.")) {
+    const tr = event.data.object as Stripe.Transfer;
+    return { id: tr.id, amount: tr.amount, amount_reversed: tr.amount_reversed, metadata: tr.metadata ?? {} };
+  }
+  if (event.type.startsWith("refund.")) {
+    const r = event.data.object as Stripe.Refund;
+    return {
+      id: r.id,
+      amount: r.amount,
+      status: r.status,
+      payment_intent: idOf(r.payment_intent),
+      charge: idOf(r.charge),
+      metadata: r.metadata ?? {},
+    };
+  }
+  const ch = event.data.object as Stripe.Charge;
+  const base = {
+    id: ch.id,
+    payment_intent: idOf(ch.payment_intent),
+    amount: ch.amount,
+    amount_refunded: ch.amount_refunded,
+  };
+  if (event.type === "charge.refunded") return base;
+  return { ...base, fee_cents: ch.balance_transaction ? (await feeOfCharge(stripe, ch)).feeCents : null };
+}
+
+async function handleMoneyEvent(event: Stripe.Event, deps: PaymentDeps): Promise<MoneyEventOutcome> {
+  const { data, error } = await deps.db.rpc("apply_stripe_money_event", {
+    p_event_id: event.id,
+    p_type: event.type,
+    p_created: new Date(event.created * 1000).toISOString(),
+    p_object: await moneyEventObject(event, deps.stripe),
+  });
+  if (error) throw new PaymentError(`apply_stripe_money_event: ${error.message}`);
+  return MoneyEventOutcomeSchema.parse(data);
+}
+
 async function rpcOutcome(db: RpcClient, fn: string, args: Record<string, unknown>) {
   const { data, error } = await db.rpc(fn, args);
   if (error) throw new PaymentError(`${fn}: ${error.message}`);
@@ -93,7 +154,11 @@ async function rpcOutcome(db: RpcClient, fn: string, args: Record<string, unknow
  * (apply_stripe_event), so duplicates are no-ops and the order of delivery doesn't matter.
  * Side effects (refund, emails) run after; anything that fails is retried by reconciliation.
  */
-export async function handleStripeEvent(event: Stripe.Event, deps: PaymentDeps): Promise<PaymentOutcome> {
+export async function handleStripeEvent(
+  event: Stripe.Event,
+  deps: PaymentDeps,
+): Promise<PaymentOutcome | MoneyEventOutcome> {
+  if (MONEY_EVENTS.has(event.type)) return handleMoneyEvent(event, deps);
   const args = stripeEventArgs(event);
   if (!args) return { outcome: "ignored" };
   const result = await rpcOutcome(deps.db, "apply_stripe_event", args);
@@ -111,8 +176,9 @@ async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
         })
         .catch((err: unknown) => console.warn("[payments] hold cancel deferred", { err }));
     }
-    if (result.outcome === "refund_required" && result.paymentIntentId && result.bookingId) {
+    if (result.outcome === "refund_required" && result.paymentIntentId && result.bookingId && result.refundId) {
       await refundPayment(deps, {
+        refundId: result.refundId,
         paymentIntentId: result.paymentIntentId,
         bookingId: result.bookingId,
         amountCents: result.amountCents ?? 0,
@@ -134,13 +200,15 @@ const stripeCode = (err: unknown) =>
   typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
 
 /**
- * Sends a queued refund (payment_refunds row) for its amount: the whole payment for a late
- * payment or an owner no-show, part of it for a renter no-show or an owner-missed return.
- * One refund per payment, so the idempotency key is the payment. Idempotent.
+ * Sends one queued refund (payment_refunds row) for its amount. A payment can have several
+ * refunds (one per reason), so the Stripe idempotency key is the row: `refund:<row id>`.
+ * The row id is also in the refund's metadata so refund.* events find it. Idempotent.
  */
+export const refundKey = (refundId: string) => `refund:${refundId}`;
+
 export async function refundPayment(
   deps: PaymentDeps,
-  r: { paymentIntentId: string; bookingId: string; amountCents: number },
+  r: { refundId: string; paymentIntentId: string; bookingId: string; amountCents: number },
 ): Promise<boolean> {
   try {
     const refund = await deps.stripe.refunds.create(
@@ -148,13 +216,13 @@ export async function refundPayment(
         payment_intent: r.paymentIntentId,
         ...(r.amountCents > 0 ? { amount: r.amountCents } : {}),
         reason: "requested_by_customer",
-        metadata: { booking_id: r.bookingId },
+        metadata: { booking_id: r.bookingId, payment_refund_id: r.refundId },
       },
-      { idempotencyKey: `refund:${r.paymentIntentId}` },
+      { idempotencyKey: refundKey(r.refundId) },
     );
     const ok = refund.status !== "failed" && refund.status !== "canceled";
-    await deps.db.rpc("record_refund_result", {
-      p_payment_intent: r.paymentIntentId,
+    await deps.db.rpc("record_refund_result_by_id", {
+      p_refund: r.refundId,
       p_refund_id: refund.id,
       p_ok: ok,
       p_error: ok ? null : `refund ${refund.status}`,
@@ -163,8 +231,8 @@ export async function refundPayment(
     return ok;
   } catch (err) {
     const already = stripeCode(err) === "charge_already_refunded";
-    await deps.db.rpc("record_refund_result", {
-      p_payment_intent: r.paymentIntentId,
+    await deps.db.rpc("record_refund_result_by_id", {
+      p_refund: r.refundId,
       p_refund_id: null,
       p_ok: already,
       p_error: already ? null : err instanceof Error ? err.message : String(err),
