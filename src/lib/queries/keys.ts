@@ -1,5 +1,6 @@
 export const queryKeys = {
   viewer: ["viewer"] as const,
+  dashboardBadges: ["dashboard-badges"] as const,
   appConfig: ["app-config"] as const,
   myProfile: ["profile", "me"] as const,
   authUser: ["auth-user"] as const,

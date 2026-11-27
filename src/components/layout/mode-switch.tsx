@@ -2,6 +2,8 @@
 
 import { CircleCheck } from "lucide-react";
 import type { AccountMode } from "@/lib/api/schemas/profile";
+import { CountBadge } from "@/components/ui/count-badge";
+import { useDashboardBadges } from "@/lib/queries/use-dashboard-badges";
 import { MODE_HOME, useSwitchAccountMode } from "@/lib/queries/use-account-mode";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { cn } from "@/lib/utils/cn";
@@ -20,6 +22,7 @@ export function ModeSwitch({ className }: { className?: string }) {
   const { data: viewer } = useViewer();
   const switchMode = useSwitchAccountMode();
   const current = viewer?.status === "signed-in" ? viewer.mode : null;
+  const badges = useDashboardBadges(current !== null).data;
 
   return (
     <nav
@@ -28,11 +31,15 @@ export function ModeSwitch({ className }: { className?: string }) {
     >
       {modes.map((m) => {
         const active = m.id === current;
+        const count = badges ? (m.id === "renting" ? badges.renting : badges.owning) : 0;
+        const countLabel =
+          count > 0 ? (m.id === "renting" ? `${count} upcoming` : `${count} in the next 7 days`) : null;
         return (
           <a
             key={m.id}
             href={MODE_HOME[m.id]}
             aria-current={active ? "page" : undefined}
+            aria-label={countLabel ? `${m.label}, ${countLabel}` : undefined}
             aria-disabled={switchMode.isPending || undefined}
             onClick={(e) => {
               if (current === null) return; // signed-out: plain link (middleware sends to sign-in)
@@ -48,6 +55,7 @@ export function ModeSwitch({ className }: { className?: string }) {
           >
             {active ? <CircleCheck aria-hidden="true" className="size-5" /> : null}
             {m.label}
+            <CountBadge count={count} />
           </a>
         );
       })}
