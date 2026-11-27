@@ -1,0 +1,508 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Rent what you need, from people nearby</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes floatSlow { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+    .animate-float { animation: floatSlow 4s ease-in-out infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-20 md:pb-10" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest/95 border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="#" class="flex items-center gap-2 min-h-[44px] pr-2 group" aria-label="YBuy Home">
+          <svg class="w-8 h-8 text-primary shrink-0 transition-transform duration-state-change group-hover:scale-105" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+            <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface tracking-tight">YBuy</span>
+        </a>
+
+        <button type="button" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant hover:border-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">location_on</span>
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Omaha, NE</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant" aria-hidden="true">expand_more</span>
+        </button>
+      </div>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" aria-current="page" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md bg-secondary-container text-on-secondary-container text-label-lg">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-6 md:py-10 flex flex-col gap-10">
+
+    <!-- Hero + Editorial Visual Showcase -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 flex flex-col gap-5">
+        <div class="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-secondary-container border border-primary/20 text-on-secondary-container text-label-sm">
+          <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+          <span>Live neighbor bidding &amp; instant rentals in Omaha</span>
+        </div>
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+          Rent what you need, from people nearby
+        </h1>
+        <p data-design-text-token="body-lg" class="text-body-lg text-on-surface-variant text-pretty max-w-xl">
+          Borrow furniture, tools, and weekend gear from verified neighbors—book instantly or bid live on open dates.
+        </p>
+
+        <form action="../02-search-results-desktop/SearchResultsDesktop.html" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 shadow-sm grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <label class="sm:col-span-5 flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-variant">What</span>
+            <input type="text" placeholder="Coffee table, tent..." class="w-full min-h-[48px] px-3.5 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface focus:bg-surface-container-lowest focus:border-primary">
+          </label>
+          <label class="sm:col-span-4 flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="text-label-sm text-on-surface-variant">Where &amp; dates</span>
+            <input type="text" value="Omaha · Nov 28–30" class="w-full min-h-[48px] px-3.5 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface focus:bg-surface-container-lowest focus:border-primary">
+          </label>
+          <div class="sm:col-span-3">
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 min-h-[48px] px-5 py-2.5 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+              <span>Search</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Visual Collage Graphic -->
+      <div class="lg:col-span-5 relative hidden md:grid grid-cols-2 gap-3">
+        <div class="aspect-[4/5] rounded-xl overflow-hidden border border-outline-variant shadow-sm">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDab_GGxvhfsBaSl3ToqBFp_6CMSjUTN8e_Y33O7DAhSzIPNjuLAMhD7fPugjgvvnVL1_YcjIM7O5ghR10YBNk2gCqJPzUC0xwJsw7OkdWS7uNltEPSDrm3qYl9CTzsheNG3xa6Bw2_RNtfw1iPCYoix4iOkDiCc56CQsfZP_t7rYzxqjsY4tHaDS0qv3ovLMVVz-a7dqk7_jCZMgeabmj-2o2gLgbWogMYnAfOgTaqYabbKREvk2reIl66" alt="Oak coffee table rental" class="w-full h-full object-cover">
+        </div>
+        <div class="flex flex-col gap-3">
+          <div class="aspect-[4/3] rounded-xl overflow-hidden border border-outline-variant shadow-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBYgftUhM7EaFzFSK9obwP_TqrCHxZ0wIUGK9IurWh90510qhTFgHs_AF9rONXzi5m6SSTbTLlVh1ZzDPjvxR-pbiq6MO6TegxS4-Vv8rJQ9wv3ANuVO6eRxWmOAb396kgCStxU3_pZ2Aasbb0cnX9e7fhPfnlS-kRapRe2WFIBhyPBlYkHLnqX17tdz9GE1nhX0j08BBSZe70aza-pUdryURK1GPNC7vG8I6XVAAa2Wd7jtg" alt="Mirrorless camera kit" class="w-full h-full object-cover">
+          </div>
+          <div class="bg-primary text-on-primary rounded-xl p-4 flex flex-col justify-between flex-1 animate-float shadow-md">
+            <div class="flex items-center justify-between">
+              <span class="text-label-sm opacity-90">Live bidding</span>
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">gavel</span>
+            </div>
+            <div>
+              <p class="font-price text-headline-md tabular-nums">$24/day</p>
+              <p class="text-label-sm opacity-90">7 neighbor bids · Dundee</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USP: Live Bidding Horizontal Scroll Strip -->
+    <section aria-label="Live bidding USP" class="bg-surface-container-low rounded-xl border border-outline-variant p-5 md:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">gavel</span>
+          </span>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Live bidding · Drop your rate</h2>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-warning animate-pulse"></span>
+                Live now
+              </span>
+            </div>
+            <p class="text-body-md text-on-surface-variant">Bid on open weekend slots. You&#39;re only charged if you win.</p>
+          </div>
+        </div>
+        <div class="hidden sm:flex items-center gap-2">
+          <button type="button" onclick="scrollBids(-340)" aria-label="Scroll left" class="w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center hover:border-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_left</span>
+          </button>
+          <button type="button" onclick="scrollBids(340)" aria-label="Scroll right" class="w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center hover:border-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Horizontal Scroll Track -->
+      <div id="bidTrack" class="flex items-stretch gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1">
+        <!-- Bid Card 1 -->
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="group snap-start min-w-[300px] sm:min-w-[330px] bg-surface-container-lowest rounded-xl border border-outline-variant p-4 shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col gap-3">
+          <div class="relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container-low">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBYgftUhM7EaFzFSK9obwP_TqrCHxZ0wIUGK9IurWh90510qhTFgHs_AF9rONXzi5m6SSTbTLlVh1ZzDPjvxR-pbiq6MO6TegxS4-Vv8rJQ9wv3ANuVO6eRxWmOAb396kgCStxU3_pZ2Aasbb0cnX9e7fhPfnlS-kRapRe2WFIBhyPBlYkHLnqX17tdz9GE1nhX0j08BBSZe70aza-pUdryURK1GPNC7vG8I6XVAAa2Wd7jtg" alt="Mirrorless Camera Kit" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            <span class="live-timer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-on-surface/85 text-on-primary text-label-sm tabular-nums" data-seconds="8048">02h 14m 08s</span>
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm tabular-nums">7 bids</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Mirrorless Camera + 35mm</h3>
+            <p class="text-label-sm text-on-surface-variant">1.5 mi · Dundee · Same-day 3-hr delivery</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant mt-auto">
+            <div>
+              <span class="text-label-sm text-on-surface-variant block">Current bid</span>
+              <span class="font-price text-title-lg tabular-nums text-primary">$24/day</span>
+            </div>
+            <span class="min-h-[40px] px-4 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center group-hover:bg-primary-container transition-colors duration-state-change">Place bid</span>
+          </div>
+        </a>
+
+        <!-- Bid Card 2 -->
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="group snap-start min-w-[300px] sm:min-w-[330px] bg-surface-container-lowest rounded-xl border border-outline-variant p-4 shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col gap-3">
+          <div class="relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container-low">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBAPdC3DLcVU8QoESy2H8MfQddYMyEstNsgPNSRJwj5qoFsuR7b2R1VOboblu4hYM26FTMCzRu7AseIc-Uld3OKBc9pvl7vIEXjumMijjdH1etxtkjpx0ibV1UpSZtpkxxYQatuEnBw_aXRNEjCwJgkQbVPUYGzUpXl6fT-yP1_jUO7kAbMVZmwDKtb-kKfaRp2o_k6h7FxhSFE4G2TySVfdWcaoN-ip1V5_VaK0qW9wVXLURpbBBQGUIs" alt="Backyard Movie Projector Kit" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            <span class="live-timer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container text-label-sm tabular-nums" data-seconds="1120">00h 18m 40s</span>
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm tabular-nums">4 bids</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Backyard Movie Projector Kit</h3>
+            <p class="text-label-sm text-on-surface-variant">2.1 mi · Aksarben · Both-ways delivery</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant mt-auto">
+            <div>
+              <span class="text-label-sm text-on-surface-variant block">Current bid</span>
+              <span class="font-price text-title-lg tabular-nums text-primary">$19/day</span>
+            </div>
+            <span class="min-h-[40px] px-4 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center group-hover:bg-primary-container transition-colors duration-state-change">Place bid</span>
+          </div>
+        </a>
+
+        <!-- Bid Card 3 -->
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="group snap-start min-w-[300px] sm:min-w-[330px] bg-surface-container-lowest rounded-xl border border-outline-variant p-4 shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col gap-3">
+          <div class="relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container-low">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAh0GK1n1VMrp6eRD0ovHK75USZUhM1LAF1GA1zEknNRt8YwUNWU_Dnd9nRV2SnbpGGD8EYMl4A3oZAEdTuezew0YRG53OE2rzIj94USca2q32B25EcFKQiCopHQThQi9RQwfGDxk8xEDb7ARypK8ykqym4czkP11RNNwgUDKLDZK_K3vIPNCae0J-toLgwfqABnLG39y0egfZ4bonS3TqWsEzyLc9EdTzdtiTROqUxqcf0WbWcdji0Jag" alt="Barista Espresso Machine" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            <span class="live-timer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-on-surface/85 text-on-primary text-label-sm tabular-nums" data-seconds="15300">04h 15m 00s</span>
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm tabular-nums">3 bids</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">Barista Espresso Machine</h3>
+            <p class="text-label-sm text-primary font-medium">1.8 mi · Midtown · Instant delivery</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant mt-auto">
+            <div>
+              <span class="text-label-sm text-on-surface-variant block">Current bid</span>
+              <span class="font-price text-title-lg tabular-nums text-primary">$15/day</span>
+            </div>
+            <span class="min-h-[40px] px-4 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center group-hover:bg-primary-container transition-colors duration-state-change">Place bid</span>
+          </div>
+        </a>
+
+        <!-- Bid Card 4 -->
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="group snap-start min-w-[300px] sm:min-w-[330px] bg-surface-container-lowest rounded-xl border border-outline-variant p-4 shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col gap-3">
+          <div class="relative aspect-[16/10] rounded-lg overflow-hidden bg-surface-container-low">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBw0sZ7PKf2QvP9aJ6rQhrp0Tm7laYRgOYD-d_V-iCZzTloQPGGyTJxVwYQIwl7VpZ1cMHcfjDlE_bXuz9lMkWHrLsFLpfSMXqYrP8eUKUNkatv66cSYHzz-YuzUjMmElJvmZvYGEVIqZZ5khj8rhm_aKTyaqLi-l3B6quomO5RhVQz6rqcHs9i01uyiLIumKaqKN_PoDeNzkHSIWZi98cQh11TTkJQtJLUlmdfsJCReoqwbo" alt="4-Person Dome Tent" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            <span class="live-timer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-on-surface/85 text-on-primary text-label-sm tabular-nums" data-seconds="21600">06h 00m 00s</span>
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm tabular-nums">5 bids</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h3 class="font-title text-title-md text-on-surface">4-Person Dome Tent</h3>
+            <p class="text-label-sm text-on-surface-variant">3.1 mi · Benson · 2 units left</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant mt-auto">
+            <div>
+              <span class="text-label-sm text-on-surface-variant block">Current bid</span>
+              <span class="font-price text-title-lg tabular-nums text-primary">$12/day</span>
+            </div>
+            <span class="min-h-[40px] px-4 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center group-hover:bg-primary-container transition-colors duration-state-change">Place bid</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Category Chips -->
+    <section aria-label="Categories" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <button type="button" aria-pressed="true" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container shrink-0">
+        <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span class="text-label-md">All nearby</span>
+      </button>
+      <button type="button" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">chair</span>
+        <span class="text-label-md">Furniture</span>
+      </button>
+      <button type="button" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">handyman</span>
+        <span class="text-label-md">Tools</span>
+      </button>
+      <button type="button" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">camping</span>
+        <span class="text-label-md">Outdoors</span>
+      </button>
+      <button type="button" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">coffee_maker</span>
+        <span class="text-label-md">Kitchen</span>
+      </button>
+    </section>
+
+    <!-- Near You Listing Grid -->
+    <section class="flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-4">
+        <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Near you in Omaha</h2>
+        <a href="../02-search-results-desktop/SearchResultsDesktop.html" class="inline-flex items-center gap-1 min-h-[44px] px-2 text-label-lg text-primary hover:underline">
+          <span>View all</span>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+        <article class="group relative bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col h-full">
+          <span class="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
+            <span>Instant delivery</span>
+          </span>
+          <button type="button" aria-label="Save Round Oak Coffee Table" class="absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-surface-container-lowest/95 border border-outline-variant flex items-center justify-center text-on-surface hover:text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite_border</span>
+          </button>
+          <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="flex flex-col flex-1">
+            <div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDab_GGxvhfsBaSl3ToqBFp_6CMSjUTN8e_Y33O7DAhSzIPNjuLAMhD7fPugjgvvnVL1_YcjIM7O5ghR10YBNk2gCqJPzUC0xwJsw7OkdWS7uNltEPSDrm3qYl9CTzsheNG3xa6Bw2_RNtfw1iPCYoix4iOkDiCc56CQsfZP_t7rYzxqjsY4tHaDS0qv3ovLMVVz-a7dqk7_jCZMgeabmj-2o2gLgbWogMYnAfOgTaqYabbKREvk2reIl66" alt="Round Wooden Coffee Table" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            </div>
+            <div class="p-4 flex flex-col gap-1.5 flex-1 justify-between">
+              <div>
+                <h3 class="font-title text-title-md text-on-surface">Round Oak Coffee Table</h3>
+                <p class="text-label-sm text-on-surface-variant mt-1">Both-ways delivery · Instant book</p>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-body-md text-on-surface-variant pt-2 border-t border-outline-variant/60">
+                <span>1.2 mi · ★ 4.9</span>
+                <span class="font-price text-price-md tabular-nums text-on-surface">$5/day</span>
+              </div>
+            </div>
+          </a>
+        </article>
+
+        <article class="group relative bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col h-full">
+          <span class="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-lowest/95 border border-outline-variant text-on-surface text-label-sm shadow-sm">
+            <span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">local_shipping</span>
+            <span>Same-day 3-hr</span>
+          </span>
+          <button type="button" aria-label="Save 2100 PSI Pressure Washer" class="absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-surface-container-lowest/95 border border-outline-variant flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+          </button>
+          <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="flex flex-col flex-1">
+            <div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBho6j1Z_6Ry-6Y25fXT-ruRtEiKkV6A52BP5jMxeSJcPyk2JwEk1uzwUj6qraAq_ib0OyUKrIu4tn_fFUqCraErvKnbGltgv8IYLy_v7t7u6XDyWbAH_82ApQeRrehj_0bi8MHXnUK0uahrMFOQFyg0wQ2h2i8pqWHuQLvmGRrL2vygjPZX6RwRl5bn70vtiQPCul-JkvZ0F_De9AA-GM7CdK_8CnksF7U-VAVX5YikHbdzME" alt="2100 PSI Pressure Washer" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            </div>
+            <div class="p-4 flex flex-col gap-1.5 flex-1 justify-between">
+              <div>
+                <h3 class="font-title text-title-md text-on-surface">2100 PSI Pressure Washer</h3>
+                <p class="text-label-sm text-on-surface-variant mt-1">Free pickup · 2 units left</p>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-body-md text-on-surface-variant pt-2 border-t border-outline-variant/60">
+                <span>2.4 mi · ★ 4.8</span>
+                <span class="font-price text-price-md tabular-nums text-on-surface">$18/day</span>
+              </div>
+            </div>
+          </a>
+        </article>
+
+        <article class="group relative bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col h-full">
+          <span class="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container text-label-sm shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">inventory_2</span>
+            <span>3 units left</span>
+          </span>
+          <button type="button" aria-label="Save 4-Person Dome Tent" class="absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-surface-container-lowest/95 border border-outline-variant flex items-center justify-center text-on-surface hover:text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite_border</span>
+          </button>
+          <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="flex flex-col flex-1">
+            <div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBBw0sZ7PKf2QvP9aJ6rQhrp0Tm7laYRgOYD-d_V-iCZzTloQPGGyTJxVwYQIwl7VpZ1cMHcfjDlE_bXuz9lMkWHrLsFLpfSMXqYrP8eUKUNkatv66cSYHzz-YuzUjMmElJvmZvYGEVIqZZ5khj8rhm_aKTyaqLi-l3B6quomO5RhVQz6rqcHs9i01uyiLIumKaqKN_PoDeNzkHSIWZi98cQh11TTkJQtJLUlmdfsJCReoqwbo" alt="4-Person Dome Tent" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            </div>
+            <div class="p-4 flex flex-col gap-1.5 flex-1 justify-between">
+              <div>
+                <h3 class="font-title text-title-md text-on-surface">4-Person Dome Tent</h3>
+                <p class="text-label-sm text-on-surface-variant mt-1">Free pickup · Both-ways delivery</p>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-body-md text-on-surface-variant pt-2 border-t border-outline-variant/60">
+                <span>3.1 mi · ★ 4.9</span>
+                <span class="font-price text-price-md tabular-nums text-on-surface">$14/day</span>
+              </div>
+            </div>
+          </a>
+        </article>
+
+        <article class="group relative bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:border-primary hover:-translate-y-0.5 transition-all duration-state-change flex flex-col h-full">
+          <span class="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm shadow-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
+            <span>Instant book</span>
+          </span>
+          <button type="button" aria-label="Save Barista Espresso Machine" class="absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-surface-container-lowest/95 border border-outline-variant flex items-center justify-center text-on-surface hover:text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">favorite_border</span>
+          </button>
+          <a href="../03-listing-detail-desktop/ListingDetailDesktop.html" class="flex flex-col flex-1">
+            <div class="aspect-[4/3] w-full overflow-hidden bg-surface-container-low">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAh0GK1n1VMrp6eRD0ovHK75USZUhM1LAF1GA1zEknNRt8YwUNWU_Dnd9nRV2SnbpGGD8EYMl4A3oZAEdTuezew0YRG53OE2rzIj94USca2q32B25EcFKQiCopHQThQi9RQwfGDxk8xEDb7ARypK8ykqym4czkP11RNNwgUDKLDZK_K3vIPNCae0J-toLgwfqABnLG39y0egfZ4bonS3TqWsEzyLc9EdTzdtiTROqUxqcf0WbWcdji0Jag" alt="Barista Espresso Machine" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-surface-enter">
+            </div>
+            <div class="p-4 flex flex-col gap-1.5 flex-1 justify-between">
+              <div>
+                <h3 class="font-title text-title-md text-on-surface">Barista Espresso Machine</h3>
+                <p class="text-label-sm text-on-surface-variant mt-1">Instant delivery · PIN handoff</p>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-body-md text-on-surface-variant pt-2 border-t border-outline-variant/60">
+                <span>1.8 mi · ★ 5.0</span>
+                <span class="font-price text-price-md tabular-nums text-on-surface">$16/day</span>
+              </div>
+            </div>
+          </a>
+        </article>
+      </div>
+    </section>
+
+    <!-- Request an Item Entry CTA -->
+    <section class="bg-secondary-container rounded-xl border border-primary/20 p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">campaign</span>
+        </div>
+        <div>
+          <h2 class="font-title text-title-lg text-on-secondary-container">Can&#39;t find what you need?</h2>
+          <p class="text-body-md text-on-secondary-container/90 mt-0.5">Tell us what you&#39;re looking for. Local owners may have it available.</p>
+        </div>
+      </div>
+      <a href="../17-request-item/RequestItem.html" class="min-h-[48px] px-5 py-2.5 rounded-md bg-primary text-on-primary text-label-lg inline-flex items-center justify-center shrink-0 hover:bg-primary-container transition-colors">Request an Item</a>
+    </section>
+
+  </main>
+
+  <script>
+    function scrollBids(dx) {
+      document.getElementById('bidTrack').scrollBy({ left: dx, behavior: 'smooth' });
+    }
+    setInterval(function() {
+      document.querySelectorAll('.live-timer').forEach(function(el) {
+        var s = parseInt(el.getAttribute('data-seconds'), 10);
+        if (s > 0) {
+          s -= 1;
+          el.setAttribute('data-seconds', s);
+          var h = String(Math.floor(s / 3600)).padStart(2, '0');
+          var m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+          var sec = String(s % 60).padStart(2, '0');
+          el.textContent = h + 'h ' + m + 'm ' + sec + 's';
+        }
+      });
+    }, 1000);
+  </script>
+
+
+</body></html>

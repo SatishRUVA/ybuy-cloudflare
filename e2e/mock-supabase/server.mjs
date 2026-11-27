@@ -1,0 +1,1492 @@
+#!/usr/bin/env node
+// In-memory stand-in for the Supabase endpoints this app uses (Auth, PostgREST `profiles` + RPC,
+// Storage `avatars`). Lets Playwright exercise the real @supabase/ssr code paths, including the
+// server-side OAuth callback, without a Supabase project or a real Google/Facebook round-trip.
+// Test-only control routes live under /__mock/*. Never used outside e2e.
+import { createServer } from "node:http";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+
+const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 55321);
+const SERVICE_KEY = process.env.MOCK_SERVICE_ROLE_KEY ?? "mock-service-role-key";
+
+let state;
+function reset() {
+  state = {
+    users: new Map(), // id -> user
+    profiles: new Map(), // id -> row
+    sessions: new Map(), // access_token -> user id
+    refresh: new Map(), // refresh_token -> user id
+    codes: new Map(), // pkce auth code -> user id
+    emails: [], // sent emails {to, type, token, token_hash, redirect_to, expired, used, userId}
+    objects: new Map(), // "bucket/path" -> {type, bytes}
+    scenario: {
+      outcome: "success",
+      email: "claire@example.com",
+      name: "Claire Bennett",
+      provider: "google",
+    },
+    deleted: [],
+    saved: new Map(), // user id -> Set of listing ids
+    searchFailures: 0, // next N search calls fail (error-state tests)
+    quoteFailures: 0, // next N get_quote_inputs calls fail
+    unitsAvailable: {}, // listing id -> free units override (sold-out tests)
+    owned: new Set(), // listing ids the signed-in e2e user owns (own-listing tests)
+    slotIds: new Map(), // "listing|date|start" -> stable uuid
+    bookings: [], // rows created by create_booking
+    auctions: [], // Phase 5b: auctions created by /__mock/auction
+    stripe: {
+      sessions: new Map(), // id -> session
+      customers: new Map(), // user id -> customer id
+      idempotent: new Map(), // Idempotency-Key -> [status, body]
+      applied: new Set(), // processed event ids
+      refunds: [],
+      deliveries: [], // webhook responses from the app
+      deferred: [], // events held back by /__mock/stripe/defer
+      defer: false,
+    },
+  };
+}
+reset();
+
+// ---- search fixtures: 14 published listings around Omaha ----
+const CENTER = { lat: 41.2565, lng: -95.9345 };
+const PAGE_SIZE = 6;
+const CATEGORIES = [
+  { slug: "tools", name: "Tools" },
+  { slug: "outdoors", name: "Outdoors" },
+  { slug: "party", name: "Party" },
+];
+const lid = (n) => `5eed0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+// [title, rate USD, lat, lng, category, delivery, bidding, days old, area]
+const CATALOG = [
+  ["Cordless drill", 15, 41.259, -95.978, "tools", false, false, 5, "Dundee"],
+  ["Pressure washer", 40, 41.3, -95.95, "tools", true, true, 3, "Benson"],
+  ["Tile saw", 35, 41.263, -95.949, "tools", true, false, 8, "Midtown"],
+  ["Extension ladder", 25, 41.256, -95.933, "tools", true, false, 2, "Old Market"],
+  ["Camping tent", 20, 41.29, -96.24, "outdoors", false, false, 1, "Elkhorn"],
+  ["Two person kayak", 45, 41.154, -95.9145, "outdoors", true, true, 10, "Bellevue"],
+  ["Pop-up canopy", 18, 41.2398, -95.9715, "outdoors", true, false, 6, "Aksarben"],
+  ["Camp stove kit", 12, 41.1957, -96.1136, "outdoors", false, false, 7, "Millard"],
+  ["Folding tables", 30, 41.2605, -95.9561, "party", true, false, 4, "Blackstone"],
+  ["Bounce house", 120, 41.2655, -96.1226, "party", true, true, 9, "West Omaha"],
+  ["Karaoke machine", 35, 41.3358, -95.9506, "party", false, false, 11, "Florence"],
+  ["Movie projector", 50, 41.1544, -96.042, "party", true, true, 12, "Papillion"],
+  ["Drill press", 60, 40.8136, -96.7026, "tools", false, false, 2, "Lincoln"],
+  ["Hedge trimmer", 22, 41.27, -95.94, "tools", false, false, 13, "Midtown"],
+].map(([title, rate, lat, lng, cat, delivery, bidding, days, area], i) => ({
+  id: lid(i + 1),
+  title,
+  rate: rate * 100,
+  lat,
+  lng,
+  cat,
+  delivery,
+  bidding,
+  created: Date.now() - days * 86_400_000,
+  area,
+  blocked: i === 1 ? ["2027-03-10", "2027-03-12"] : null,
+  units: i === 0 || i === 8 ? 3 : 1,
+  // Folding tables: installation $10, 10% round-trip discount (screen 05 state).
+  installationFeeCents: i === 8 ? 1000 : null,
+  roundTripDiscountBps: i === 8 ? 1000 : null,
+}));
+
+// ---- listing detail / quote fixtures (stand-ins for get_listing_detail / get_quote_inputs) ----
+const MOCK_CONFIG = {
+  serviceFeeBps: 1000,
+  taxRateBps: 700,
+  taxBase: "rental_and_service_fee",
+  taxIncludesProtection: false,
+  taxIncludesInstallation: false,
+  holdAmountCents: 1500,
+  maxRentalDays: 30,
+  maxDeliveryFeeCents: 2500,
+  protectionRateBps: 1000,
+  protectionCoverageCents: 15000,
+  bookingHoldMinutes: 35,
+};
+const DELIVERY_RADIUS_MILES = 10;
+const MOCK_TIERS = [
+  { minDays: 3, percentOffBps: 500 },
+  { minDays: 7, percentOffBps: 1000 },
+];
+
+/** Mirrors public.rental_last_day: rental days run from pickup up to (not including) return. */
+function blockedOnRentalDays([blockStart, blockEnd], start, end) {
+  const dayBefore = new Date(Date.parse(`${end}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const lastDay = dayBefore > start ? dayBefore : start;
+  return blockStart <= lastDay && blockEnd >= start;
+}
+
+function listingDetail(id) {
+  const l = CATALOG.find((x) => x.id === id);
+  if (!l) return null;
+  const cat = CATEGORIES.find((c) => c.slug === l.cat);
+  return {
+    id: l.id,
+    title: l.title,
+    description: `A well-kept ${l.title.toLowerCase()}, cleaned after every rental.`,
+    biddingEnabled: l.bidding,
+    area: l.area,
+    lat: Math.round(l.lat * 100) / 100,
+    lng: Math.round(l.lng * 100) / 100,
+    publishedAt: new Date(l.created).toISOString(),
+    updatedAt: new Date(l.created).toISOString(),
+    category: cat ?? null,
+    photos: [
+      { path: `${l.id}/a`, alt: null },
+      { path: `${l.id}/b`, alt: null },
+    ],
+    dailyRateCents: l.rate,
+    totalUnits: l.units,
+    discountTiers: MOCK_TIERS,
+    handoff: {
+      pickupArea: `Near ${l.area}`,
+      deliveryEnabled: l.delivery,
+      tripFeeCents: l.delivery ? 1500 : null,
+      deliveryRadiusMiles: l.delivery ? DELIVERY_RADIUS_MILES : null,
+      installationOffered: l.installationFeeCents !== null,
+      installationFeeCents: l.installationFeeCents,
+    },
+    blockedRanges: l.blocked ? [{ startsOn: l.blocked[0], endsOn: l.blocked[1] }] : [],
+    owner: {
+      firstName: "Maya",
+      lastInitial: "L",
+      avatarPath: null,
+      city: "Omaha",
+      memberSince: "2026-01-15T00:00:00Z",
+    },
+    holdAmountCents: MOCK_CONFIG.holdAmountCents,
+    maxRentalDays: MOCK_CONFIG.maxRentalDays,
+    similar: CATALOG.filter((x) => x.cat === l.cat && x.id !== l.id)
+      .slice(0, 4)
+      .map((x) => ({
+        id: x.id,
+        title: x.title,
+        area: x.area,
+        dailyRateCents: x.rate,
+        photoPath: null,
+      })),
+  };
+}
+
+function quoteInputs({ target, start_date, end_date, delivery_zip }) {
+  const l = CATALOG.find((x) => x.id === target);
+  if (!l) return null;
+  const overlaps = l.blocked && blockedOnRentalDays(l.blocked, start_date, end_date);
+  return {
+    listingId: l.id,
+    dailyRateCents: l.rate,
+    totalUnits: l.units,
+    unitsAvailable: state.unitsAvailable[l.id] ?? l.units,
+    discountTiers: MOCK_TIERS,
+    deliveryEnabled: l.delivery,
+    tripFeeCents: l.delivery ? 1500 : null,
+    roundTripDiscountBps: l.roundTripDiscountBps,
+    installationOffered: l.installationFeeCents !== null,
+    installationFeeCents: l.installationFeeCents,
+    deliveryZipCheck: delivery_zip ? zipCheck(l, delivery_zip) : null,
+    blockedRanges: overlaps ? [{ startsOn: l.blocked[0], endsOn: l.blocked[1] }] : [],
+    config: MOCK_CONFIG,
+  };
+}
+
+/** Mirrors public.listing_delivery_zip_check (ZIP centroid vs pickup point, listing radius). */
+function zipCheck(l, zip) {
+  const z = ZIPS[zip];
+  if (!z) return { zip, known: false, withinRadius: false };
+  const miles = haversine(l.lat, l.lng, z.lat, z.lng) / 1609.344;
+  return { zip, known: true, withinRadius: l.delivery && miles <= DELIVERY_RADIUS_MILES };
+}
+
+// Three windows a day; the 9am drop-off window and the 12pm return window are full (screen 05).
+const WINDOWS = [
+  ["09:00", "12:00"],
+  ["12:00", "15:00"],
+  ["15:00", "18:00"],
+];
+function deliverySlots({ target, start_date, end_date }) {
+  const l = CATALOG.find((x) => x.id === target);
+  if (!l || !l.delivery) return [];
+  const dates = start_date === end_date ? [start_date] : [start_date, end_date];
+  return dates.flatMap((date, d) =>
+    WINDOWS.map(([windowStart, windowEnd], w) => {
+      const key = `${target}|${date}|${windowStart}`;
+      if (!state.slotIds.has(key)) state.slotIds.set(key, randomUUID());
+      const id = state.slotIds.get(key);
+      const taken = state.bookings.some((b) => b.slots.includes(id));
+      return { id, date, windowStart, windowEnd, full: w === d || taken };
+    }),
+  );
+}
+
+const pgError = (message, details = null) => ({ code: "P0001", message, details, hint: null });
+
+/** Stand-in for public.create_booking: the real rules are covered by supabase/tests/bookings. */
+function createBooking(b) {
+  const l = CATALOG.find((x) => x.id === b.target);
+  if (!l) return [400, pgError("listing_not_found")];
+  if (state.owned.has(b.target)) return [400, pgError("own_listing")];
+  const slots = [b.drop_off_slot, b.return_slot].filter(Boolean);
+  const all = deliverySlots(b);
+  if (slots.some((id) => all.find((s) => s.id === id)?.full !== false)) {
+    return [400, pgError("slot_full")];
+  }
+  const row = {
+    id: randomUUID(),
+    status: "pending_payment",
+    expiresAt: new Date(Date.now() + MOCK_CONFIG.bookingHoldMinutes * 60_000).toISOString(),
+    renter: b.renter,
+    paymentStatus: "unpaid",
+    sessionId: null, // Checkout Session recorded by record_checkout_session
+    args: b,
+    slots,
+  };
+  state.bookings.push(row);
+  return [200, { id: row.id, status: row.status, expiresAt: row.expiresAt }];
+}
+
+// ---- Stripe stand-in (API at /v1/*, hosted checkout at /__mock/stripe/pay/:id) ----
+// Phase 4b. The app's Stripe SDK points here via STRIPE_API_BASE. Paying sends a signed
+// checkout.session.completed webhook to the app, like Stripe; it can be deferred to test that
+// the success page waits for the webhook.
+const APP_URL = process.env.MOCK_APP_URL ?? "http://127.0.0.1:3100";
+const WEBHOOK_SECRET = process.env.MOCK_STRIPE_WEBHOOK_SECRET ?? "whsec_mock";
+const isHoldActive = (bk) => bk.status === "pending_payment" && Date.parse(bk.expiresAt) > Date.now();
+const findBooking = (id) => state.bookings.find((x) => x.id === id);
+
+function stripeSession(s) {
+  return {
+    id: s.id,
+    object: "checkout.session",
+    url: `http://127.0.0.1:${PORT}/__mock/stripe/pay/${s.id}`,
+    amount_total: s.amountTotal,
+    currency: "usd",
+    payment_method_types: ["card"],
+    customer: s.customer,
+    client_reference_id: s.bookingId,
+    metadata: { booking_id: s.bookingId },
+    expires_at: s.expiresAt,
+    status: s.status,
+    payment_status: s.status === "complete" ? "paid" : "unpaid",
+    payment_intent: s.paymentIntent,
+    success_url: s.successUrl,
+    cancel_url: s.cancelUrl,
+  };
+}
+
+function createStripeSession(form) {
+  let amountTotal = 0;
+  for (const [k, v] of form) {
+    const m = /^line_items\[(\d+)\]\[price_data\]\[unit_amount\]$/.exec(k);
+    if (m) amountTotal += Number(v) * Number(form.get(`line_items[${m[1]}][quantity]`) ?? 1);
+  }
+  const s = {
+    id: `cs_test_mock_${randomBytes(6).toString("hex")}`,
+    bookingId: form.get("metadata[booking_id]"),
+    customer: form.get("customer"),
+    amountTotal,
+    expiresAt: Number(form.get("expires_at")),
+    setupFutureUsage: form.get("payment_intent_data[setup_future_usage]"),
+    transferGroup: form.get("payment_intent_data[transfer_group]"),
+    lineItems: [...form].filter(([k]) => k.startsWith("line_items")).length,
+    successUrl: form.get("success_url"),
+    cancelUrl: form.get("cancel_url"),
+    status: "open",
+    paymentIntent: null,
+  };
+  state.stripe.sessions.set(s.id, s);
+  return s;
+}
+
+function signedEvent(type, s) {
+  const payload = JSON.stringify({
+    id: `evt_mock_${randomBytes(6).toString("hex")}`,
+    object: "event",
+    type,
+    created: Math.floor(Date.now() / 1000),
+    data: { object: stripeSession(s) },
+  });
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac("sha256", WEBHOOK_SECRET).update(`${t}.${payload}`).digest("hex");
+  return { payload, signature: `t=${t},v1=${v1}` };
+}
+
+async function deliverEvent(ev) {
+  const res = await fetch(`${APP_URL}/api/stripe/webhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "stripe-signature": ev.signature },
+    body: ev.payload,
+  });
+  state.stripe.deliveries.push({ status: res.status, body: await res.json().catch(() => null) });
+}
+
+/** Stand-in for public.apply_stripe_event: the real rules are covered by supabase/tests/payments. */
+function applyStripeEvent(a) {
+  if (state.stripe.applied.has(a.p_event_id)) return { outcome: "duplicate" };
+  state.stripe.applied.add(a.p_event_id);
+  const bk = findBooking(a.p_booking);
+  if (!bk) return { outcome: "ignored" };
+  if (a.p_type === "checkout.session.completed" && a.p_payment_status === "paid") {
+    if (isHoldActive(bk) && bk.paymentStatus === "unpaid") {
+      bk.status = "confirmed";
+      bk.paymentStatus = "paid";
+      const offer = offerFor(bk.id);
+      if (offer) {
+        offer.o.status = "paid";
+        offer.a.status = "sold";
+      }
+      return { outcome: "confirmed", bookingId: bk.id };
+    }
+    if (bk.status === "pending_payment") bk.status = "expired";
+    bk.paymentStatus = "refund_pending";
+    return {
+      outcome: "refund_required",
+      bookingId: bk.id,
+      paymentIntentId: a.p_payment_intent,
+      amountCents: a.p_amount_cents,
+    };
+  }
+  if (a.p_type === "checkout.session.expired" && bk.status === "pending_payment") {
+    bk.status = "expired";
+    return { outcome: "released", bookingId: bk.id };
+  }
+  return { outcome: "ignored", bookingId: bk.id };
+}
+
+function checkoutContext({ target, renter }) {
+  const bk = findBooking(target);
+  if (!bk || bk.renter !== renter) return [400, pgError("booking_not_found")];
+  if (bk.status === "pending_payment" && !isHoldActive(bk)) bk.status = "expired";
+  const open = bk.sessionId ? state.stripe.sessions.get(bk.sessionId) : null;
+  const listing = CATALOG.find((x) => x.id === bk.args.target);
+  return [
+    200,
+    {
+      booking: {
+        id: bk.id,
+        status: bk.status,
+        expiresAt: bk.expiresAt,
+        listingId: bk.args.target,
+        listingTitle: listing?.title ?? "Listing",
+        startDate: bk.args.start_date,
+        endDate: bk.args.end_date,
+        quantity: bk.args.quantity,
+        handoff: bk.args.handoff,
+        currency: "usd",
+        amounts: bk.args.amounts,
+      },
+      openSession:
+        open && open.status === "open"
+          ? { id: open.id, url: stripeSession(open).url, expiresAt: new Date(open.expiresAt * 1000).toISOString() }
+          : null,
+      attempt: [...state.stripe.sessions.values()].filter((s) => s.bookingId === bk.id && s.recorded).length,
+      customerId: state.stripe.customers.get(renter) ?? null,
+      renterEmail: state.users.get(renter)?.email ?? null,
+      sessionMinutes: 30,
+      auctionId: bk.auctionId ?? null,
+    },
+  ];
+}
+
+function bookingStatus(user, target) {
+  const bk = findBooking(target);
+  if (!bk || bk.renter !== user.id) return null;
+  const listing = CATALOG.find((x) => x.id === bk.args.target);
+  const session = bk.sessionId ? state.stripe.sessions.get(bk.sessionId) : null;
+  return {
+    id: bk.id,
+    status: bk.status === "pending_payment" && !isHoldActive(bk) ? "expired" : bk.status,
+    expiresAt: bk.expiresAt,
+    paymentStatus: bk.paymentStatus,
+    sessionOpen: session?.status === "open",
+    listingId: bk.args.target,
+    listingTitle: listing?.title ?? "Listing",
+    startDate: bk.args.start_date,
+    endDate: bk.args.end_date,
+    quantity: bk.args.quantity,
+    handoff: bk.args.handoff,
+    totalCents: bk.args.amounts.totalCents,
+  };
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// ---- Auctions (Phase 5b). Stand-ins for get_auction_state / place_bid / listing_auctions and
+// the winner's payment RPCs; the real rules are covered by supabase/tests/auctions. ----
+const AUCTION_RULES = {
+  maxBidsPerBidder: 3,
+  minIncrementCents: 100,
+  extensionWindowSeconds: 120,
+  extensionSeconds: 120,
+  maxExtensionSeconds: 600,
+  paymentMinutes: 60,
+};
+/** The simulated second bidder (never a signed-in e2e user). */
+const OTHER_BIDDER = "0b1dde70-0000-4000-8000-000000000001";
+const iso = (ms) => new Date(ms).toISOString();
+const findAuction = (id) => state.auctions.find((a) => a.id === id);
+
+function auctionPhase(a) {
+  if (a.status !== "open") return a.status;
+  const t = Date.now();
+  if (t < a.startsAt) return "scheduled";
+  if (t < a.endsAt) return "live";
+  return "ended";
+}
+
+const rankedBids = (a) =>
+  [...a.bids].sort((x, y) => y.amount - x.amount || x.placedAt - y.placedAt || x.seq - y.seq);
+
+/** Closes a due auction lazily (like get_auction_state): the leader gets a 60-minute offer. */
+function advanceAuction(a) {
+  if (a.status !== "open" || Date.now() < a.endsAt) return;
+  const leader = rankedBids(a)[0];
+  if (!leader) {
+    a.status = "unsold";
+    return;
+  }
+  const days = 2;
+  const rental = leader.amount * days;
+  const fee = Math.round(rental * 0.1);
+  const tax = Math.round((rental + fee) * 0.07);
+  const booking = {
+    id: randomUUID(),
+    status: "pending_payment",
+    expiresAt: iso(Date.now() + AUCTION_RULES.paymentMinutes * 60_000),
+    renter: leader.bidder,
+    paymentStatus: "unpaid",
+    sessionId: null,
+    auctionId: a.id,
+    args: {
+      target: a.listingId,
+      start_date: a.startDate,
+      end_date: a.endDate,
+      quantity: 1,
+      handoff: "pickup",
+      protection: false,
+      amounts: {
+        rentalCents: rental, discountCents: 0, serviceFeeCents: fee, deliveryCents: 0,
+        installationCents: 0, protectionCents: 0, taxCents: tax,
+        totalCents: rental + fee + tax, holdCents: MOCK_CONFIG.holdAmountCents,
+      },
+    },
+    slots: [],
+  };
+  state.bookings.push(booking);
+  a.offers.push({
+    bidder: leader.bidder,
+    rank: 1,
+    status: "pending",
+    bookingId: booking.id,
+    dailyRateCents: leader.amount,
+    expiresAt: booking.expiresAt,
+    paymentStartedAt: null,
+  });
+  a.status = "offered";
+}
+
+function auctionStateJson(a, user) {
+  advanceAuction(a);
+  const phase = auctionPhase(a);
+  const ranked = rankedBids(a);
+  const highest = ranked[0]?.amount ?? null;
+  const order = [...new Set([...a.bids].sort((x, y) => x.seq - y.seq).map((b) => b.bidder))];
+  const label = (bidder) => `Bidder ${order.indexOf(bidder) + 1}`;
+  let viewer = null;
+  if (user) {
+    const mine = a.bids.filter((b) => b.bidder === user.id).length;
+    const offer = [...a.offers].reverse().find((o) => o.bidder === user.id) ?? null;
+    const bk = offer ? findBooking(offer.bookingId) : null;
+    const session = bk?.sessionId ? state.stripe.sessions.get(bk.sessionId) : null;
+    viewer = {
+      isOwner: state.owned.has(a.listingId),
+      bidsPlaced: mine,
+      bidsRemaining: Math.max(AUCTION_RULES.maxBidsPerBidder - mine, 0),
+      leading: ranked[0]?.bidder === user.id,
+      offer: offer && {
+        status: offer.status,
+        expiresAt: offer.expiresAt,
+        bookingId: offer.bookingId,
+        dailyRateCents: offer.dailyRateCents,
+        paymentStartedAt: offer.paymentStartedAt,
+        finishPaymentBy:
+          offer.paymentStartedAt && offer.status === "pending" && session?.status === "open"
+            ? iso(session.expiresAt * 1000)
+            : null,
+        rank: offer.rank,
+      },
+    };
+  }
+  return {
+    id: a.id,
+    listingId: a.listingId,
+    listingTitle: CATALOG.find((x) => x.id === a.listingId)?.title ?? null,
+    status: a.status,
+    phase,
+    startDate: a.startDate,
+    endDate: a.endDate,
+    quantity: 1,
+    startingPriceCents: a.startingPriceCents,
+    startsAt: iso(a.startsAt),
+    endsAt: iso(a.endsAt),
+    originalEndsAt: iso(a.originalEndsAt),
+    latestEndsAt: iso(a.originalEndsAt + AUCTION_RULES.maxExtensionSeconds * 1000),
+    pickupCutoff: iso(a.endsAt + 86_400_000),
+    serverNow: iso(Date.now()),
+    highestBidCents: highest,
+    minNextBidCents:
+      phase === "scheduled" || phase === "live"
+        ? highest !== null
+          ? highest + AUCTION_RULES.minIncrementCents
+          : a.startingPriceCents
+        : null,
+    maxBidCents: null,
+    bidCount: a.bids.length,
+    rules: {
+      maxBidsPerBidder: AUCTION_RULES.maxBidsPerBidder,
+      minIncrementCents: AUCTION_RULES.minIncrementCents,
+      extensionWindowSeconds: AUCTION_RULES.extensionWindowSeconds,
+      extensionSeconds: AUCTION_RULES.extensionSeconds,
+      paymentMinutes: AUCTION_RULES.paymentMinutes,
+    },
+    bids: ranked.map((b) => ({
+      id: b.id,
+      label: label(b.bidder),
+      amountCents: b.amount,
+      placedAt: iso(b.placedAt),
+      mine: Boolean(user && b.bidder === user.id),
+    })),
+    winner: null,
+    viewer,
+  };
+}
+
+/** Mirrors public.place_bid's checks (order and codes). Returns [status, body]. */
+function placeBid(a, bidder, amount, { checkProfile = true } = {}) {
+  if (!a) return [400, pgError("auction_not_found")];
+  const t = Date.now();
+  if (a.status !== "open" || t >= a.endsAt) return [400, pgError("ended")];
+  if (t < a.startsAt) return [400, pgError("not_started")];
+  if (checkProfile && state.owned.has(a.listingId)) return [400, pgError("own_auction")];
+  if (checkProfile && !state.profiles.get(bidder)?.onboarding_completed_at) {
+    return [400, pgError("not_eligible")];
+  }
+  if (a.bids.filter((b) => b.bidder === bidder).length >= AUCTION_RULES.maxBidsPerBidder) {
+    return [400, pgError("max_bids")];
+  }
+  const highest = rankedBids(a)[0]?.amount ?? null;
+  const min = highest !== null ? highest + AUCTION_RULES.minIncrementCents : a.startingPriceCents;
+  if (!Number.isInteger(amount) || amount < min) {
+    return [400, pgError("too_low", JSON.stringify({ minBidCents: min }))];
+  }
+  const bid = { id: randomUUID(), bidder, amount, placedAt: t, seq: (a.seq = (a.seq ?? 0) + 1) };
+  a.bids.push(bid);
+  if (a.endsAt - t <= AUCTION_RULES.extensionWindowSeconds * 1000) {
+    a.endsAt = Math.min(
+      a.endsAt + AUCTION_RULES.extensionSeconds * 1000,
+      a.originalEndsAt + AUCTION_RULES.maxExtensionSeconds * 1000,
+    );
+  }
+  return [200, bid];
+}
+
+function listingAuctions(ids) {
+  const out = [];
+  for (const listingId of ids ?? []) {
+    const mine = state.auctions.filter((a) => a.listingId === listingId && a.status !== "cancelled");
+    const a =
+      mine.find((x) => x.status === "open" || x.status === "offered") ?? mine.at(-1) ?? null;
+    if (!a) continue;
+    const ranked = rankedBids(a);
+    out.push({
+      listingId,
+      auctionId: a.id,
+      phase: auctionPhase(a),
+      startingPriceCents: a.startingPriceCents,
+      highestBidCents: ranked[0]?.amount ?? null,
+      bidCount: a.bids.length,
+      startsAt: iso(a.startsAt),
+      endsAt: iso(a.endsAt),
+    });
+  }
+  return { serverNow: iso(Date.now()), auctions: out };
+}
+
+const offerFor = (bookingId) => {
+  for (const a of state.auctions) {
+    const o = a.offers.find((x) => x.bookingId === bookingId);
+    if (o) return { a, o };
+  }
+  return null;
+};
+
+function hostedCheckoutPage(s) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock Stripe Checkout</title></head>
+<body><main><h1>Mock Stripe Checkout</h1>
+<p data-testid="stripe-amount">Pay $${(s.amountTotal / 100).toFixed(2)}</p>
+<form method="post" action="/__mock/stripe/pay/${escapeHtml(s.id)}/complete"><button type="submit">Pay</button></form>
+<p><a href="${escapeHtml(s.cancelUrl)}">Back</a></p></main></body></html>`;
+}
+
+async function handleStripe(req, res, p, raw) {
+  const form = new URLSearchParams(raw.toString());
+  const key = req.headers["idempotency-key"];
+  const reply = (status, body) => {
+    if (key && status < 500) state.stripe.idempotent.set(key, [status, body]);
+    return json(res, status, body);
+  };
+  if (key && state.stripe.idempotent.has(key)) {
+    const [status, body] = state.stripe.idempotent.get(key);
+    return json(res, status, body);
+  }
+  if (p === "/v1/customers" && req.method === "POST") {
+    const id = `cus_mock_${randomBytes(4).toString("hex")}`;
+    return reply(200, { id, object: "customer", email: form.get("email") });
+  }
+  if (p === "/v1/checkout/sessions" && req.method === "POST") {
+    return reply(200, stripeSession(createStripeSession(form)));
+  }
+  const one = /^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/.exec(p);
+  if (one) {
+    const s = state.stripe.sessions.get(one[1]);
+    if (!s) return json(res, 404, { error: { type: "invalid_request_error", code: "resource_missing" } });
+    if (one[2]) {
+      if (s.status !== "open")
+        return json(res, 400, { error: { type: "invalid_request_error", message: "Session is not open." } });
+      s.status = "expired";
+    }
+    return reply(200, stripeSession(s));
+  }
+  if (p === "/v1/refunds" && req.method === "POST") {
+    const refund = { id: `re_mock_${randomBytes(4).toString("hex")}`, object: "refund", status: "succeeded", payment_intent: form.get("payment_intent") };
+    state.stripe.refunds.push(refund);
+    return reply(200, refund);
+  }
+  return json(res, 404, { error: { type: "invalid_request_error", message: `mock: ${p}` } });
+}
+
+function haversine(aLat, aLng, bLat, bLng) {
+  const r = (d) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(r(bLat - aLat) / 2) ** 2 +
+    Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
+}
+
+const ZIPS = {
+  68132: { lat: 41.2589, lng: -95.9784 },
+  68102: { lat: 41.2562, lng: -95.9327 },
+  68512: { lat: 40.7729, lng: -96.6459 },
+};
+
+function searchCatalog(a) {
+  const q = (a.q ?? "").trim().toLowerCase();
+  const zip = a.center_lat == null && a.zip_code ? ZIPS[a.zip_code] : null;
+  if (a.center_lat == null && a.zip_code && !zip) return [];
+  const center = {
+    lat: a.center_lat ?? zip?.lat ?? CENTER.lat,
+    lng: a.center_lng ?? zip?.lng ?? CENTER.lng,
+  };
+  const radiusM = Math.min(a.radius_miles ?? 25, 100) * 1609.344;
+  let rows = CATALOG.map((l) => ({
+    ...l,
+    dist: haversine(center.lat, center.lng, l.lat, l.lng),
+  })).filter(
+    (l) =>
+      l.dist <= radiusM &&
+      (!q || l.title.toLowerCase().includes(q)) &&
+      (a.min_price_cents == null || l.rate >= a.min_price_cents) &&
+      (a.max_price_cents == null || l.rate <= a.max_price_cents) &&
+      (!a.category_slug || l.cat === a.category_slug) &&
+      (!a.delivery_only || l.delivery) &&
+      (!a.bidding_only || l.bidding) &&
+      (!a.start_date ||
+        !a.end_date ||
+        !l.blocked ||
+        !blockedOnRentalDays(l.blocked, a.start_date, a.end_date)),
+  );
+  const by =
+    {
+      price_asc: (x, y) => x.rate - y.rate,
+      price_desc: (x, y) => y.rate - x.rate,
+      newest: (x, y) => y.created - x.created,
+    }[a.sort_by] ?? ((x, y) => x.dist - y.dist);
+  rows.sort((x, y) => by(x, y) || x.dist - y.dist);
+  const size = Math.min(a.page_size ?? PAGE_SIZE, 48);
+  const page = Math.max(a.page_number ?? 1, 1);
+  const total = rows.length;
+  return rows.slice((page - 1) * size, page * size).map((l) => ({
+    id: l.id,
+    title: l.title,
+    category_slug_out: l.cat,
+    category_name: CATEGORIES.find((c) => c.slug === l.cat)?.name ?? null,
+    daily_rate_cents: l.rate,
+    approx_area: l.area,
+    approx_lat: Math.round(l.lat * 100) / 100,
+    approx_lng: Math.round(l.lng * 100) / 100,
+    distance_meters: l.dist,
+    delivery_enabled: l.delivery,
+    trip_fee_cents: l.delivery ? 1500 : null,
+    bidding_enabled: l.bidding,
+    photo_path: null,
+    total_count: total,
+  }));
+}
+
+const now = () => new Date().toISOString();
+const token = (n = 24) => randomBytes(n).toString("hex");
+const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+function jwtFor(user) {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp })}.${token(16)}`;
+}
+
+function userJson(u) {
+  return {
+    id: u.id,
+    aud: "authenticated",
+    role: "authenticated",
+    email: u.email,
+    email_confirmed_at: u.email_confirmed_at,
+    new_email: u.new_email ?? undefined,
+    app_metadata: { provider: u.provider, providers: [u.provider] },
+    user_metadata: u.user_metadata,
+    identities: [],
+    created_at: u.created_at,
+    updated_at: u.created_at,
+  };
+}
+
+function session(u) {
+  const access = jwtFor(u);
+  const refresh = token();
+  state.sessions.set(access, u.id);
+  state.refresh.set(refresh, u.id);
+  return {
+    access_token: access,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    refresh_token: refresh,
+    user: userJson(u),
+  };
+}
+
+function createUser({ email, provider, name, confirmed = true }) {
+  const [first, ...rest] = (name ?? "").split(" ");
+  const u = {
+    id: randomUUID(),
+    email,
+    email_confirmed_at: confirmed ? now() : null,
+    provider,
+    user_metadata: name ? { full_name: name } : {},
+    created_at: now(),
+  };
+  state.users.set(u.id, u);
+  // Mirrors the handle_new_user() trigger.
+  state.profiles.set(u.id, {
+    id: u.id,
+    first_name: first || null,
+    last_name: rest.join(" ") || null,
+    avatar_path: null,
+    city: null,
+    postal_code: null,
+    intended_use: null,
+    active_mode: "renting",
+    owner_enabled_at: null,
+    accepted_terms_version: null,
+    terms_accepted_at: null,
+    onboarding_completed_at: null,
+  });
+  return u;
+}
+
+const findByEmail = (email) =>
+  [...state.users.values()].find((u) => u.email?.toLowerCase() === email.toLowerCase());
+
+function sendEmail(to, type, redirectTo, userId) {
+  const mail = {
+    to,
+    type,
+    token: String(Math.floor(100000 + Math.random() * 900000)),
+    token_hash: token(16),
+    redirect_to: redirectTo,
+    expired: false,
+    used: false,
+    userId,
+  };
+  state.emails.push(mail);
+  return mail;
+}
+
+// Mirrors profiles_before_update(): server-stamped fields + onboarding completion.
+const WRITABLE = [
+  "first_name",
+  "last_name",
+  "avatar_path",
+  "city",
+  "postal_code",
+  "intended_use",
+  "active_mode",
+  "accepted_terms_version",
+];
+function updateProfile(id, patch) {
+  const old = state.profiles.get(id);
+  const row = { ...old };
+  for (const k of Object.keys(patch)) {
+    if (!WRITABLE.includes(k))
+      return {
+        error: { code: "42501", message: `permission denied for column ${k}` },
+        status: 401,
+      };
+    row[k] = patch[k];
+  }
+  if (row.accepted_terms_version !== old.accepted_terms_version) row.terms_accepted_at = now();
+  if (!row.owner_enabled_at && row.active_mode === "owning") row.owner_enabled_at = now();
+  const user = state.users.get(id);
+  if (
+    !old.onboarding_completed_at &&
+    user?.email_confirmed_at &&
+    row.first_name &&
+    row.last_name &&
+    row.city &&
+    row.postal_code &&
+    row.terms_accepted_at
+  ) {
+    row.onboarding_completed_at = now();
+  }
+  state.profiles.set(id, row);
+  return { row };
+}
+
+// ---------------------------------------------------------------------------------------------
+async function readBody(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return Buffer.concat(chunks);
+}
+function json(res, status, body, headers = {}) {
+  res.writeHead(status, { "content-type": "application/json", ...headers });
+  res.end(body === undefined ? "" : JSON.stringify(body));
+}
+function bearerUser(req) {
+  const auth = req.headers.authorization ?? "";
+  const id = state.sessions.get(auth.replace(/^Bearer\s+/i, ""));
+  return id ? state.users.get(id) : null;
+}
+function addParams(url, params) {
+  const u = new URL(url);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return u.toString();
+}
+function filePart(buf, contentType) {
+  const m = /boundary=(.+)$/.exec(contentType ?? "");
+  if (!m) return { type: contentType, bytes: buf };
+  const boundary = Buffer.from(`--${m[1]}`);
+  let start = 0;
+  while ((start = buf.indexOf(boundary, start)) !== -1) {
+    const headerEnd = buf.indexOf("\r\n\r\n", start);
+    if (headerEnd === -1) break;
+    const header = buf.subarray(start, headerEnd).toString();
+    const next = buf.indexOf(boundary, headerEnd);
+    const ct = /content-type:\s*([^\r\n]+)/i.exec(header);
+    if (ct && ct[1].startsWith("image/")) {
+      return { type: ct[1].trim(), bytes: buf.subarray(headerEnd + 4, next - 2) };
+    }
+    start = headerEnd;
+  }
+  return { type: "application/octet-stream", bytes: buf };
+}
+
+const server = createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader(
+      "access-control-allow-headers",
+      req.headers["access-control-request-headers"] ?? "*",
+    );
+    res.setHeader("access-control-expose-headers", "content-range, x-supabase-api-version");
+  }
+  if (req.method === "OPTIONS") return res.writeHead(204).end();
+
+  const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  if (process.env.MOCK_LOG === "1")
+    console.log(
+      `[mock] ${req.method} ${url.pathname}${url.search} auth=${(req.headers.authorization ?? "").slice(0, 30)} apikey=${req.headers.apikey ?? ""}`,
+    );
+  const p = url.pathname;
+  const raw = req.method === "GET" || req.method === "HEAD" ? Buffer.alloc(0) : await readBody(req);
+  const body = () => (raw.length ? JSON.parse(raw.toString()) : {});
+
+  try {
+    // ---------------- control ----------------
+    if (p === "/__mock/health") return json(res, 200, { ok: true });
+    if (p === "/__mock/search-fail")
+      return ((state.searchFailures = body().count ?? 1), json(res, 200, { ok: true }));
+    if (p === "/__mock/quote-fail")
+      return ((state.quoteFailures = body().count ?? 1), json(res, 200, { ok: true }));
+    if (p === "/__mock/units") {
+      const b = body();
+      state.unitsAvailable[b.listingId] = b.unitsAvailable;
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/own") {
+      state.owned.add(body().listingId);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/bookings") return json(res, 200, state.bookings);
+    // ---- Auction control (Phase 5b) ----
+    if (p === "/__mock/auction") {
+      const b = body();
+      const t = Date.now();
+      const a = {
+        id: randomUUID(),
+        listingId: b.listingId,
+        startDate: "2027-03-10",
+        endDate: "2027-03-12",
+        startingPriceCents: b.startingPriceCents ?? 1000,
+        startsAt: t + (b.startsIn ?? -3600) * 1000,
+        endsAt: t + (b.endsIn ?? 3600) * 1000,
+        originalEndsAt: t + (b.endsIn ?? 3600) * 1000,
+        status: "open",
+        bids: [],
+        offers: [],
+      };
+      state.auctions.push(a);
+      return json(res, 200, { id: a.id });
+    }
+    if (p === "/__mock/auction/bid") {
+      const b = body();
+      const [status, out] = placeBid(findAuction(b.auctionId), OTHER_BIDDER, b.amountCents, {
+        checkProfile: false,
+      });
+      return json(res, status, out);
+    }
+    if (p === "/__mock/auction/end") {
+      const a = findAuction(body().auctionId);
+      if (!a) return json(res, 404, { error: "no such auction" });
+      a.endsAt = a.originalEndsAt = Date.now() - 1000;
+      return json(res, 200, { ok: true });
+    }
+    // ---- Stripe mock control ----
+    if (p.startsWith("/v1/")) return handleStripe(req, res, p, raw);
+    if (p === "/__mock/stripe/state") {
+      return json(res, 200, {
+        sessions: [...state.stripe.sessions.values()],
+        refunds: state.stripe.refunds,
+        deliveries: state.stripe.deliveries,
+      });
+    }
+    if (p === "/__mock/stripe/defer") {
+      state.stripe.defer = body().on !== false;
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/stripe/deliver") {
+      const events = state.stripe.deferred.splice(0);
+      for (const ev of events) await deliverEvent(ev);
+      return json(res, 200, { delivered: events.length });
+    }
+    if (p === "/__mock/stripe/expire-hold") {
+      const bk = state.bookings.at(-1);
+      if (bk) bk.expiresAt = new Date(Date.now() - 1000).toISOString();
+      return json(res, 200, { ok: Boolean(bk) });
+    }
+    const pay = /^\/__mock\/stripe\/pay\/([^/]+)(\/complete)?$/.exec(p);
+    if (pay) {
+      const s = state.stripe.sessions.get(pay[1]);
+      if (!s) return json(res, 404, { error: "no such session" });
+      if (!pay[2]) {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        return res.end(hostedCheckoutPage(s));
+      }
+      if (s.status === "open") {
+        s.status = "complete";
+        s.paymentIntent = `pi_mock_${randomBytes(4).toString("hex")}`;
+        const ev = signedEvent("checkout.session.completed", s);
+        if (state.stripe.defer) state.stripe.deferred.push(ev);
+        else await deliverEvent(ev);
+      }
+      res.writeHead(303, { location: s.successUrl.replace("{CHECKOUT_SESSION_ID}", s.id) });
+      return res.end();
+    }
+    if (p === "/__mock/reset") return (reset(), json(res, 200, { ok: true }));
+    if (p === "/__mock/scenario")
+      return ((state.scenario = { ...state.scenario, ...body() }), json(res, 200, state.scenario));
+    if (p === "/__mock/seed-user") {
+      const b = body();
+      const u = createUser({
+        email: b.email,
+        provider: b.provider ?? "google",
+        name: b.name ?? "Seed User",
+      });
+      if (b.onboarded) {
+        Object.assign(state.profiles.get(u.id), {
+          city: "Omaha",
+          postal_code: "68132",
+          intended_use: "renting",
+          accepted_terms_version: "2026-11",
+          terms_accepted_at: now(),
+          onboarding_completed_at: now(),
+        });
+      }
+      return json(res, 200, { id: u.id });
+    }
+    if (p === "/__mock/last-email") {
+      const to = url.searchParams.get("to");
+      const mail = [...state.emails].reverse().find((m) => !to || m.to === to);
+      return mail ? json(res, 200, mail) : json(res, 404, { error: "no email" });
+    }
+    if (p === "/__mock/expire-emails")
+      return (state.emails.forEach((m) => (m.expired = true)), json(res, 200, { ok: true }));
+    if (p === "/__mock/state") {
+      return json(res, 200, {
+        users: [...state.users.values()].map(userJson),
+        profiles: [...state.profiles.values()],
+        deleted: state.deleted,
+        objects: [...state.objects.keys()],
+      });
+    }
+
+    // ---------------- auth ----------------
+    if (p === "/auth/v1/authorize") {
+      const redirectTo = url.searchParams.get("redirect_to");
+      const provider = url.searchParams.get("provider");
+      const sc = state.scenario;
+      if (sc.outcome === "cancel") {
+        res.writeHead(302, {
+          location: addParams(redirectTo, {
+            error: "access_denied",
+            error_code: "access_denied",
+            error_description: "User cancelled login",
+          }),
+        });
+        return res.end();
+      }
+      if (sc.outcome === "no_email") {
+        res.writeHead(302, {
+          location: addParams(redirectTo, {
+            error: "server_error",
+            error_description: "Error getting user email from external provider",
+          }),
+        });
+        return res.end();
+      }
+      let user = findByEmail(sc.email);
+      if (sc.outcome === "duplicate" || !user) {
+        // "duplicate": provider returned an unverified copy of an existing email → new user.
+        // "unverified": first sign-in whose provider email isn't verified (e.g. some Facebook accounts).
+        const confirmed = sc.outcome !== "duplicate" && sc.outcome !== "unverified";
+        user = createUser({ email: sc.email, provider, name: sc.name, confirmed });
+      }
+      const code = token(12);
+      state.codes.set(code, user.id);
+      res.writeHead(302, { location: addParams(redirectTo, { code }) });
+      return res.end();
+    }
+
+    if (p === "/auth/v1/token") {
+      const grant = url.searchParams.get("grant_type");
+      const b = body();
+      if (grant === "pkce") {
+        const id = state.codes.get(b.auth_code);
+        if (!id || !b.code_verifier)
+          return json(res, 400, { code: "flow_state_not_found", msg: "invalid flow state" });
+        state.codes.delete(b.auth_code);
+        return json(res, 200, session(state.users.get(id)));
+      }
+      if (grant === "refresh_token") {
+        const id = state.refresh.get(b.refresh_token);
+        if (!id)
+          return json(res, 400, { code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+        return json(res, 200, session(state.users.get(id)));
+      }
+      return json(res, 400, { code: "unsupported_grant_type" });
+    }
+
+    if (p === "/auth/v1/otp") {
+      const b = body();
+      if (String(b.email).includes("ratelimit")) {
+        return json(res, 429, {
+          code: "over_email_send_rate_limit",
+          msg: "email rate limit exceeded",
+        });
+      }
+      sendEmail(b.email, "email", url.searchParams.get("redirect_to"), null);
+      return json(res, 200, {});
+    }
+
+    if (p === "/auth/v1/verify") {
+      const b = body();
+      const mail = [...state.emails]
+        .reverse()
+        .find((m) =>
+          b.token_hash ? m.token_hash === b.token_hash : m.to === b.email && m.token === b.token,
+        );
+      if (!mail || mail.used || mail.expired) {
+        return json(res, 403, { code: "otp_expired", msg: "Email link is invalid or has expired" });
+      }
+      mail.used = true;
+      if (mail.type === "email_change") {
+        const u = state.users.get(mail.userId);
+        u.email = u.new_email;
+        u.new_email = null;
+        u.email_confirmed_at = now();
+        return json(res, 200, session(u));
+      }
+      let user = findByEmail(mail.to);
+      if (!user) user = createUser({ email: mail.to, provider: "email", name: "" });
+      user.email_confirmed_at ??= now();
+      return json(res, 200, session(user));
+    }
+
+    if (p === "/auth/v1/user") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
+      if (req.method === "PUT") {
+        const b = body();
+        if (b.email) {
+          const other = findByEmail(b.email);
+          if (other && other.id !== user.id)
+            return json(res, 422, {
+              code: "email_exists",
+              msg: "A user with this email address has already been registered",
+            });
+          user.new_email = b.email;
+          sendEmail(b.email, "email_change", url.searchParams.get("redirect_to"), user.id);
+        }
+      }
+      return json(res, 200, userJson(user));
+    }
+
+    if (p === "/auth/v1/logout") {
+      const auth = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+      state.sessions.delete(auth);
+      return res.writeHead(204).end();
+    }
+
+    const adminUser = /^\/auth\/v1\/admin\/users\/([^/]+)$/.exec(p);
+    if (adminUser && req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {
+      return json(res, 401, { msg: "not admin" });
+    }
+    // auth-js deleteUser() first GETs the user, then DELETEs it.
+    if (adminUser && req.method === "GET") {
+      const u = state.users.get(adminUser[1]);
+      return u ? json(res, 200, userJson(u)) : json(res, 404, { code: "user_not_found" });
+    }
+    const adminDelete = adminUser;
+    if (adminDelete && req.method === "DELETE") {
+      state.users.delete(adminDelete[1]);
+      state.profiles.delete(adminDelete[1]);
+      state.deleted.push(adminDelete[1]);
+      return json(res, 200, {});
+    }
+
+    // ---------------- PostgREST ----------------
+    if (p === "/rest/v1/rpc/account_email_conflict") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const conflict = [...state.users.values()].some(
+        (u) => u.id !== user.id && u.email?.toLowerCase() === user.email?.toLowerCase(),
+      );
+      return json(res, 200, conflict);
+    }
+
+    if (p === "/rest/v1/rpc/account_has_related_data") {
+      // The e2e accounts own nothing; the real rule is covered by the PGlite tests.
+      return json(res, 200, false);
+    }
+
+    if (p === "/rest/v1/profiles") {
+      const user = bearerUser(req);
+      if (!user)
+        return json(res, 401, { code: "42501", message: "permission denied for table profiles" });
+      const idFilter = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
+      const wantsObject = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+      // RLS: own row only.
+      const visible = idFilter === user.id ? [state.profiles.get(user.id)].filter(Boolean) : [];
+      let rows = visible;
+      if (req.method === "PATCH") {
+        if (!visible.length) rows = [];
+        else {
+          const result = updateProfile(user.id, body());
+          if (result.error) return json(res, result.status, result.error);
+          rows = [result.row];
+        }
+      }
+      if (wantsObject) {
+        if (rows.length !== 1)
+          return json(res, 406, {
+            code: "PGRST116",
+            message: "JSON object requested, multiple (or no) rows returned",
+          });
+        return json(res, 200, rows[0]);
+      }
+      return json(res, 200, rows);
+    }
+
+    // ---------------- Search (stand-in for search_listings / search_filter_options) ----------------
+    if (p === "/rest/v1/rpc/search_filter_options") {
+      return json(res, 200, {
+        categories: CATEGORIES,
+        defaultCenter: { lat: CENTER.lat, lng: CENTER.lng, label: "Omaha, NE" },
+        defaultRadiusMiles: 25,
+        maxRadiusMiles: 100,
+        pageSize: PAGE_SIZE,
+        maxDailyRateCents: Math.max(...CATALOG.map((l) => l.rate)),
+      });
+    }
+    if (p === "/rest/v1/rpc/search_listings") {
+      if (state.searchFailures > 0) {
+        state.searchFailures -= 1;
+        return json(res, 500, { message: "mock: search failure" });
+      }
+      return json(res, 200, searchCatalog(body()));
+    }
+
+    // ---------------- Listing detail and quotes ----------------
+    if (p === "/rest/v1/rpc/get_listing_detail") {
+      return json(res, 200, listingDetail(body().target));
+    }
+    if (p === "/rest/v1/rpc/get_quote_inputs") {
+      if (state.quoteFailures > 0) {
+        state.quoteFailures -= 1;
+        return json(res, 500, { message: "mock: quote failure" });
+      }
+      return json(res, 200, quoteInputs(body()));
+    }
+    if (p === "/rest/v1/rpc/get_delivery_slots") {
+      return json(res, 200, deliverySlots(body()));
+    }
+    if (p === "/rest/v1/rpc/viewer_owns_listing") {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      return json(res, 200, state.owned.has(body().target));
+    }
+    if (p === "/rest/v1/rpc/create_booking") {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {
+        return json(res, 401, {
+          code: "42501",
+          message: "permission denied for function create_booking",
+        });
+      }
+      const [status, out] = createBooking(body());
+      return json(res, status, out);
+    }
+
+    // ---------------- Auctions (Phase 5b) ----------------
+    if (p === "/rest/v1/rpc/listing_auctions") {
+      return json(res, 200, listingAuctions(body().p_listings));
+    }
+    if (p === "/rest/v1/rpc/get_auction_state") {
+      const a = findAuction(body().target);
+      return json(res, 200, a ? auctionStateJson(a, bearerUser(req)) : null);
+    }
+    if (p === "/rest/v1/rpc/place_bid") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 400, pgError("not_eligible"));
+      const a = findAuction(body().target);
+      const [status, out] = placeBid(a, user.id, body().p_amount_cents);
+      if (status !== 200) return json(res, status, out);
+      return json(res, 200, {
+        ...auctionStateJson(a, user),
+        bid: { id: out.id, amountCents: out.amount, placedAt: iso(out.placedAt) },
+      });
+    }
+
+    // ---------------- Payments (Phase 4b) ----------------
+    const serviceOnly = [
+      "auction_offer_context",
+      "auction_rebook",
+      "auction_start_payment",
+      "checkout_context",
+      "save_payment_customer",
+      "record_checkout_session",
+      "apply_stripe_event",
+      "payment_session_completed",
+      "payment_session_closed",
+      "record_refund_result",
+      "claim_notification_emails",
+      "mark_notification_email",
+      "payment_reconcile_candidates",
+    ];
+    const rpcName = p.startsWith("/rest/v1/rpc/") ? p.slice("/rest/v1/rpc/".length) : null;
+    if (rpcName && serviceOnly.includes(rpcName)) {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {
+        return json(res, 401, { code: "42501", message: `permission denied for function ${rpcName}` });
+      }
+      const a = body();
+      if (rpcName === "auction_offer_context") {
+        const auction = findAuction(a.target);
+        if (!auction) return json(res, 400, pgError("auction_not_found"));
+        advanceAuction(auction);
+        const o = [...auction.offers].reverse().find((x) => x.bidder === a.renter);
+        if (!o) return json(res, 400, pgError("no_offer"));
+        const bk = findBooking(o.bookingId);
+        if (bk && o.status === "pending" && !isHoldActive(bk)) {
+          bk.status = "expired";
+          o.status = "lapsed";
+        }
+        const session = bk?.sessionId ? state.stripe.sessions.get(bk.sessionId) : null;
+        return json(res, 200, {
+          auctionId: auction.id,
+          listingId: auction.listingId,
+          startDate: auction.startDate,
+          endDate: auction.endDate,
+          quantity: 1,
+          offer: {
+            status: o.status,
+            expiresAt: o.expiresAt,
+            dailyRateCents: o.dailyRateCents,
+            bookingId: o.bookingId,
+          },
+          bookingStatus: bk?.status ?? null,
+          sessionStarted: session?.status === "open",
+        });
+      }
+      if (rpcName === "auction_rebook") {
+        const auction = findAuction(a.target);
+        const o = auction?.offers.find((x) => x.bidder === a.renter && x.status === "pending");
+        const bk = o ? findBooking(o.bookingId) : null;
+        if (!bk) return json(res, 400, pgError("no_offer"));
+        bk.args = { ...bk.args, amounts: a.amounts, protection: a.protection, installation: a.installation };
+        return json(res, 200, { id: bk.id });
+      }
+      if (rpcName === "auction_start_payment") {
+        const bk = findBooking(a.target);
+        const found = offerFor(a.target);
+        if (!bk || !found || bk.renter !== a.renter) return json(res, 400, pgError("no_offer"));
+        if (found.o.status !== "pending" || !isHoldActive(bk)) return json(res, 400, pgError("offer_expired"));
+        const session = Date.parse(a.p_session_expires_at);
+        if (found.o.paymentStartedAt) {
+          if (session > Date.parse(bk.expiresAt)) return json(res, 400, pgError("hold_ending"));
+        } else {
+          found.o.paymentStartedAt = iso(Date.now());
+          bk.expiresAt = found.o.expiresAt = iso(Math.max(session + 120_000, Date.parse(bk.expiresAt)));
+        }
+        return json(res, 200, { expiresAt: bk.expiresAt, paymentStartedAt: found.o.paymentStartedAt });
+      }
+      if (rpcName === "checkout_context") {
+        const [status, out] = checkoutContext(a);
+        return json(res, status, out);
+      }
+      if (rpcName === "save_payment_customer") {
+        if (!state.stripe.customers.has(a.renter)) state.stripe.customers.set(a.renter, a.customer_id);
+        return json(res, 200, null);
+      }
+      if (rpcName === "record_checkout_session") {
+        const bk = findBooking(a.target);
+        const s = state.stripe.sessions.get(a.p_session_id);
+        if (!bk || !s) return json(res, 400, pgError("booking_not_found"));
+        if (a.p_amount_cents !== bk.args.amounts.totalCents) return json(res, 400, pgError("amount_mismatch"));
+        s.recorded = true;
+        bk.sessionId = s.id;
+        return json(res, 200, { id: s.id, url: stripeSession(s).url, expiresAt: a.p_expires_at });
+      }
+      if (rpcName === "apply_stripe_event") return json(res, 200, applyStripeEvent(a));
+      if (rpcName === "payment_session_closed") {
+        const bk = findBooking(a.p_booking);
+        if (bk && bk.status === "pending_payment") {
+          bk.status = "expired";
+          return json(res, 200, { outcome: "released", bookingId: bk.id });
+        }
+        return json(res, 200, { outcome: "ignored" });
+      }
+      if (rpcName === "record_refund_result") {
+        const bk = state.bookings.find((x) => x.paymentStatus === "refund_pending");
+        if (bk && a.p_ok) bk.paymentStatus = "refunded";
+        return json(res, 200, null);
+      }
+      if (rpcName === "claim_notification_emails") return json(res, 200, []);
+      if (rpcName === "payment_reconcile_candidates")
+        return json(res, 200, { pending: [], stale: [], refunds: [] });
+      return json(res, 200, { outcome: "ignored" });
+    }
+    if (p === "/rest/v1/rpc/get_booking_payment_status") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      return json(res, 200, bookingStatus(user, body().target));
+    }
+    if (p === "/rest/v1/rpc/cancel_booking") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const bk = findBooking(body().target);
+      if (!bk || bk.renter !== user.id || !isHoldActive(bk)) return json(res, 200, false);
+      bk.status = "cancelled";
+      return json(res, 200, true);
+    }
+
+    if (p === "/rest/v1/zip_centroids") {
+      const zip = (url.searchParams.get("zip") ?? "").replace(/^eq\./, "");
+      return json(res, 200, ZIPS[zip] ? [{ zip, ...ZIPS[zip] }] : []);
+    }
+
+    if (p === "/rest/v1/saved_listings") {
+      const user = bearerUser(req);
+      if (!user)
+        return json(res, 401, {
+          code: "42501",
+          message: "permission denied for table saved_listings",
+        });
+      const mine = state.saved.get(user.id) ?? new Set();
+      state.saved.set(user.id, mine);
+      if (req.method === "GET")
+        return json(
+          res,
+          200,
+          [...mine].map((listing_id) => ({ listing_id })),
+        );
+      if (req.method === "POST") {
+        const rows = [].concat(body());
+        for (const r of rows) {
+          if (r.user_id !== user.id)
+            return json(res, 403, {
+              code: "42501",
+              message: "new row violates row-level security policy",
+            });
+          mine.add(r.listing_id);
+        }
+        return json(res, 201, undefined);
+      }
+      if (req.method === "DELETE") {
+        const id = (url.searchParams.get("listing_id") ?? "").replace(/^eq\./, "");
+        mine.delete(id);
+        return json(res, 204, undefined);
+      }
+    }
+
+    // ---------------- Storage ----------------
+    const upload = /^\/storage\/v1\/object\/(avatars)\/(.+)$/.exec(p);
+    if (upload && (req.method === "POST" || req.method === "PUT")) {
+      const user = bearerUser(req);
+      const path = decodeURIComponent(upload[2]);
+      if (!user || path.split("/")[0] !== user.id) {
+        return json(res, 403, {
+          statusCode: "403",
+          error: "Unauthorized",
+          message: "new row violates row-level security policy",
+        });
+      }
+      state.objects.set(`avatars/${path}`, filePart(raw, req.headers["content-type"]));
+      return json(res, 200, { Key: `avatars/${path}`, Id: randomUUID() });
+    }
+    const pub = /^\/storage\/v1\/object\/public\/(avatars\/.+)$/.exec(p);
+    if (pub) {
+      const obj = state.objects.get(decodeURIComponent(pub[1]));
+      if (!obj) return json(res, 404, { message: "Object not found" });
+      res.writeHead(200, { "content-type": obj.type });
+      return res.end(obj.bytes);
+    }
+
+    return json(res, 404, { message: `mock: no route for ${req.method} ${p}` });
+  } catch (err) {
+    console.error("[mock-supabase]", err);
+    return json(res, 500, { message: String(err) });
+  }
+});
+
+server.listen(PORT, "127.0.0.1", () => console.log(`[mock-supabase] listening on ${PORT}`));

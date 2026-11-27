@@ -1,0 +1,119 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { deflateSync } from "node:zlib";
+
+export const MOCK = `http://127.0.0.1:${process.env.MOCK_SUPABASE_PORT ?? 55321}`;
+
+export type Scenario = {
+  outcome?: "success" | "cancel" | "no_email" | "duplicate" | "unverified";
+  email?: string;
+  name?: string;
+};
+
+export async function resetMock(request: APIRequestContext) {
+  await request.post(`${MOCK}/__mock/reset`);
+}
+
+export async function setScenario(request: APIRequestContext, scenario: Scenario) {
+  await request.post(`${MOCK}/__mock/scenario`, { data: scenario });
+}
+
+export async function seedUser(
+  request: APIRequestContext,
+  user: { email: string; name?: string; onboarded?: boolean; provider?: string },
+) {
+  const res = await request.post(`${MOCK}/__mock/seed-user`, { data: user });
+  return (await res.json()) as { id: string };
+}
+
+export async function lastEmail(request: APIRequestContext, to: string) {
+  const res = await request.get(`${MOCK}/__mock/last-email?to=${encodeURIComponent(to)}`);
+  expect(res.ok()).toBe(true);
+  return (await res.json()) as {
+    token: string;
+    token_hash: string;
+    type: string;
+    redirect_to: string;
+  };
+}
+
+export async function mockState(request: APIRequestContext) {
+  const res = await request.get(`${MOCK}/__mock/state`);
+  return (await res.json()) as {
+    users: { id: string; email: string }[];
+    profiles: {
+      id: string;
+      active_mode: string;
+      avatar_path: string | null;
+      onboarding_completed_at: string | null;
+      owner_enabled_at: string | null;
+    }[];
+    deleted: string[];
+    objects: string[];
+  };
+}
+
+/** Wait until the client has hydrated and the session-aware header has resolved. */
+export async function waitForHeader(page: Page) {
+  const banner = page.getByRole("banner");
+  await expect(
+    banner
+      .getByRole("link", { name: "Sign in" })
+      .or(banner.getByRole("button", { name: /Account menu/ })),
+  ).toBeVisible();
+}
+
+export async function gotoHydrated(page: Page, path: string) {
+  await page.goto(path);
+  await waitForHeader(page);
+}
+
+/** Full passwordless sign-in through the UI using the emailed 6-digit code. */
+export async function signInWithEmailCode(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  next?: string,
+) {
+  await page.goto(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByText("Check your inbox")).toBeVisible();
+  const mail = await lastEmail(request, email);
+  await page.getByLabel("6-digit code").fill(mail.token);
+  await page.getByRole("button", { name: "Verify code" }).click();
+}
+
+/** A solid-colour PNG of the given size (for upload tests), built without extra dependencies. */
+export function solidPng(width: number, height: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = (crcTable[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x5a)]);
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}

@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Banners, Toasts &amp; Validations</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-16" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Unified Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Global Top Banner -->
+  <div class="bg-warning-container border-b border-warning/40 text-on-warning-container px-4 py-2.5 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">warning</span>
+      <p class="text-label-sm">Verify mobile to unlock 200 welcome pts.</p>
+    </div>
+    <a href="../00b-profile-setup/ProfileSetup.html" class="text-label-sm font-semibold underline shrink-0">Verify</a>
+  </div>
+
+  <main class="flex-1 w-full mx-auto px-4 py-5 flex flex-col gap-6">
+    <div>
+      <h1 class="font-headline text-headline-md text-on-surface">Feedback &amp; Validations</h1>
+      <p class="text-body-md text-on-surface-variant mt-0.5">Global banners, inline field states, and toast alerts.</p>
+    </div>
+
+    <!-- Global Banners -->
+    <section class="flex flex-col gap-2.5">
+      <h2 class="font-title text-title-md text-on-surface">Global banners</h2>
+
+      <div class="rounded-xl bg-secondary-container border border-primary/30 text-on-secondary-container p-3.5 flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <div class="text-body-md"><span class="font-semibold block">Success · Booking confirmed</span>PIN 482916 unlocked for 12–3pm.</div>
+      </div>
+
+      <div class="rounded-xl bg-warning-container border border-warning/40 text-on-warning-container p-3.5 flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">warning</span>
+        <div class="text-body-md"><span class="font-semibold block">Warning · Hold expiring</span>Authorize $15 hold before your window.</div>
+      </div>
+
+      <div class="rounded-xl bg-error-container border border-error/40 text-on-error-container p-3.5 flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-[20px] shrink-0 mt-0.5" aria-hidden="true">error</span>
+        <div class="text-body-md"><span class="font-semibold block">Failure · Card declined</span>Update payment method to keep slot.</div>
+      </div>
+    </section>
+
+    <!-- Inline Field Validations -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-4">
+      <h2 class="font-title text-title-md text-on-surface">Inline validations</h2>
+
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">ZIP code (Valid)</span>
+        <input type="text" value="68132" readonly class="min-h-[48px] px-3.5 py-2 rounded-md bg-secondary-container/25 border-2 border-primary text-body-md text-on-surface tabular-nums">
+        <span class="text-label-sm text-primary">Inside Dundee delivery zone ($3.50)</span>
+      </label>
+
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">Slot capacity (Warning)</span>
+        <input type="text" value="Nov 28 · 12–3pm" readonly class="min-h-[48px] px-3.5 py-2 rounded-md bg-warning-container/40 border-2 border-warning text-body-md text-on-surface">
+        <span class="text-label-sm text-on-warning-container">Only 1 slot left in this window.</span>
+      </label>
+
+      <label class="flex flex-col gap-1">
+        <span class="text-label-md text-on-surface">Bid amount (Error)</span>
+        <input type="text" value="$40.00" readonly class="min-h-[48px] px-3.5 py-2 rounded-md bg-error-container/20 border-2 border-error text-body-md text-on-surface tabular-nums">
+        <span class="text-label-sm text-error">Must be at least $44.00/day ($2 above high bid).</span>
+      </label>
+    </section>
+
+    <!-- Success Celebration & Confetti -->
+    <section class="rounded-xl bg-secondary-container border-2 border-primary p-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">celebration</span>
+        </div>
+        <div>
+          <h2 class="font-title text-title-md text-on-secondary-container">Celebration &amp; confetti</h2>
+          <p class="text-body-md text-on-surface">Triggers on booking, 100% profile, bidding win &amp; listing publish.</p>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 rounded-full bg-surface-container-lowest text-primary text-label-sm font-semibold shrink-0">+200 pts</span>
+    </section>
+  </main>
+
+
+</body></html>

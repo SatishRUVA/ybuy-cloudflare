@@ -1,0 +1,631 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Live Bidding</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.96) translateY(8px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 260ms cubic-bezier(0.2, 0, 0, 1); }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-24 md:pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <canvas id="confettiCanvas" class="pointer-events-none fixed inset-0 z-50 w-full h-full hidden"></canvas>
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage/Homepage.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding/Bidding.html" aria-current="page" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md bg-secondary-container text-on-secondary-container text-label-lg">Live Bids</a>
+        <a href="../08-renter-dashboard/RenterDashboard.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging/Messaging.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard/OwnerListingWizard.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-6 flex flex-col gap-6">
+
+    <!-- Bidding State Switcher -->
+    <div class="bg-surface-container-low rounded-xl border border-outline-variant p-3 flex flex-wrap items-center gap-2" role="tablist" aria-label="Bidding state">
+      <span class="text-label-sm text-on-surface-variant px-2">Bidding state:</span>
+      <button type="button" onclick="setBidState(&#39;leading&#39;)" id="btn-leading" class="min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm transition-colors">Live · Leading</button>
+      <button type="button" onclick="setBidState(&#39;outbid&#39;)" id="btn-outbid" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Outbid</button>
+      <button type="button" onclick="setBidState(&#39;scheduled&#39;)" id="btn-scheduled" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Scheduled</button>
+      <button type="button" onclick="setBidState(&#39;starting&#39;)" id="btn-starting" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Starting soon</button>
+      <button type="button" onclick="setBidState(&#39;extended&#39;)" id="btn-extended" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Extended (+2m)</button>
+      <button type="button" onclick="setBidState(&#39;ending&#39;)" id="btn-ending" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Ending soon</button>
+      <button type="button" onclick="setBidState(&#39;closed&#39;)" id="btn-closed" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Closed (1h select)</button>
+      <button type="button" onclick="setBidState(&#39;limit&#39;)" id="btn-limit" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Max 3/3 bids</button>
+      <button type="button" onclick="setBidState(&#39;lost&#39;)" id="btn-lost" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Did not win</button>
+      <button type="button" onclick="setBidState(&#39;winner&#39;)" id="btn-winner" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors">Selected · Pay 1h</button>
+    </div>
+
+    <!-- Active Bidding View -->
+    <div id="activeBidView" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-7 flex flex-col gap-6">
+        <!-- Listing Summary Card -->
+        <section class="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col sm:flex-row">
+          <div class="sm:w-44 aspect-[4/3] sm:aspect-square bg-surface-container-low shrink-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDab_GGxvhfsBaSl3ToqBFp_6CMSjUTN8e_Y33O7DAhSzIPNjuLAMhD7fPugjgvvnVL1_YcjIM7O5ghR10YBNk2gCqJPzUC0xwJsw7OkdWS7uNltEPSDrm3qYl9CTzsheNG3xa6Bw2_RNtfw1iPCYoix4iOkDiCc56CQsfZP_t7rYzxqjsY4tHaDS0qv3ovLMVVz-a7dqk7_jCZMgeabmj-2o2gLgbWogMYnAfOgTaqYabbKREvk2reIl66" alt="Round Wooden Coffee Table" class="w-full h-full object-cover">
+          </div>
+          <div class="p-5 flex flex-col justify-between gap-2 flex-1">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <span id="liveStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm font-medium">Live Bidding</span>
+                <span class="text-label-sm text-on-surface-variant tabular-nums">4 active bidders</span>
+              </div>
+              <h1 class="font-title text-title-lg text-on-surface">Round Wooden Coffee Table</h1>
+              <p id="slotSummaryText" class="text-body-md text-on-surface-variant">Nov 28 – Dec 1 (3 days) · 1 unit · Dundee, Omaha</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-label-sm text-on-surface-variant pt-2 border-t border-outline-variant">
+              <span>Owner: Claire Bennett (★ 4.9)</span>
+              <span class="tabular-nums">Listed: $12.00/day · Range: $8.40–$15.60/day</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- State Banners -->
+        <div id="banner-leading" class="animate-pop p-4 rounded-xl bg-success-container border-2 border-primary text-on-success-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <div>
+            <p class="font-title text-title-md">You&#39;re leading at $10.40/day</p>
+            <p class="text-body-md text-on-surface-variant">We&#39;ll notify you immediately if another neighbor places a higher daily bid.</p>
+          </div>
+        </div>
+
+        <div id="banner-outbid" class="hidden animate-pop p-4 rounded-xl bg-error-container border-2 border-error text-on-error-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">error</span>
+          <div>
+            <p class="font-title text-title-md">You&#39;ve been outbid — current high is $10.90/day</p>
+            <p class="text-body-md">Place a bid of at least $11.40/day (+$0.50/day min increment) to reclaim the lead.</p>
+          </div>
+        </div>
+
+        <div id="banner-scheduled" class="hidden animate-pop p-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-primary shrink-0" aria-hidden="true">event</span>
+          <div>
+            <p class="font-title text-title-md">Bidding scheduled · Opens Nov 26 at 9:00 AM</p>
+            <p class="text-body-md text-on-surface-variant">Starting bid is $8.40/day (30% below $12.00/day). You&#39;ll get a reminder 15 minutes before opening.</p>
+          </div>
+        </div>
+
+        <div id="banner-starting" class="hidden animate-pop p-4 rounded-xl bg-warning-container border border-warning/50 text-on-warning-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">notifications_active</span>
+          <div>
+            <p class="font-title text-title-md">Starting soon — opens in 14m 20s</p>
+            <p class="text-body-md">Your dates (Nov 28 – Dec 1) and quantity (1 unit) are locked in for this bidding session.</p>
+          </div>
+        </div>
+
+        <div id="banner-extended" class="hidden animate-pop p-4 rounded-xl bg-warning-container border border-warning/50 text-on-warning-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">timer</span>
+          <div>
+            <p class="font-title text-title-md">Bidding extended 2 minutes (Anti-sniping)</p>
+            <p class="text-body-md">A bid in the final 2 minutes extended closing by 2 mins (max 10 mins cumulative, never past pickup cutoff).</p>
+          </div>
+        </div>
+
+        <div id="banner-ending" class="hidden animate-pop p-4 rounded-xl bg-warning-container border-2 border-warning text-on-warning-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">hourglass_bottom</span>
+          <div>
+            <p class="font-title text-title-md">Ending soon — less than 2 minutes left</p>
+            <p class="text-body-md">Any bid placed now extends the closing timer by 2 minutes so everyone has fair time to respond.</p>
+          </div>
+        </div>
+
+        <div id="banner-closed" class="hidden animate-pop p-4 rounded-xl bg-secondary-container border-2 border-primary text-on-secondary-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">how_to_reg</span>
+          <div>
+            <p class="font-title text-title-md">Bidding closed · Owner reviewing eligible bids (1h window)</p>
+            <p class="text-body-md">The owner has 1 hour to select an eligible bidder. You&#39;ll be notified as soon as a bidder is selected.</p>
+          </div>
+        </div>
+
+        <div id="banner-limit" class="hidden animate-pop p-4 rounded-xl bg-error-container border-2 border-error text-on-error-container flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">block</span>
+          <div>
+            <p class="font-title text-title-md">Maximum bid attempts reached (3 of 3 bids used)</p>
+            <p class="text-body-md">YBuy allows up to 3 bids per renter per bidding session to keep neighborhood bidding fair.</p>
+          </div>
+        </div>
+
+        <div id="banner-lost" class="hidden animate-pop p-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface flex flex-col gap-3">
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-[24px] text-on-surface-variant shrink-0" aria-hidden="true">info</span>
+            <div>
+              <p class="font-title text-title-md">Bidding ended · You did not win this session</p>
+              <p class="text-body-md text-on-surface-variant">The owner selected another eligible bidder (or no eligible bids met terms / session was cancelled). No card was charged.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="../03-listing-detail/ListingDetail.html" class="min-h-[40px] px-3.5 py-1.5 rounded-md bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface inline-flex items-center">Book instantly ($12.00/day)</a>
+            <a href="../02-search-results/SearchResults.html" class="min-h-[40px] px-3.5 py-1.5 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center">Browse similar</a>
+          </div>
+        </div>
+
+        <!-- Top 3 Anonymous Bids + History -->
+        <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-lg text-on-surface">Top 3 anonymous bids &amp; history</h2>
+            <span class="text-label-sm text-on-surface-variant">Daily rate (per unit/day)</span>
+          </div>
+          <ul class="divide-y divide-outline-variant text-body-md">
+            <li class="py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="font-medium text-on-surface">You (Bidder #4)</span>
+                <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">Rank #1 · Highest</span>
+              </div>
+              <div class="text-right">
+                <span class="font-price font-semibold tabular-nums text-on-surface">$10.40/day</span>
+                <span class="block text-label-sm text-on-surface-variant">2 mins ago · 3 days ($31.20)</span>
+              </div>
+            </li>
+            <li class="py-3 flex items-center justify-between">
+              <span class="text-on-surface">Bidder #2 (Anonymous)</span>
+              <div class="text-right">
+                <span class="font-price tabular-nums text-on-surface-variant">$9.90/day</span>
+                <span class="block text-label-sm text-on-surface-variant">14 mins ago · Rank #2</span>
+              </div>
+            </li>
+            <li class="py-3 flex items-center justify-between">
+              <span class="text-on-surface">Bidder #1 (Anonymous)</span>
+              <div class="text-right">
+                <span class="font-price tabular-nums text-on-surface-variant">$9.40/day</span>
+                <span class="block text-label-sm text-on-surface-variant">41 mins ago · Rank #3</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Right Column: Bid Entry Panel -->
+      <aside class="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm flex flex-col gap-5">
+        <div class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant">
+          <div>
+            <span class="text-label-md text-on-surface-variant block">Current highest bid</span>
+            <span id="highBidAmount" class="font-price text-display-lg-mobile tabular-nums text-primary">$10.40<span class="text-body-md font-normal text-on-surface-variant">/day</span></span>
+            <span class="text-label-sm text-on-surface-variant block mt-0.5">Next min: <strong id="nextMinLabel">$10.90/day</strong> · Max: $15.60/day</span>
+          </div>
+          <div class="text-right">
+            <span class="text-label-md text-on-surface-variant block">Time remaining</span>
+            <span id="countdownVal" class="font-price text-title-lg tabular-nums text-on-surface">02h 14m 08s</span>
+            <span id="extensionNote" class="text-label-sm text-on-surface-variant block">Extensions: 0/10m used</span>
+          </div>
+        </div>
+
+        <!-- Dates & Quantity (locked for current bidding session) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1">
+            <span class="text-label-md text-on-surface">Pickup date</span>
+            <input type="date" id="bidStartDate" value="2026-11-28" min="2026-11-28" onchange="updateBidSummary()" class="w-full min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-label-md text-on-surface">Return date</span>
+            <input type="date" id="bidEndDate" value="2026-12-01" min="2026-11-29" onchange="updateBidSummary()" class="w-full min-h-[48px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface tabular-nums">
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <span class="text-label-md text-on-surface block">Quantity</span>
+            <span class="text-label-sm text-on-surface-variant">Up to 3 units available</span>
+          </div>
+          <div class="inline-flex items-center gap-2 bg-surface-container-low border border-outline-variant rounded-md p-1">
+            <button type="button" onclick="adjustQty(-1)" aria-label="Decrease quantity" class="w-10 h-10 rounded-sm flex items-center justify-center text-on-surface hover:bg-surface-container-lowest transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <span id="bidQtyVal" class="min-w-[28px] text-center font-title text-title-md tabular-nums text-on-surface">1</span>
+            <button type="button" onclick="adjustQty(1)" aria-label="Increase quantity" class="w-10 h-10 rounded-sm flex items-center justify-center text-on-surface hover:bg-surface-container-lowest transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Bid Input + Quick +$0.50 + Clear -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label for="bidInput" class="text-label-md text-on-surface">Your daily bid (per unit/day)</label>
+            <span id="bidsLeftLabel" class="text-label-sm text-on-surface-variant tabular-nums">Attempts left: 2 of 3</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 flex items-center">
+              <span class="absolute left-3.5 text-body-lg text-on-surface-variant font-medium">$</span>
+              <input type="number" id="bidInput" value="10.90" min="10.90" max="15.60" step="0.50" oninput="updateBidSummary()" class="w-full min-h-[52px] pl-8 pr-14 py-3 rounded-md bg-surface-container-low border border-outline-variant text-title-lg tabular-nums text-on-surface focus:bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20">
+              <span class="absolute right-3 text-body-md text-on-surface-variant">/day</span>
+            </div>
+            <button type="button" onclick="quickIncrement(0.50)" class="min-h-[52px] px-3.5 rounded-md bg-secondary-container text-on-secondary-container text-label-md font-medium hover:bg-primary hover:text-on-primary transition-colors tabular-nums shrink-0">+$0.50</button>
+            <button type="button" onclick="clearBidInput()" class="min-h-[52px] px-3 rounded-md border border-outline-variant text-label-md text-on-surface-variant hover:text-on-surface shrink-0">Clear</button>
+          </div>
+          <span id="bidValidationMsg" class="text-label-sm text-on-surface-variant">Min increment +$0.50/day · Max permitted $15.60/day (130% of $12.00/day).</span>
+        </div>
+
+        <!-- Pre-submit Confirmation Box -->
+        <div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-2 text-body-md">
+          <div class="flex items-baseline justify-between">
+            <span id="bidRentalLabel" class="text-on-surface">Est. rental · 1 unit · 3 days</span>
+            <span id="bidRentalSubtotal" class="font-price font-semibold tabular-nums text-on-surface">$32.70</span>
+          </div>
+          <p id="preSubmitConfirmText" class="text-label-sm text-on-surface bg-surface-container-lowest border border-outline-variant px-3 py-2 rounded-md">
+            You are placing a bid of <strong>$10.90 per day</strong> for <strong>3 days</strong>. No payment will be collected when you place a bid.
+          </p>
+        </div>
+
+        <button type="button" id="confirmBidBtn" onclick="submitBid()" class="w-full min-h-14 px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container active:scale-[0.99] transition-transform duration-state-change">
+          Confirm bid
+        </button>
+
+        <p class="text-center text-label-sm text-on-surface-variant flex items-center justify-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">verified_user</span>
+          Changing dates after bidding requires withdrawing your existing bid.
+        </p>
+
+        <details class="rounded-lg bg-surface-container-low border border-outline-variant p-3 text-label-sm text-on-surface-variant">
+          <summary class="cursor-pointer font-title text-label-md text-on-surface">YBuy live bidding rules</summary>
+          <ul class="mt-2 space-y-1 list-disc list-inside">
+            <li>Max 3 bids per renter per bidding session · +$0.50/day minimum increment</li>
+            <li>Bids in final 2 minutes extend closing by 2 mins (max 10 mins total)</li>
+            <li>Owner has 1 hour after closing to select an eligible bidder</li>
+            <li>Selected bidder has 1 hour to complete Stripe payment</li>
+          </ul>
+        </details>
+      </aside>
+    </div>
+
+    <!-- Selected Winner View with 1-Hour Payment Countdown -->
+    <div id="winnerBidView" class="hidden animate-pop max-w-2xl mx-auto w-full bg-surface-container-lowest rounded-xl border-2 border-primary p-6 md:p-8 shadow-sm flex-col gap-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-outline-variant">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">emoji_events</span>
+          </div>
+          <div>
+            <h2 class="font-headline text-headline-md text-on-surface">You&#39;ve been selected!</h2>
+            <p class="text-body-md text-on-surface-variant">Winning bid: $10.40/day · Round Wooden Coffee Table</p>
+          </div>
+        </div>
+        <div class="px-3.5 py-2 rounded-lg bg-warning-container border border-warning/40 text-on-warning-container text-right shrink-0">
+          <span class="text-label-sm block">Pay within</span>
+          <span class="font-price text-title-lg tabular-nums">59m 42s</span>
+        </div>
+      </div>
+
+      <!-- Optional Rental Protection (Explicit Yes/No) -->
+      <div class="p-4 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-3">
+        <div>
+          <span class="font-title text-label-lg text-on-surface block">Optional Rental Protection (+$4.00)</span>
+          <span class="text-label-sm text-on-surface-variant">Covers accidental surface damage up to $250.</span>
+        </div>
+        <div class="inline-flex rounded-md border border-outline-variant overflow-hidden bg-surface-container-lowest shrink-0">
+          <button type="button" id="protYes" onclick="toggleProtection(true)" class="min-h-[40px] px-3 text-label-md bg-secondary-container text-on-secondary-container font-medium">Yes</button>
+          <button type="button" id="protNo" onclick="toggleProtection(false)" class="min-h-[40px] px-3 text-label-md text-on-surface-variant">No</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5 text-body-md">
+        <div>
+          <div class="flex items-baseline justify-between">
+            <span id="winnerRentalLabel">Rental · 1 unit · 3 days</span>
+            <span id="winnerRentalSubtotal" class="font-price tabular-nums font-medium">$31.20</span>
+          </div>
+          <span id="winnerPerUnitSubtitle" class="text-label-sm text-on-surface-variant">$10.40 per unit per day (saved $4.80 vs $12.00/day)</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Service fee</span>
+          <span id="winnerServiceFee" class="font-price tabular-nums">$4.68</span>
+        </div>
+        <div id="winnerProtRow" class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Rental protection (Yes)</span>
+          <span class="font-price tabular-nums">$4.00</span>
+        </div>
+        <div class="flex items-baseline justify-between">
+          <span class="text-on-surface-variant">Estimated tax</span>
+          <span id="winnerTax" class="font-price tabular-nums">$2.51</span>
+        </div>
+        <div class="flex items-baseline justify-between pt-3 border-t border-outline-variant">
+          <span class="font-title text-title-lg">Due today via Stripe</span>
+          <span id="winnerTotal" class="font-price text-price-lg tabular-nums">$42.39</span>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-lg bg-warning-container border border-warning/40 text-on-warning-container text-label-md tabular-nums">
+        Separate refundable security hold: $15.00 · NOT included in payment total above.
+      </div>
+
+      <a href="../15-payment-checkout/PaymentCheckout.html" class="w-full min-h-14 px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg inline-flex items-center justify-center hover:bg-primary-container transition-colors duration-state-change">
+        Complete Booking via Stripe
+      </a>
+    </div>
+
+  </main>
+
+  <script>
+    var bidQty = 1;
+    var protectionIncluded = true;
+    var currentHigh = 10.40;
+    var maxPermitted = 15.60;
+
+    function adjustQty(delta) {
+      bidQty = Math.min(3, Math.max(1, bidQty + delta));
+      document.getElementById('bidQtyVal').textContent = String(bidQty);
+      updateBidSummary();
+    }
+
+    function quickIncrement(amount) {
+      var input = document.getElementById('bidInput');
+      var next = Math.min(maxPermitted, (parseFloat(input.value) || currentHigh) + amount);
+      input.value = next.toFixed(2);
+      updateBidSummary();
+    }
+
+    function clearBidInput() {
+      document.getElementById('bidInput').value = '';
+      document.getElementById('bidValidationMsg').textContent = 'Enter a daily bid between $' + (currentHigh + 0.50).toFixed(2) + ' and $15.60.';
+    }
+
+    function toggleProtection(yes) {
+      protectionIncluded = yes;
+      document.getElementById('protYes').className = yes ? 'min-h-[40px] px-3 text-label-md bg-secondary-container text-on-secondary-container font-medium' : 'min-h-[40px] px-3 text-label-md text-on-surface-variant';
+      document.getElementById('protNo').className = !yes ? 'min-h-[40px] px-3 text-label-md bg-secondary-container text-on-secondary-container font-medium' : 'min-h-[40px] px-3 text-label-md text-on-surface-variant';
+      document.getElementById('winnerProtRow').classList.toggle('hidden', !yes);
+      updateBidSummary();
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return '';
+      var parts = iso.split('-');
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return months[parseInt(parts[1], 10) - 1] + ' ' + parseInt(parts[2], 10);
+    }
+
+    function updateBidSummary() {
+      var startVal = document.getElementById('bidStartDate').value;
+      var endVal = document.getElementById('bidEndDate').value;
+      var d1 = new Date(startVal + 'T00:00:00');
+      var d2 = new Date(endVal + 'T00:00:00');
+      var days = Math.max(1, Math.round((d2 - d1) / 86400000));
+      var rate = parseFloat(document.getElementById('bidInput').value) || (currentHigh + 0.50);
+      var unitWord = bidQty === 1 ? 'unit' : 'units';
+      var dayWord = days === 1 ? 'day' : 'days';
+      var subtotal = rate * bidQty * days;
+
+      var valMsg = document.getElementById('bidValidationMsg');
+      if (rate < currentHigh + 0.50) {
+        valMsg.textContent = 'Bid must be at least $' + (currentHigh + 0.50).toFixed(2) + '/day (+$0.50 min increment).';
+        valMsg.className = 'text-label-sm text-error';
+      } else if (rate > maxPermitted) {
+        valMsg.textContent = 'Bid cannot exceed maximum permitted rate of $15.60/day (130% of $12.00).';
+        valMsg.className = 'text-label-sm text-error';
+      } else {
+        valMsg.textContent = 'Min increment +$0.50/day · Max permitted $15.60/day (130% of $12.00/day).';
+        valMsg.className = 'text-label-sm text-on-surface-variant';
+      }
+
+      document.getElementById('slotSummaryText').textContent =
+        formatShortDate(startVal) + ' – ' + formatShortDate(endVal) +
+        ' (' + days + ' ' + dayWord + ') · ' + bidQty + ' ' + unitWord + ' · Dundee, Omaha';
+      document.getElementById('bidRentalLabel').textContent =
+        'Est. rental · ' + bidQty + ' ' + unitWord + ' · ' + days + ' ' + dayWord;
+      document.getElementById('bidRentalSubtotal').textContent = '$' + subtotal.toFixed(2);
+      document.getElementById('preSubmitConfirmText').innerHTML =
+        'You are placing a bid of <strong>$' + rate.toFixed(2) + ' per day</strong> for <strong>' + days + ' ' + dayWord + '</strong>. No payment will be collected when you place a bid.';
+
+      var winRate = 10.40;
+      var winSub = winRate * bidQty * days;
+      var fee = +(winSub * 0.15).toFixed(2);
+      var prot = protectionIncluded ? 4.00 : 0.00;
+      var tax = +((winSub + fee) * 0.07).toFixed(2);
+      var total = winSub + fee + prot + tax;
+      document.getElementById('winnerRentalLabel').textContent = 'Rental · ' + bidQty + ' ' + unitWord + ' · ' + days + ' ' + dayWord;
+      document.getElementById('winnerRentalSubtotal').textContent = '$' + winSub.toFixed(2);
+      document.getElementById('winnerServiceFee').textContent = '$' + fee.toFixed(2);
+      document.getElementById('winnerTax').textContent = '$' + tax.toFixed(2);
+      document.getElementById('winnerTotal').textContent = '$' + total.toFixed(2);
+    }
+
+    function submitBid() {
+      var rate = parseFloat(document.getElementById('bidInput').value) || 0;
+      if (rate < currentHigh + 0.50 || rate > maxPermitted) return;
+      launchConfetti();
+    }
+
+    function launchConfetti() {
+      var canvas = document.getElementById('confettiCanvas');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      var ctx = canvas.getContext('2d');
+      var colors = ['#0F5A43', '#256A52', '#B76A1E', '#E3F1EA', '#14201B'];
+      var pieces = Array.from({ length: 80 }, function() {
+        return { x: Math.random() * canvas.width, y: -20 - Math.random() * 120, w: 8 + Math.random() * 6, h: 6 + Math.random() * 6, vy: 3 + Math.random() * 4, vx: (Math.random() - 0.5) * 3, r: Math.random() * Math.PI, c: colors[Math.floor(Math.random() * colors.length)] };
+      });
+      var frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(function(p) { p.y += p.vy; p.x += p.vx; p.r += 0.08; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); });
+        frames += 1;
+        if (frames < 110) requestAnimationFrame(draw);
+        else canvas.classList.add('hidden');
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function setBidState(state) {
+      var states = ['leading', 'outbid', 'scheduled', 'starting', 'extended', 'ending', 'closed', 'limit', 'lost', 'winner'];
+      states.forEach(function(s) {
+        var btn = document.getElementById('btn-' + s);
+        if (!btn) return;
+        btn.className = s === state
+          ? 'min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm transition-colors'
+          : 'min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm transition-colors';
+      });
+      var activeView = document.getElementById('activeBidView');
+      var winnerView = document.getElementById('winnerBidView');
+      if (state === 'winner') {
+        updateBidSummary();
+        activeView.classList.add('hidden');
+        winnerView.classList.remove('hidden');
+        winnerView.classList.add('flex');
+        launchConfetti();
+        return;
+      }
+      activeView.classList.remove('hidden');
+      winnerView.classList.add('hidden');
+      winnerView.classList.remove('flex');
+      ['leading', 'outbid', 'scheduled', 'starting', 'extended', 'ending', 'closed', 'limit', 'lost'].forEach(function(b) {
+        var el = document.getElementById('banner-' + b);
+        if (el) el.classList.toggle('hidden', b !== state);
+      });
+      currentHigh = state === 'outbid' ? 10.90 : 10.40;
+      document.getElementById('highBidAmount').innerHTML = '$' + currentHigh.toFixed(2) + '<span class="text-body-md font-normal text-on-surface-variant">/day</span>';
+      document.getElementById('nextMinLabel').textContent = '$' + (currentHigh + 0.50).toFixed(2) + '/day';
+      document.getElementById('bidInput').value = (currentHigh + 0.50).toFixed(2);
+      document.getElementById('countdownVal').textContent =
+        state === 'extended' ? '00h 03m 45s' :
+        state === 'ending' ? '00h 01m 42s' :
+        state === 'starting' ? '00h 14m 20s' :
+        (state === 'closed' || state === 'lost') ? '00h 00m 00s' : '02h 14m 08s';
+      document.getElementById('extensionNote').textContent = state === 'extended' ? 'Extensions: 2/10m used' : 'Extensions: 0/10m used';
+      document.getElementById('liveStatusPill').textContent =
+        state === 'scheduled' ? 'Scheduled' :
+        state === 'starting' ? 'Starting soon' :
+        state === 'extended' ? 'Extended (+2m)' :
+        state === 'ending' ? 'Ending soon' :
+        (state === 'closed' || state === 'lost') ? 'Closed' : 'Live Bidding';
+      updateBidSummary();
+    }
+  </script>
+
+
+</body></html>

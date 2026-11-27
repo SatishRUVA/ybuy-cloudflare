@@ -1,0 +1,466 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Global Banners, Toasts &amp; Form Validation</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col pb-16" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Unified Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage-desktop/HomepageDesktop.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">
+          <span>Messages</span>
+          <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../13-notifications-desktop/NotificationsDesktop.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Global Top Banner (Site-wide pattern) -->
+  <div id="liveGlobalBanner" class="bg-warning-container border-b border-warning/40 text-on-warning-container">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">warning</span>
+        <p class="text-label-md">Global banner: Verify your mobile number to unlock instant booking and your 200 YBuy welcome points.</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="../00b-profile-setup-desktop/ProfileSetupDesktop.html" class="text-label-md font-semibold underline min-h-[36px] inline-flex items-center px-1">Verify now</a>
+        <button type="button" onclick="this.closest(&#39;#liveGlobalBanner&#39;).classList.add(&#39;hidden&#39;)" aria-label="Dismiss banner" class="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-md hover:bg-warning/10">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-6 md:py-8 flex flex-col gap-8">
+
+    <div>
+      <h1 class="font-headline text-headline-lg text-on-surface">Global Banners, Toasts &amp; Form Validations</h1>
+      <p class="text-body-md text-on-surface-variant mt-1">Site-wide feedback patterns for success, warning, failure, and inline field validation across YBuy.</p>
+    </div>
+
+    <!-- 1. Global Level Banners -->
+    <section class="flex flex-col gap-3">
+      <h2 class="font-title text-title-lg text-on-surface">1. Global site banners</h2>
+
+      <!-- Success Banner -->
+      <div role="status" class="rounded-xl bg-secondary-container border border-primary/30 text-on-secondary-container px-4 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[22px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          <div>
+            <span class="text-label-lg block">Success · Booking confirmed</span>
+            <span class="text-body-md">Pickup PIN <span class="font-semibold tabular-nums">482916</span> and Dundee meetup address are unlocked for 12–3pm today.</span>
+          </div>
+        </div>
+        <a href="../12-handoff-pin-desktop/HandoffPinDesktop.html" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md shrink-0 inline-flex items-center">View PIN</a>
+      </div>
+
+      <!-- Warning Banner -->
+      <div role="alert" class="rounded-xl bg-warning-container border border-warning/40 text-on-warning-container px-4 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">warning</span>
+          <div>
+            <span class="text-label-lg block">Warning · Action needed before handoff</span>
+            <span class="text-body-md">Authorize your $15.00 refundable hold within 24 hours of your window so your single-use PIN can be issued.</span>
+          </div>
+        </div>
+        <button type="button" class="min-h-[44px] px-4 py-2 rounded-md bg-surface-container-lowest border border-warning/40 text-on-warning-container text-label-md shrink-0">Authorize hold</button>
+      </div>
+
+      <!-- Failure / Error Banner -->
+      <div role="alert" class="rounded-xl bg-error-container border border-error/40 text-on-error-container px-4 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">error</span>
+          <div>
+            <span class="text-label-lg block">Failure · Payment authorization declined</span>
+            <span class="text-body-md">Your card ending in 4242 was declined. Update your payment method within 15 minutes to keep your 12–3pm slot.</span>
+          </div>
+        </div>
+        <a href="../11-account-desktop/AccountDesktop.html" class="min-h-[44px] px-4 py-2 rounded-md bg-error text-on-error text-label-md shrink-0 inline-flex items-center">Update card</a>
+      </div>
+
+      <!-- Info Banner -->
+      <div role="status" class="rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface px-4 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[22px] text-primary shrink-0" aria-hidden="true">directions_car</span>
+          <div>
+            <span class="text-label-lg block">Live update · Renter Marcus Chen is on the way</span>
+            <span class="text-body-md">ETA <span class="font-semibold tabular-nums">8 mins</span> for Camping Tent 4-Person pickup.</span>
+          </div>
+        </div>
+        <a href="../12-handoff-pin-desktop/HandoffPinDesktop.html" class="min-h-[44px] px-4 py-2 rounded-md border border-outline-variant text-label-md text-on-surface shrink-0 inline-flex items-center">Open handoff</a>
+      </div>
+    </section>
+
+    <!-- 2. Interactive Toast Triggers & 3. Form Field Validations -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- Left 7 Cols: Form Field & Inline Validations -->
+      <section class="lg:col-span-7 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-5">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">2. Form field &amp; inline validations</h2>
+          <p class="text-body-md text-on-surface-variant mt-1">Consistent input borders, icons, and inline helper messages for valid, warning, and error states.</p>
+        </div>
+
+        <!-- Valid / Success State -->
+        <label class="flex flex-col gap-1.5">
+          <span class="text-label-md text-on-surface">Omaha ZIP code (Valid)</span>
+          <div class="relative">
+            <input type="text" value="68132" readonly class="w-full min-h-[48px] pl-4 pr-11 py-2.5 rounded-md bg-secondary-container/25 border-2 border-primary text-body-lg text-on-surface tabular-nums">
+            <span class="material-symbols-outlined text-[20px] text-primary absolute right-3.5 top-3.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+          </div>
+          <span class="text-label-sm text-primary flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">check</span>
+            <span>Inside Dundee delivery zone · Both-ways delivery available ($3.50)</span>
+          </span>
+        </label>
+
+        <!-- Warning State -->
+        <label class="flex flex-col gap-1.5">
+          <span class="text-label-md text-on-surface">Pickup window capacity (Warning)</span>
+          <div class="relative">
+            <input type="text" value="Nov 28 · 12–3pm" readonly class="w-full min-h-[48px] pl-4 pr-11 py-2.5 rounded-md bg-warning-container/40 border-2 border-warning text-body-lg text-on-surface">
+            <span class="material-symbols-outlined text-[20px] text-warning absolute right-3.5 top-3.5" aria-hidden="true">warning</span>
+          </div>
+          <span class="text-label-sm text-on-warning-container flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">schedule</span>
+            <span>Only 1 pickup slot remaining in this 3-hour window.</span>
+          </span>
+        </label>
+
+        <!-- Error / Failure State -->
+        <label class="flex flex-col gap-1.5">
+          <span class="text-label-md text-on-surface">Live bid amount (Invalid / Error)</span>
+          <div class="relative">
+            <input type="text" id="demoBidInput" value="$40.00" oninput="validateDemoBid(this)" class="w-full min-h-[48px] pl-4 pr-11 py-2.5 rounded-md bg-error-container/20 border-2 border-error text-body-lg text-on-surface tabular-nums">
+            <span id="demoBidIcon" class="material-symbols-outlined text-[20px] text-error absolute right-3.5 top-3.5" aria-hidden="true">error</span>
+          </div>
+          <span id="demoBidMsg" class="text-label-sm text-error flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">info</span>
+            <span>Bid must be at least $44.00/day ($2.00 above current high bid of $42.00).</span>
+          </span>
+        </label>
+
+        <!-- Required Checkbox Inline Validation -->
+        <div class="flex flex-col gap-1.5">
+          <label class="flex items-start gap-3 p-3.5 rounded-lg bg-error-container/20 border-2 border-error cursor-pointer">
+            <input type="checkbox" class="mt-0.5 h-5 w-5 rounded border-error text-primary focus:ring-primary">
+            <span class="text-body-md text-on-surface">I confirm my full name is entered as it appears on my government-issued ID.</span>
+          </label>
+          <span class="text-label-sm text-error">Required before saving your YBuy profile.</span>
+        </div>
+      </section>
+
+      <!-- Right 5 Cols: Live Toast Notification Tester -->
+      <aside class="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-5">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">3. Floating toast alerts</h2>
+          <p class="text-body-md text-on-surface-variant mt-1">Transient bottom-right confirmations and failures for quick actions across the site.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="showToast(&#39;success&#39;, &#39;Listing published live in Omaha!&#39;)" class="min-h-[44px] px-3 py-2 rounded-md bg-secondary-container border border-primary/30 text-on-secondary-container text-label-md">Trigger Success</button>
+          <button type="button" onclick="showToast(&#39;warning&#39;, &#39;Hold authorization expires in 2 hours.&#39;)" class="min-h-[44px] px-3 py-2 rounded-md bg-warning-container border border-warning/40 text-on-warning-container text-label-md">Trigger Warning</button>
+          <button type="button" onclick="showToast(&#39;error&#39;, &#39;Failed to send SMS code. Retry in 30s.&#39;)" class="min-h-[44px] px-3 py-2 rounded-md bg-error-container border border-error/40 text-on-error-container text-label-md">Trigger Failure</button>
+          <button type="button" onclick="showToast(&#39;info&#39;, &#39;420 YBuy points (-$4.20) applied.&#39;)" class="min-h-[44px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-on-surface text-label-md">Trigger Info</button>
+        </div>
+
+        <!-- Static Preview of Toast Stack -->
+        <div class="flex flex-col gap-2.5 pt-2 border-t border-outline-variant">
+          <span class="text-label-sm text-on-surface-variant">Toast preview</span>
+          <div class="rounded-lg bg-on-surface text-surface-container-lowest px-4 py-3 flex items-center justify-between gap-3 shadow-md">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-[18px] text-secondary-container" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <span class="text-label-md">PIN 482916 verified · Rental started</span>
+            </div>
+            <span class="text-label-sm text-secondary-container font-semibold">Undo</span>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- 4. Success Celebrations & Confetti Animations -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">4. Success celebrations &amp; confetti</h2>
+          <p class="text-body-md text-on-surface-variant mt-1">Milestone bursts in YBuy&#39;s forest green, sage, and warm amber palette for key wins.</p>
+        </div>
+        <button type="button" onclick="triggerCelebration(&#39;Listing live in Omaha!&#39;, &#39;Your Round Wooden Coffee Table is now visible to neighbors nearby.&#39;)" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md hover:bg-primary-container inline-flex items-center gap-2 shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">celebration</span>
+          <span>Replay confetti burst</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button type="button" onclick="triggerCelebration(&#39;Booking confirmed!&#39;, &#39;Pickup PIN 482916 and Dundee address are unlocked for 12–3pm.&#39;)" class="text-left p-4 rounded-xl bg-secondary-container/50 border border-primary/30 hover:border-primary flex items-start gap-3 transition-colors duration-state-change">
+          <div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified</span>
+          </div>
+          <div>
+            <span class="font-title text-title-md text-on-surface block">Booking confirmed</span>
+            <span class="text-body-md text-on-surface-variant">Tap to preview confetti + PIN unlock</span>
+          </div>
+        </button>
+
+        <button type="button" onclick="triggerCelebration(&#39;Profile 100% complete!&#39;, &#39;You unlocked 200 YBuy welcome points ($2.00 off your first rental).&#39;)" class="text-left p-4 rounded-xl bg-secondary-container/50 border border-primary/30 hover:border-primary flex items-start gap-3 transition-colors duration-state-change">
+          <div class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stars</span>
+          </div>
+          <div>
+            <span class="font-title text-title-md text-on-surface block">200 welcome pts</span>
+            <span class="text-body-md text-on-surface-variant">Tap to preview 100% setup celebration</span>
+          </div>
+        </button>
+
+        <button type="button" onclick="triggerCelebration(&#39;You won the live bid!&#39;, &#39;Sony A7 IV Camera Kit is yours at $42.00/day. Complete checkout in 2 hrs.&#39;)" class="text-left p-4 rounded-xl bg-warning-container/60 border border-warning/40 hover:border-warning flex items-start gap-3 transition-colors duration-state-change">
+          <div class="w-10 h-10 rounded-full bg-warning text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emoji_events</span>
+          </div>
+          <div>
+            <span class="font-title text-title-md text-on-surface block">Bidding won!</span>
+            <span class="text-body-md text-on-surface-variant">Tap to preview winner confetti</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Celebration Card Preview -->
+      <div id="celebrationBanner" class="rounded-xl bg-secondary-container border-2 border-primary p-5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">celebration</span>
+          </div>
+          <div>
+            <h3 id="celebTitle" class="font-title text-title-lg text-on-secondary-container">Listing live in Omaha!</h3>
+            <p id="celebBody" class="text-body-md text-on-surface">Your Round Wooden Coffee Table is now visible to neighbors nearby.</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-surface-container-lowest text-primary text-label-sm font-semibold shrink-0">+42 pts</span>
+      </div>
+    </section>
+  </main>
+
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Live Toast Container -->
+  <div id="toastHost" class="fixed bottom-6 right-6 z-50 hidden max-w-sm rounded-xl px-4 py-3.5 shadow-lg border flex items-center gap-3">
+    <span id="toastIcon" class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">check_circle</span>
+    <span id="toastText" class="text-label-md flex-1"></span>
+    <button type="button" onclick="document.getElementById(&#39;toastHost&#39;).classList.add(&#39;hidden&#39;)" aria-label="Close notification" class="min-w-[32px] min-h-[32px] inline-flex items-center justify-center">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+    </button>
+  </div>
+
+  <script>
+    function triggerCelebration(title, body) {
+      document.getElementById('celebTitle').textContent = title;
+      document.getElementById('celebBody').textContent = body;
+      var canvas = document.getElementById('confettiCanvas');
+      var ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      var colors = ['#0F5A43', '#256A52', '#E3F1EA', '#B76A1E', '#14201B'];
+      var pieces = [];
+      for (var i = 0; i < 90; i++) {
+        pieces.push({
+          x: canvas.width * 0.5 + (Math.random() - 0.5) * 260,
+          y: canvas.height * 0.55,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 14 - 4,
+          size: Math.random() * 7 + 4,
+          color: colors[i % colors.length],
+          rot: Math.random() * 360
+        });
+      }
+      var frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(function (p) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.rot += 6;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 110) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function validateDemoBid(input) {
+      var val = parseFloat(input.value.replace(/[^0-9.]/g, '')) || 0;
+      var msg = document.getElementById('demoBidMsg');
+      var icon = document.getElementById('demoBidIcon');
+      if (val >= 44) {
+        input.className = 'w-full min-h-[48px] pl-4 pr-11 py-2.5 rounded-md bg-secondary-container/25 border-2 border-primary text-body-lg text-on-surface tabular-nums';
+        icon.textContent = 'check_circle';
+        icon.className = 'material-symbols-outlined text-[20px] text-primary absolute right-3.5 top-3.5';
+        msg.className = 'text-label-sm text-primary flex items-center gap-1';
+        msg.innerHTML = '<span>Valid bid amount · Meets $2.00 minimum increment.</span>';
+      } else {
+        input.className = 'w-full min-h-[48px] pl-4 pr-11 py-2.5 rounded-md bg-error-container/20 border-2 border-error text-body-lg text-on-surface tabular-nums';
+        icon.textContent = 'error';
+        icon.className = 'material-symbols-outlined text-[20px] text-error absolute right-3.5 top-3.5';
+        msg.className = 'text-label-sm text-error flex items-center gap-1';
+        msg.innerHTML = '<span>Bid must be at least $44.00/day ($2.00 above current high bid of $42.00).</span>';
+      }
+    }
+
+    function showToast(type, text) {
+      var host = document.getElementById('toastHost');
+      var icon = document.getElementById('toastIcon');
+      document.getElementById('toastText').textContent = text;
+      var styles = {
+        success: 'fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-3.5 shadow-lg border bg-secondary-container border-primary/40 text-on-secondary-container flex items-center gap-3',
+        warning: 'fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-3.5 shadow-lg border bg-warning-container border-warning/40 text-on-warning-container flex items-center gap-3',
+        error: 'fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-3.5 shadow-lg border bg-error-container border-error/40 text-on-error-container flex items-center gap-3',
+        info: 'fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-3.5 shadow-lg border bg-surface-container-lowest border-outline-variant text-on-surface flex items-center gap-3'
+      };
+      var icons = { success: 'check_circle', warning: 'warning', error: 'error', info: 'info' };
+      host.className = styles[type] || styles.info;
+      icon.textContent = icons[type] || 'info';
+    }
+  </script>
+
+
+</body></html>

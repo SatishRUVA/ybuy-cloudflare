@@ -1,0 +1,380 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy Super Admin — Platform Overview</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002C55',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D4E3FF',
+        'on-primary-container': '#001C39',
+        'secondary': '#4E45D5',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3DFFF',
+        'on-secondary-container': '#100069',
+        'tertiary': '#422500',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFDCBC',
+        'on-tertiary-container': '#2C1700',
+        'success': '#146C43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FADF',
+        'on-success-container': '#052E16',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'background': '#F8F9FF',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#DCE9FF',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#DFE2EC',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A5C9FD',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-inverse-surface/40 z-30 lg:hidden"></div>
+
+  <!-- Super Admin Sidebar (Distinct Indigo Governance Rail + All 24 Modules) -->
+  <aside id="superSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[256px] bg-inverse-surface text-inverse-on-surface border-r border-outline-variant min-h-[1024px] flex flex-col justify-between shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col">
+      <div class="h-16 px-4 border-b border-outline/40 flex items-center justify-between gap-2">
+        <a href="SuperAdminOverview.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-headline font-bold text-title-md shrink-0">S</div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md text-inverse-on-surface truncate">YBuy Control</span>
+            <span class="font-label text-label-sm text-inverse-primary truncate">Super Admin Authority</span>
+          </div>
+        </a>
+      </div>
+
+      <nav aria-label="Super Admin navigation" class="p-3 flex flex-col gap-0.5 overflow-y-auto text-label-md">
+        <a href="SuperAdminOverview.html" class="flex items-center gap-3 px-3 py-2 rounded bg-secondary text-on-secondary font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">shield</span><span>Platform Overview</span>
+        </a>
+        <a href="#admin-governance" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">supervisor_account</span><span>Admin Management</span>
+        </a>
+        <a href="#admin-governance" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">key</span><span>Users &amp; Roles</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">tune</span><span>Marketplace Configuration</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html#listing-policies" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">policy</span><span>Listing Policies</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html#booking-policies" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">event_note</span><span>Booking Policies</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html#auction-config" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">gavel</span><span>Auction Configuration</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html#pricing-fees" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">percent</span><span>Pricing &amp; Fees</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html#pricing-fees" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">receipt_long</span><span>Tax Configuration</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">verified_user</span><span>Protection Configuration</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">credit_score</span><span>Payment &amp; Payout Config</span>
+        </a>
+        <a href="../superadmin-02-config/SuperAdminConfig.html" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">local_shipping</span><span>Delivery &amp; Rewards</span>
+        </a>
+        <a href="#feature-flags" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">flag</span><span>Feature Flags</span>
+        </a>
+        <a href="#platform-health" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">monitor_heart</span><span>Platform Health</span>
+        </a>
+        <a href="#audit-logs" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">history_edu</span><span>Audit Logs &amp; Security</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="p-3 border-t border-outline/40">
+      <a href="../admin-01-overview/AdminOverview.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-md">
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Switch to Admin Ops</span></span>
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-20 h-16 bg-surface-container-lowest border-b-2 border-secondary px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <span class="px-2.5 py-1 rounded-full bg-secondary text-on-secondary font-label text-label-sm">SUPER ADMIN</span>
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-md text-on-surface-variant truncate">
+          <span class="text-secondary font-semibold">Platform Control</span>
+          <span>/</span>
+          <span class="text-on-surface font-semibold">Platform Overview</span>
+        </nav>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Demo Platform Telemetry</span>
+        </span>
+        <div class="w-8 h-8 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-label text-label-md">SA</div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 lg:p-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
+
+      <!-- Title & Primary Config Entry -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-headline text-headline-lg text-on-surface">Platform Governance &amp; Health</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">Global marketplace metrics, policy versions, feature flags, and immutable platform audit stream.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="../superadmin-02-config/SuperAdminConfig.html" class="min-h-10 px-4 py-2 rounded bg-secondary text-on-secondary font-label text-label-lg inline-flex items-center gap-2 hover:opacity-90">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span>Configure Auction &amp; Fee Rules</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 14 Platform Metrics -->
+      <section aria-label="Platform metrics" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Total Users</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">14,820</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Active Users (30d)</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">11,602</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Total Listings</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">6,745</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Total Bookings</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">9,412</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Platform GMV</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">$148.9k</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Service Fees</span>
+          <span class="font-headline text-headline-md text-secondary tabular-nums">$22.3k</span>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-3.5 flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-variant">Tax Collected</span>
+          <span class="font-headline text-headline-md text-on-surface tabular-nums">$10.4k</span>
+        </div>
+      </section>
+
+      <!-- Row 2: Feature Flags + Platform Health + Risk Alerts -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Feature Flags -->
+        <div id="feature-flags" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface">Feature Flags &amp; Kill Switches</h2>
+            <span class="font-mono text-mono-md text-secondary">9 active</span>
+          </div>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div><div class="font-medium text-on-surface">Live Auctions &amp; Bidding</div><div class="font-mono text-mono-md text-on-surface-variant">100% rollout · v2.4</div></div>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Enabled</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div><div class="font-medium text-on-surface">Request an Item</div><div class="font-mono text-mono-md text-on-surface-variant">100% rollout · Omaha</div></div>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Enabled</span>
+            </div>
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div><div class="font-medium text-on-surface">Optional Rental Protection</div><div class="font-mono text-mono-md text-on-surface-variant">Yes/No Opt-in · $1/day</div></div>
+              <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Enabled</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Platform Health -->
+        <div id="platform-health" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface">Platform &amp; Integration Health (Demo)</h2>
+            <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">99.98% Uptime</span>
+          </div>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2.5 flex items-center justify-between"><span>Stripe Payments &amp; Auth Holds</span><span class="font-mono text-mono-md text-success">Operational · 42ms</span></div>
+            <div class="py-2.5 flex items-center justify-between"><span>Protection Provider Webhook</span><span class="font-mono text-mono-md text-success">Operational · 118ms</span></div>
+            <div class="py-2.5 flex items-center justify-between"><span>Identity Verification (KYC)</span><span class="font-mono text-mono-md text-warning">Degraded · 1 retry</span></div>
+            <div class="py-2.5 flex items-center justify-between"><span>Email &amp; Push Dispatch</span><span class="font-mono text-mono-md text-success">Operational</span></div>
+          </div>
+        </div>
+
+        <!-- Risk & Config Change Alerts -->
+        <div id="audit-logs" class="bg-surface-container-lowest rounded-lg border border-outline-variant p-5 flex flex-col gap-4">
+          <h2 class="font-title text-title-md text-on-surface">Recent Configuration &amp; Risk Events</h2>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2.5">
+              <div class="flex justify-between"><strong class="text-secondary">Auction Policy v2.4</strong><span class="font-mono text-mono-md text-on-surface-variant">2h ago</span></div>
+              <p class="text-on-surface-variant">Published 2m extension trigger · 29 running auctions kept v2.3 snapshot.</p>
+            </div>
+            <div class="py-2.5">
+              <div class="flex justify-between"><strong class="text-error">Risk Rule Triggered</strong><span class="font-mono text-mono-md text-on-surface-variant">4h ago</span></div>
+              <p class="text-on-surface-variant">Blocked listing LST-9112 ($6,400 &gt; $5,000 cap).</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Management & RBAC Snapshot -->
+      <section id="admin-governance" class="bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden">
+        <div class="px-5 py-4 border-b border-outline-variant flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-title text-title-md text-on-surface">Admin Management &amp; Role-Based Access</h2>
+            <p class="font-body text-body-md text-on-surface-variant">Least-privilege access control across Operations Admins, Trust &amp; Safety, and Finance.</p>
+          </div>
+          <button type="button" onclick="showToast(&#39;Create Admin dialog opened (MFA + Role template required).&#39;)" class="min-h-9 px-3 py-1.5 rounded bg-secondary text-on-secondary font-label text-label-md">Create Admin</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-container-low border-b border-outline-variant">
+              <tr>
+                <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Admin</th>
+                <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Role</th>
+                <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Scope</th>
+                <th class="px-4 py-3 font-label text-label-md text-on-surface-variant">Status</th>
+                <th class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Last Login</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant">
+              <tr>
+                <td class="px-4 py-3"><div class="font-medium text-on-surface">Devon Brooks</div><div class="font-mono text-mono-md text-on-surface-variant">d.brooks@ybuy.ops</div></td>
+                <td class="px-4 py-3 font-body text-body-md">Senior Ops Admin</td>
+                <td class="px-4 py-3 font-body text-body-md text-on-surface-variant">Users, Listings, Bookings, Disputes (No Global Config)</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active · MFA</span></td>
+                <td class="px-4 py-3 font-mono text-mono-md text-right text-on-surface-variant">10:12 AM</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><div class="font-medium text-on-surface">Maya Alvarez</div><div class="font-mono text-mono-md text-on-surface-variant">m.alvarez@ybuy.ops</div></td>
+                <td class="px-4 py-3 font-body text-body-md">Finance &amp; Refunds Admin</td>
+                <td class="px-4 py-3 font-body text-body-md text-on-surface-variant">Payments, Refunds, Payouts, Holds</td>
+                <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active · MFA</span></td>
+                <td class="px-4 py-3 font-mono text-mono-md text-right text-on-surface-variant">09:38 AM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="opsToast" class="hidden fixed bottom-5 right-5 z-50 max-w-md bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-lg border border-outline flex items-center gap-3">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">info</span>
+    <span id="opsToastMsg" class="font-body text-body-md"></span>
+  </div>
+
+  <script>
+    function toggleMobileSidebar(open) {
+      document.getElementById('superSidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobileBackdrop').classList.toggle('hidden', !open);
+    }
+    function showToast(msg) {
+      var t = document.getElementById('opsToast');
+      document.getElementById('opsToastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._opsToastTimer);
+      window._opsToastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+  </script>
+
+
+</body></html>

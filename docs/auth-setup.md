@@ -1,0 +1,208 @@
+# Auth setup: Supabase, Google, Meta (Facebook), Cloudflare
+
+Everything you need to configure outside the codebase for Phase 2. Replace the placeholders:
+
+| Placeholder | Example |
+|---|---|
+| `<project-ref>` | the Supabase project ref, e.g. `abcdefghijklmnopqrst` |
+| `<workers-subdomain>` | your account's workers.dev subdomain, e.g. `sam-dev` |
+| App URL (production) | `https://ybuy.<workers-subdomain>.workers.dev` |
+| App URL (local) | `http://localhost:3000` |
+
+> The OAuth providers redirect to **Supabase** (`https://<project-ref>.supabase.co/auth/v1/callback`),
+> never directly to the app. Supabase then redirects to the app's `/auth/callback`, which must be in
+> Supabase's redirect allow-list.
+
+---
+
+## 1. How sign-in works
+
+| Method | Flow | App routes |
+|---|---|---|
+| Google, Facebook | OAuth with PKCE via Supabase | browser → provider → Supabase → `/auth/callback?code=…` → session cookie → onboarding or `next` |
+| Email | Passwordless. One email with a **link** and a **6-digit code** | link → `/auth/confirm?token_hash=…&type=email`; or the user types the code on the sign-in page |
+| Email change (onboarding) | Supabase "secure email change" confirmation link | `/auth/confirm?…&type=email_change` → back to `/onboarding?email_verified=1` |
+| Apple | **Disabled** (config flag `auth.providers.apple = false`); see §7 | n/a |
+
+Sessions use `@supabase/ssr` cookies. `src/middleware.ts` refreshes the session and protects
+`/onboarding, /activity, /owner, /account, /messages, /notifications, /bookings, /book, /requests`.
+Signed-out visitors are sent to `/sign-in?next=<path>`. Signed-in users who haven't finished onboarding
+are sent to `/onboarding?next=<path>`. `next` is sanitised (same-origin paths only).
+
+### Why passwordless
+I recommend **magic link + 6-digit code** over email + password:
+- Every email sign-in proves control of the inbox, so "verified email" is guaranteed without a
+  separate verification step. This replaces the SMS checks from the designs.
+- No password storage, reset flow, or credential-stuffing exposure.
+- The code fallback fixes the two classic magic-link problems: the link opening in a different
+  browser/app, and corporate email scanners "clicking" (consuming) the link first.
+- Trade-off: each email sign-in sends an email, and Resend Free allows **100 emails/day**. Most people
+  will use Google/Facebook. Watch the volume and move to Resend Pro if email sign-ins grow.
+
+### Account linking
+<a id="account-linking"></a>
+**Rule:** one person, one account, keyed by **verified email**.
+1. **Same verified email, different provider → same account.** Supabase's automatic identity linking
+   attaches the new identity (e.g. Facebook) to the existing user (e.g. Google). Email sign-in counts
+   as verified. Nothing to configure: this is Supabase's default.
+2. **Unverified email that matches an existing account → refused, not duplicated.** If a provider
+   returns an email it hasn't verified, Supabase creates a separate user. Right after the OAuth
+   callback, the app calls `public.account_email_conflict()`. If it returns true, the app signs out,
+   deletes the just-created duplicate with the service-role key, and shows "This email already has a
+   YBuy account. Sign in the way you did before." (`/sign-in?error=account_exists`). Pre-existing
+   accounts are never deleted; only a user created within the last 2 minutes is removed.
+3. **Provider returns no email → refused** with an explanation (`provider_email_missing`).
+4. **Changing email** (onboarding/account) uses Supabase's confirmation link; an address already used by
+   another account is rejected (`email_in_use`).
+
+Keep **Authentication → Sign In / Providers → "Allow manual linking"** **off** (not needed; reduces
+attack surface).
+
+---
+
+## 2. Environment variables
+
+See `.env.example`.
+
+| Variable | Where | Secret? |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | build | no |
+| `NEXT_PUBLIC_SUPABASE_URL` | build | no |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | build | no (RLS protects data) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **runtime only** | **yes**: never `NEXT_PUBLIC_`. Imported only through `src/lib/env.server.ts` (guarded by `server-only`, so importing it from browser code fails the build). |
+| `NEXT_PUBLIC_DEV_MOCK_SESSION` | dev only | no. Compiled out of production builds; `pnpm test:guard` proves it. |
+
+`NEXT_PUBLIC_*` values are inlined at **build** time: set them where the build runs (local
+`.env.production`, or Workers Builds → Variables).
+
+Cloudflare secret (runtime):
+```bash
+pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+```
+For `pnpm cf:preview` / `wrangler dev`, put it in `.dev.vars` (git-ignored):
+```
+SUPABASE_SERVICE_ROLE_KEY=...
+```
+
+---
+
+## 3. Supabase dashboard
+
+1. **Create the project** (Free plan; remember Free projects pause after 7 days without activity).
+2. **Apply migrations**
+   ```bash
+   pnpm dlx supabase login
+   pnpm dlx supabase link --project-ref <project-ref>
+   pnpm dlx supabase db push          # applies supabase/migrations/*
+   ```
+   This creates `public.profiles` with RLS, the auth trigger, `account_email_conflict()`, and the public
+   `avatars` bucket (1 MB, WebP/JPEG) with per-user folder policies.
+3. **Authentication → URL Configuration**
+   - Site URL: `https://ybuy.<workers-subdomain>.workers.dev`
+   - Redirect URLs (add all):
+     - `http://localhost:3000/**`
+     - `https://ybuy.<workers-subdomain>.workers.dev/**`
+     - (optional, for `wrangler dev`) `http://localhost:8787/**`
+4. **Authentication → Sign In / Providers**
+   - **Email**: enabled. *Confirm email*: on. *Secure email change*: on. Email OTP length: 6.
+     Email OTP expiration: 3600 s.
+   - **Google**: enabled, with the Client ID/Secret from §4.
+   - **Facebook**: enabled, with the App ID/Secret from §5.
+   - **Apple**: leave disabled (§7).
+   - **Phone**: leave disabled (no SMS: decision 7).
+5. **Authentication → Emails → SMTP settings** (the default sender is ~2 emails/hour and only to team
+   members, so it can't be used for real users):
+   - Host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key
+   - Sender: `YBuy <no-reply@your-domain>` (domain verified in Resend first)
+6. **Authentication → Rate limits**: set *emails sent per hour* to a value that fits Resend Free
+   (100/day), e.g. 30. The UI's resend cooldown is 60 s (`auth.emailResendSeconds` in config).
+7. **Authentication → Emails → Templates** <a id="email-templates"></a>. Links must go to the app's
+   `/auth/confirm` with a `token_hash` (works across browsers, no PKCE verifier needed). The app's
+   redirect URL always carries a query (`?flow=…`), so append with `&`:
+
+   **Magic Link** *and* **Confirm signup** (new users signing in by email get "Confirm signup"):
+   ```html
+   <h2>Sign in to YBuy</h2>
+   <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in to YBuy</a></p>
+   <p>Or enter this code: <strong>{{ .Token }}</strong></p>
+   <p>This link and code work once and expire in 1 hour. If you didn't ask for this, ignore this email.</p>
+   ```
+   **Change Email Address**:
+   ```html
+   <h2>Confirm your email for YBuy</h2>
+   <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email_change">Confirm {{ .NewEmail }}</a></p>
+   ```
+8. **Testing the database rules** (optional, needs Docker): `pnpm dlx supabase test db` runs
+   `supabase/tests/database/*.test.sql`. Without Docker, `pnpm test:db` runs the same RLS rules on
+   PGlite.
+
+---
+
+## 4. Google Cloud Console
+
+1. Create (or pick) a project → **APIs & Services → OAuth consent screen** (Google Auth Platform):
+   - User type **External**; app name **YBuy**; support email; developer contact.
+   - Scopes: `openid`, `email`, `profile` (non-sensitive: no Google verification review needed).
+   - Authorized domains: `supabase.co` and, once you have one, your production custom domain.
+     (`workers.dev` belongs to Cloudflare and can't be verified as yours, so use a custom domain before
+     public launch if you want your own domain on the consent screen.)
+   - While in **Testing**, only listed test users can sign in. **Publish** the app for launch.
+2. **Credentials → Create credentials → OAuth client ID → Web application**
+   - Authorized JavaScript origins:
+     - `http://localhost:3000`
+     - `https://ybuy.<workers-subdomain>.workers.dev`
+   - Authorized redirect URIs:
+     - `https://<project-ref>.supabase.co/auth/v1/callback`
+     - (only if using the local Supabase CLI stack) `http://127.0.0.1:54321/auth/v1/callback`
+3. Copy the **Client ID** and **Client secret** into Supabase → Providers → Google.
+
+## 5. Meta for Developers (Facebook Login)
+
+1. **developers.facebook.com → My Apps → Create app**, use case *Authenticate and request data from
+   users with Facebook Login*.
+2. **App settings → Basic**
+   - App domains: `<project-ref>.supabase.co`, `ybuy.<workers-subdomain>.workers.dev`
+     (`localhost` is allowed automatically in Development mode)
+   - **Privacy Policy URL** and **Terms of Service URL**: required to switch the app to Live
+     (content gap: `/legal/privacy`, `/legal/terms` don't exist yet, see `docs/api-gaps.md`)
+   - **User data deletion**: instructions URL (e.g. `/help/security#delete-account`) — required for Live
+3. **Use cases → Facebook Login → Settings**
+   - Client OAuth login: **On**; Web OAuth login: **On**; Enforce HTTPS: **On**;
+     Use Strict Mode for redirect URIs: **On**
+   - Valid OAuth Redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`
+4. **Permissions**: `email` and `public_profile` (Standard Access is enough; no App Review needed).
+5. Copy **App ID** and **App secret** into Supabase → Providers → Facebook.
+6. Switch **App Mode** to **Live** for launch. In Development mode only app roles/testers can sign in.
+
+Some Facebook accounts have no email (phone sign-ups) or an unverified one. The app handles both:
+no email → explained error; unverified → onboarding asks for an email and confirms it by link.
+
+## 6. Cloudflare
+
+- Worker name `ybuy` (see `wrangler.jsonc`) gives `https://ybuy.<workers-subdomain>.workers.dev`.
+- Build-time vars: `NEXT_PUBLIC_*` (above). Runtime secret: `SUPABASE_SERVICE_ROLE_KEY`.
+- After adding a custom domain, add it to: Supabase redirect URLs, Google JS origins and authorized
+  domains, Meta app domains.
+- Local note: `wrangler dev` reports `localhost` as the host in middleware redirects even if you browse
+  `127.0.0.1`. Browse `http://localhost:8787` locally.
+
+## 7. Sign in with Apple (kept disabled)
+
+Requires a paid Apple Developer Program membership ($99/yr) and a client secret that must be
+regenerated every 6 months. To enable later: create a Services ID + Sign in with Apple key in the
+Apple Developer portal, add the Supabase callback as the return URL, configure Supabase → Providers →
+Apple, then set `auth.providers.apple.enabled = true` in config. The button appears automatically.
+
+## 8. Brand assets
+<a id="brand-assets"></a>
+The buttons show the official Google, Apple and Facebook marks to the left of the label. The files are
+loaded from `public/brand/{google,apple,facebook}.svg`. Download them from each provider's official
+brand resources (see `public/brand/README.md`); until a file exists, that button shows its label only.
+
+## 9. Tests that cover this setup
+
+| Command | What it proves |
+|---|---|
+| `pnpm test` | validation, redirect sanitising, error mapping, route rules, photo prep, **RLS** (PGlite) |
+| `pnpm build:e2e && pnpm test:e2e` | sign-in page, OAuth success/cancel/no-email/duplicate (mocked provider round-trip via `e2e/mock-supabase`), magic link + code, expired links, rate limit, redirects, onboarding validation, photo upload, completion, mode switch, axe on every new page |
+| `pnpm test:guard` | a production build made **with** `NEXT_PUBLIC_DEV_MOCK_SESSION=1` contains no mock session |

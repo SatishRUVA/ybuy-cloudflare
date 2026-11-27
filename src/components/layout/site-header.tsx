@@ -1,0 +1,24 @@
+"use client";
+
+import { useViewer } from "@/lib/queries/use-viewer";
+import { HeaderActions } from "./header-actions";
+import { Logo } from "./logo";
+import { PrimaryNav } from "./primary-nav";
+
+/** Session-aware site header used on every consumer screen (audit I8). */
+export function SiteHeader() {
+  const { data: viewer, isError } = useViewer();
+  // If the session lookup fails, fall back to the signed-out header rather than a broken one.
+  const resolved = isError ? ({ status: "signed-out" } as const) : viewer;
+  const signedIn = resolved?.status === "signed-in" ? resolved : null;
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 w-full max-w-page items-center justify-between gap-3 px-4 lg:px-8">
+        <Logo />
+        <PrimaryNav unreadMessages={signedIn?.unread.messages ?? 0} mode={signedIn?.mode ?? null} />
+        <HeaderActions viewer={resolved} />
+      </div>
+    </header>
+  );
+}

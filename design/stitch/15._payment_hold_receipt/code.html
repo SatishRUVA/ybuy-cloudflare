@@ -1,0 +1,414 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Payment, Hold &amp; Receipt</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.96) translateY(6px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 240ms cubic-bezier(0.2, 0, 0, 1); }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-24 md:pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <canvas id="confettiCanvas" class="pointer-events-none fixed inset-0 z-50 w-full h-full hidden"></canvas>
+
+  <!-- Unified Top Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" aria-current="page" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md bg-secondary-container text-on-secondary-container text-label-lg">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-6 flex flex-col gap-6">
+
+    <!-- Header & State Switcher -->
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <a href="../04-review-booking-pickup/ReviewBookingPickup.html" class="inline-flex items-center gap-1 text-label-lg text-primary min-h-[44px]">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>Back to review</span>
+        </a>
+        <span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm">Stripe Secure</span>
+      </div>
+      <h1 class="font-headline text-headline-md md:text-headline-lg text-on-surface">Payment &amp; security hold</h1>
+    </div>
+
+    <!-- Interactive Checkout State Switcher -->
+    <section aria-label="Payment state" class="bg-surface-container-low rounded-xl border border-outline-variant p-3 flex flex-wrap items-center gap-2">
+      <span class="text-label-sm text-on-surface-variant px-1">State:</span>
+      <button type="button" onclick="setPayState(&#39;ready&#39;)" id="st-ready" class="min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm">Ready</button>
+      <button type="button" onclick="setPayState(&#39;processing&#39;)" id="st-processing" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Processing</button>
+      <button type="button" onclick="setPayState(&#39;failed&#39;)" id="st-failed" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Card failed</button>
+      <button type="button" onclick="setPayState(&#39;hold-failed&#39;)" id="st-hold-failed" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Hold failed</button>
+      <button type="button" onclick="setPayState(&#39;paid&#39;)" id="st-paid" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Paid + Receipt</button>
+      <button type="button" onclick="setPayState(&#39;refunded&#39;)" id="st-refunded" class="min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm">Refunded</button>
+    </section>
+
+    <!-- Status Banners -->
+    <div id="banner-processing" class="hidden animate-pop p-4 rounded-xl bg-surface-container-low border border-outline-variant flex items-center gap-3">
+      <span class="material-symbols-outlined text-[24px] text-primary animate-spin" aria-hidden="true">progress_activity</span>
+      <div>
+        <p class="font-title text-title-md text-on-surface">Authorizing payment with Stripe...</p>
+        <p class="text-body-md text-on-surface-variant">Do not close this screen. Verifying card •••• 4242.</p>
+      </div>
+    </div>
+
+    <div id="banner-failed" class="hidden animate-pop p-4 rounded-xl bg-error-container border-2 border-error text-on-error-container flex flex-col gap-3">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">credit_card_off</span>
+        <div>
+          <p class="font-title text-title-md">Payment declined · Insufficient funds or 3DS required</p>
+          <p class="text-body-md">Your card ending in 4242 could not be charged $19.96. No hold was placed.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="setPayState(&#39;paid&#39;)" class="min-h-[44px] px-4 py-2 rounded-md bg-error text-on-primary text-label-md">Retry payment</button>
+        <button type="button" onclick="toggleAddCard(true)" class="min-h-[44px] px-4 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md">Use another card</button>
+      </div>
+    </div>
+
+    <div id="banner-hold-failed" class="hidden animate-pop p-4 rounded-xl bg-warning-container border-2 border-warning text-on-warning-container flex flex-col gap-3">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">gpp_maybe</span>
+        <div>
+          <p class="font-title text-title-md">Security hold authorization failed ($15.00)</p>
+          <p class="text-body-md">Rental payment succeeded, but your card blocked the temporary $15.00 hold. Update your card before handoff.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="setPayState(&#39;paid&#39;)" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md">Re-authorize $15.00 hold</button>
+        <a href="../18-support-security/SupportSecurity.html" class="min-h-[44px] px-4 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md inline-flex items-center">Contact support</a>
+      </div>
+    </div>
+
+    <div id="banner-paid" class="hidden animate-pop p-4 rounded-xl bg-success-container border-2 border-primary text-on-success-container flex flex-col gap-3">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[24px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <div>
+          <p class="font-title text-title-md">Booking confirmed · Receipt #YB-84920</p>
+          <p class="text-body-md">Paid $19.96 via Visa •••• 4242. Dundee address &amp; 6-digit handoff PIN are now unlocked.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="../12-handoff-pin/HandoffPin.html" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md inline-flex items-center gap-1.5">
+          <span>Open handoff PIN</span>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a href="../08-renter-dashboard/RenterDashboard.html" class="min-h-[44px] px-4 py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface text-label-md inline-flex items-center">View in Activity</a>
+      </div>
+    </div>
+
+    <div id="banner-refunded" class="hidden animate-pop p-4 rounded-xl bg-secondary-container border-2 border-primary text-on-secondary-container flex flex-col gap-2">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[24px] shrink-0" aria-hidden="true">currency_exchange</span>
+        <div>
+          <p class="font-title text-title-md">Full refund issued · $19.96</p>
+          <p class="text-body-md">Returned to Visa •••• 4242 (3–5 business days). $15.00 security hold released immediately.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment Methods Section -->
+    <section id="paymentMethodsCard" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">Stripe payment method</h2>
+          <p class="text-label-sm text-on-surface-variant">All payments &amp; holds are processed exclusively through Stripe.</p>
+        </div>
+        <button type="button" onclick="toggleAddCard()" class="text-label-md text-primary hover:underline min-h-[44px] shrink-0">+ Add card</button>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <label class="p-3.5 rounded-lg bg-secondary-container border-2 border-primary flex items-center justify-between gap-3 cursor-pointer">
+          <div class="flex items-center gap-3">
+            <input type="radio" name="payMethod" checked class="w-4 h-4 text-primary focus:ring-primary">
+            <div>
+              <span class="font-title text-title-md text-on-secondary-container block">Visa ending in 4242</span>
+              <span class="text-label-sm text-on-surface-variant tabular-nums">Expires 08/28 · Stripe Default</span>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-surface-container-lowest text-primary text-label-sm">Verified</span>
+        </label>
+
+        <label class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-3 cursor-pointer hover:border-primary">
+          <div class="flex items-center gap-3">
+            <input type="radio" name="payMethod" class="w-4 h-4 text-primary focus:ring-primary">
+            <div>
+              <span class="font-title text-title-md text-on-surface block">Mastercard ending in 8819</span>
+              <span class="text-label-sm text-on-surface-variant tabular-nums">Expires 11/27 · Saved in Stripe</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">credit_card</span>
+        </label>
+      </div>
+
+      <!-- Inline Add Card Form -->
+      <div id="addCardForm" class="hidden pt-3 border-t border-outline-variant flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="text-label-sm text-on-surface">Card number</span>
+          <input type="text" placeholder="4532 •••• •••• 9012" inputmode="numeric" class="min-h-[44px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums">
+        </label>
+        <div class="grid grid-cols-3 gap-2">
+          <label class="flex flex-col gap-1">
+            <span class="text-label-sm text-on-surface">Expiry</span>
+            <input type="text" placeholder="MM/YY" class="min-h-[44px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-label-sm text-on-surface">CVC</span>
+            <input type="text" placeholder="123" inputmode="numeric" class="min-h-[44px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-label-sm text-on-surface">ZIP</span>
+            <input type="text" value="68132" inputmode="numeric" class="min-h-[44px] px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant text-body-md tabular-nums">
+          </label>
+        </div>
+        <button type="button" onclick="toggleAddCard(false)" class="min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md self-start">Save card</button>
+      </div>
+    </section>
+
+    <!-- Itemized Receipt & Security Hold Breakdown -->
+    <section class="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-title text-title-lg text-on-surface">Charge &amp; hold summary</h2>
+        <span id="receiptBadge" class="px-2.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm">Pending</span>
+      </div>
+
+      <div class="flex flex-col gap-2.5 text-body-md">
+        <div class="flex justify-between">
+          <span class="text-on-surface">Rental · 3 units · 1 day</span>
+          <span class="font-price tabular-nums">$15.00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">Service fee</span>
+          <span class="font-price tabular-nums">$2.25</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">Damage protection</span>
+          <span class="font-price tabular-nums">$1.50</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">Estimated tax</span>
+          <span class="font-price tabular-nums">$1.21</span>
+        </div>
+        <div class="flex justify-between pt-3 border-t border-outline-variant font-title text-title-lg">
+          <span>Total charged</span>
+          <span class="font-price tabular-nums text-on-surface">$19.96</span>
+        </div>
+      </div>
+
+      <!-- Separate Security Hold Status -->
+      <div id="holdStatusCard" class="p-3.5 rounded-lg bg-warning-container border border-warning/40 text-on-warning-container flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-title text-label-lg tabular-nums">Security hold · $15.00</span>
+          <span id="holdStatusPill" class="px-2 py-0.5 rounded bg-surface-container-lowest text-on-surface text-label-sm">Authorizes at pickup</span>
+        </div>
+        <p class="text-label-sm">Separate from rental charge. Released automatically when returned in good condition.</p>
+      </div>
+
+      <button type="button" id="payNowBtn" onclick="setPayState(&#39;paid&#39;)" class="w-full min-h-[52px] px-6 py-3 rounded-md bg-primary text-on-primary text-label-lg hover:bg-primary-container">
+        Pay $19.96 now
+      </button>
+    </section>
+
+  </main>
+
+  <script>
+    function toggleAddCard(force) {
+      var form = document.getElementById('addCardForm');
+      var show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+      form.classList.toggle('hidden', !show);
+      form.classList.toggle('flex', show);
+    }
+
+    function launchConfetti() {
+      var canvas = document.getElementById('confettiCanvas');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      var ctx = canvas.getContext('2d');
+      var colors = ['#0F5A43', '#256A52', '#B76A1E', '#E3F1EA', '#14201B'];
+      var pieces = Array.from({ length: 70 }, function() {
+        return { x: Math.random() * canvas.width, y: -20 - Math.random() * 100, w: 8, h: 6, vy: 3 + Math.random() * 4, vx: (Math.random() - 0.5) * 3, r: Math.random() * Math.PI, c: colors[Math.floor(Math.random() * colors.length)] };
+      });
+      var f = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(function(p) {
+          p.y += p.vy; p.x += p.vx; p.r += 0.08;
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore();
+        });
+        f++; if (f < 100) requestAnimationFrame(draw); else canvas.classList.add('hidden');
+      }
+      requestAnimationFrame(draw);
+    }
+
+    function setPayState(state) {
+      ['ready', 'processing', 'failed', 'hold-failed', 'paid', 'refunded'].forEach(function(s) {
+        var btn = document.getElementById('st-' + s);
+        btn.className = s === state
+          ? 'min-h-[40px] px-3 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm'
+          : 'min-h-[40px] px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface text-label-sm';
+      });
+      ['processing', 'failed', 'hold-failed', 'paid', 'refunded'].forEach(function(b) {
+        var el = document.getElementById('banner-' + b);
+        el.classList.toggle('hidden', b !== state);
+        el.classList.toggle('flex', b === state);
+      });
+      var badge = document.getElementById('receiptBadge');
+      var holdPill = document.getElementById('holdStatusPill');
+      var payBtn = document.getElementById('payNowBtn');
+      if (state === 'paid') {
+        badge.textContent = 'Paid · #YB-84920';
+        holdPill.textContent = 'Authorized';
+        payBtn.classList.add('hidden');
+        launchConfetti();
+      } else if (state === 'refunded') {
+        badge.textContent = 'Refunded';
+        holdPill.textContent = 'Released';
+        payBtn.classList.add('hidden');
+      } else if (state === 'hold-failed') {
+        badge.textContent = 'Paid · Hold needed';
+        holdPill.textContent = 'Action needed';
+        payBtn.classList.add('hidden');
+      } else {
+        badge.textContent = state === 'failed' ? 'Declined' : 'Pending';
+        holdPill.textContent = 'Authorizes at pickup';
+        payBtn.classList.remove('hidden');
+      }
+    }
+  </script>
+
+
+</body></html>

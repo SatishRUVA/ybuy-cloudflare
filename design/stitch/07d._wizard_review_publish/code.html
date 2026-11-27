@@ -1,0 +1,295 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — List an Item · Step 4: Review &amp; Publish</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.92) translateY(8px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .animate-pop { animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex flex-col pb-28" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage-desktop/HomepageDesktop.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage-desktop/HomepageDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard-desktop/RenterDashboardDesktop.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging-desktop/MessagingDesktop.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change"><span>Messages</span><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span></a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <span class="text-label-md text-on-surface-variant tabular-nums hidden sm:inline">Step 4 of 4</span>
+        <a href="../13-notifications-desktop/NotificationsDesktop.html" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" aria-current="page" class="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-lg">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span>List item</span>
+        </a>
+        <a href="../11-account-desktop/AccountDesktop.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+    <div class="w-full h-1.5 bg-surface-container-low">
+      <div class="h-full bg-primary transition-all duration-500" style="width: 100%;"></div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 md:px-8 py-6 flex flex-col gap-6">
+    <nav aria-label="Listing steps" class="flex items-center gap-2 overflow-x-auto pb-1">
+      <a href="../07-owner-listing-wizard-desktop/OwnerListingWizardDesktop.html" class="min-h-[40px] px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant text-label-sm inline-flex items-center shrink-0 hover:border-primary transition-colors">1. Item &amp; Photos</a>
+      <a href="../07c-wizard-pricing/WizardPricing.html" class="min-h-[40px] px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant text-label-sm inline-flex items-center shrink-0 hover:border-primary transition-colors">2. Pricing &amp; Availability</a>
+      <a href="../07e-wizard-handoff/WizardHandoff.html" class="min-h-[40px] px-4 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant text-label-sm inline-flex items-center shrink-0 hover:border-primary transition-colors">3. Handoff &amp; Delivery</a>
+      <span aria-current="step" class="min-h-[40px] px-4 py-1.5 rounded-full bg-secondary-container border-2 border-primary text-on-secondary-container text-label-sm inline-flex items-center shrink-0">4. Review &amp; Publish</span>
+    </nav>
+
+    <section id="reviewCard" class="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-5 transition-all duration-300">
+      <div class="flex items-center gap-2.5 text-primary">
+        <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <h2 class="font-headline text-headline-md text-on-surface">Ready to publish</h2>
+      </div>
+      <p class="text-body-md text-on-surface-variant">Estimated item value is $320 (up to $1,000), so your listing will publish immediately. Once live, you can optionally open available dates for live bidding from your Owner Dashboard.</p>
+
+      <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant flex items-center justify-between gap-4 hover:border-primary/40 transition-colors">
+        <div class="flex items-center gap-4">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDab_GGxvhfsBaSl3ToqBFp_6CMSjUTN8e_Y33O7DAhSzIPNjuLAMhD7fPugjgvvnVL1_YcjIM7O5ghR10YBNk2gCqJPzUC0xwJsw7OkdWS7uNltEPSDrm3qYl9CTzsheNG3xa6Bw2_RNtfw1iPCYoix4iOkDiCc56CQsfZP_t7rYzxqjsY4tHaDS0qv3ovLMVVz-a7dqk7_jCZMgeabmj-2o2gLgbWogMYnAfOgTaqYabbKREvk2reIl66" alt="Round Wooden Coffee Table" class="w-20 h-20 rounded-lg object-cover shrink-0">
+          <div>
+            <h3 class="font-title text-title-lg text-on-surface">Round Wooden Coffee Table</h3>
+            <p class="text-body-md text-on-surface-variant tabular-nums">$5.00/day · 3 units · Dundee, Omaha NE</p>
+            <p class="text-label-sm text-primary mt-1">Pickup Free · Delivery $2.00 · Setup $10.00</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-label-sm shrink-0">Instant publish</span>
+      </div>
+    </section>
+
+    <section id="publishedCelebration" class="hidden bg-secondary-container rounded-xl border-2 border-primary p-6 flex-col gap-5 animate-pop">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">celebration</span>
+          </div>
+          <div>
+            <span class="text-label-sm text-primary uppercase tracking-wider font-semibold">Live on YBuy</span>
+            <h2 class="font-headline text-headline-md text-on-secondary-container">Your listing is live in Omaha!</h2>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-primary text-on-primary text-label-sm shrink-0">Published</span>
+      </div>
+      <p class="text-body-md text-on-secondary-container">Neighbors in Dundee and across Omaha can now book your Round Wooden Coffee Table. Want to attract early bookings? Open your unbooked weekend dates for live bidding.</p>
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a href="../09-owner-dashboard-desktop/OwnerDashboardDesktop.html" class="min-h-[48px] px-6 py-2.5 rounded-md bg-primary text-on-primary text-label-lg inline-flex items-center gap-2 hover:bg-primary/90 transition-all">
+          <span>Go to Owner Dashboard</span>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a href="../06-bidding-desktop/BiddingDesktop.html" class="min-h-[48px] px-5 py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-label-lg text-on-surface inline-flex items-center gap-2 hover:border-primary transition-colors">
+          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">gavel</span>
+          <span>Preview Live Bidding</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <div id="wizardFooter" class="fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant px-4 md:px-8 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-4">
+      <a href="../07e-wizard-handoff/WizardHandoff.html" class="min-h-[48px] px-5 py-2.5 rounded-md border border-outline-variant text-label-lg text-on-surface inline-flex items-center hover:bg-surface-container-low transition-colors">Back</a>
+      <button id="publishBtn" type="button" class="min-h-[52px] px-7 py-3 rounded-md bg-primary text-on-primary text-label-lg inline-flex items-center gap-2 hover:bg-primary/90 active:scale-[0.99] transition-all">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">rocket_launch</span>
+        <span>Publish listing</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      const publishBtn = document.getElementById('publishBtn');
+      const reviewCard = document.getElementById('reviewCard');
+      const celebration = document.getElementById('publishedCelebration');
+      const footer = document.getElementById('wizardFooter');
+      let particles = [];
+      let rafId = null;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function launchConfetti() {
+        const colors = ['#0F5A43', '#2E8B6B', '#B76A1E', '#E3F1EA', '#F4C150'];
+        for (let i = 0; i < 110; i++) {
+          particles.push({
+            x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 260,
+            y: window.innerHeight * 0.65,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -Math.random() * 16 - 5,
+            size: Math.random() * 7 + 4,
+            color: colors[i % colors.length],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.25,
+            alpha: 1
+          });
+        }
+        if (!rafId) tick();
+      }
+
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.rot += p.vRot;
+          p.alpha -= 0.009;
+          if (p.alpha > 0) {
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+        particles = particles.filter((p) => p.alpha > 0 && p.y < canvas.height + 20);
+        if (particles.length > 0) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = null;
+        }
+      }
+
+      publishBtn.addEventListener('click', () => {
+        launchConfetti();
+        reviewCard.classList.add('opacity-60');
+        celebration.classList.remove('hidden');
+        celebration.classList.add('flex');
+        footer.classList.add('hidden');
+        celebration.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    })();
+  </script>
+
+
+</body></html>

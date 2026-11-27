@@ -1,0 +1,453 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy — Notifications</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F5A43',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#003828',
+        'on-primary-container': '#E3F1EA',
+        'secondary': '#256A52',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3F1EA',
+        'on-secondary-container': '#0F5A43',
+        'background': '#FAF8F4',
+        'on-background': '#14201B',
+        'surface': '#FAF8F4',
+        'on-surface': '#14201B',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3F1EC',
+        'surface-container': '#E3F1EA',
+        'surface-container-high': '#EAE7E0',
+        'surface-container-highest': '#DCE2DD',
+        'on-surface-variant': '#5B6A62',
+        'outline': '#5B6A62',
+        'outline-variant': '#DCE2DD',
+        'warning': '#B76A1E',
+        'on-warning': '#131313',
+        'warning-container': '#FDF3E7',
+        'on-warning-container': '#7A430D',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#93000A',
+        'success': '#0F5A43',
+        'on-success': '#FFFFFF',
+        'success-container': '#E3F1EA',
+        'on-success-container': '#0F5A43',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'page-margin-desktop': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'price': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'price-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '700' }],
+        'price-md': ['16px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] flex flex-col pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Unified Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../01-homepage/Homepage.html" class="flex items-center gap-2 min-h-[44px] pr-2" aria-label="YBuy Home">
+        <svg class="w-8 h-8 text-primary shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="currentColor"></rect>
+          <path d="M9.5 10L16 17.5L22.5 10M16 17.5V23" stroke="#FAF8F4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span class="font-title text-title-lg text-on-surface">YBuy</span>
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+        <a href="../01-homepage/Homepage.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Explore</a>
+        <a href="../06-bidding/Bidding.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Live Bids</a>
+        <a href="../08-renter-dashboard/RenterDashboard.html" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">Activity</a>
+        <a href="../10-messaging/Messaging.html" class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low text-label-lg transition-colors duration-state-change">
+          <span>Messages</span>
+          <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="../10-messaging/Messaging.html" aria-label="Messages (2 unread)" class="lg:hidden relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary text-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+          <span class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">2</span>
+        </a>
+        <a href="../13-notifications/Notifications.html" aria-current="page" aria-label="Notifications (5 unread)" class="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full border-2 border-primary bg-secondary-container text-on-secondary-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">notifications</span>
+          <span id="navNotifBadge" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary text-label-sm tabular-nums">5</span>
+        </a>
+        <a href="../11-account/Account.html" aria-label="Account menu" class="inline-flex items-center gap-2 min-h-[44px] pl-1.5 pr-3 py-1 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire B." class="w-8 h-8 rounded-full object-cover">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">menu</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full mx-auto px-4 py-5 flex flex-col gap-5">
+
+    <!-- Page Header -->
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h1 class="font-headline text-headline-md text-on-surface">Notifications</h1>
+        <p id="unreadSummary" class="text-body-md text-on-surface-variant mt-0.5 tabular-nums">6 unread alerts</p>
+      </div>
+      <button type="button" onclick="markAllRead()" class="inline-flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-md border border-outline-variant bg-surface-container-lowest text-label-md text-primary shrink-0">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">done_all</span>
+        <span>Mark all read</span>
+      </button>
+    </div>
+
+    <!-- Category Filter Chips -->
+    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Notification categories">
+      <button type="button" onclick="filterNotifs(&#39;all&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-secondary-container border-2 border-primary text-label-md text-on-secondary-container shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>All</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-lowest text-primary text-label-sm tabular-nums" data-count="all">5</span>
+      </button>
+      <button type="button" onclick="filterNotifs(&#39;handoff&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px] hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>Handoffs</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm tabular-nums" data-count="handoff">2</span>
+      </button>
+      <button type="button" onclick="filterNotifs(&#39;bids&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px] hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>Bids</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm tabular-nums" data-count="bids">1</span>
+      </button>
+      <button type="button" onclick="filterNotifs(&#39;messages&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px] hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>Messages</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm tabular-nums" data-count="messages">1</span>
+      </button>
+      <button type="button" onclick="filterNotifs(&#39;payouts&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px] hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>Payouts</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm tabular-nums" data-count="payouts">1</span>
+      </button>
+      <button type="button" onclick="filterNotifs(&#39;requests&#39;, this)" class="filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0">
+        <span class="chip-check material-symbols-outlined text-[16px] hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span>Requests</span>
+        <span class="px-1.5 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm tabular-nums" data-count="requests">1</span>
+      </button>
+    </div>
+
+    <!-- Today -->
+    <section class="flex flex-col gap-3">
+      <h2 class="font-title text-title-md text-on-surface-variant">Today</h2>
+
+      <article data-category="handoff" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">pin</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold">Handoff PIN</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">10:42 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Pickup PIN unlocked: Coffee Table</h3>
+          <p class="text-body-md text-on-surface-variant">PIN <span class="font-semibold text-on-surface tabular-nums">482916</span> &amp; Dundee address ready for 12–3pm.</p>
+          <a href="../12-handoff-pin/HandoffPin.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md self-start">View PIN &amp; Handoff</a>
+        </div>
+      </article>
+
+      <article data-category="bids" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emoji_events</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold">Winner selected · 1h</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">10:30 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">You&#39;ve been selected! Pay within 54m</h3>
+          <p class="text-body-md text-on-surface-variant">Outdoor Movie Projector ($18.50/day). Payment deadline approaching — complete Stripe checkout to confirm.</p>
+          <a href="../15-payment-checkout/PaymentCheckout.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md self-start">Complete Booking</a>
+        </div>
+      </article>
+
+      <article data-category="bids" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">gavel</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-semibold">Outbid</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">10:15 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Outbid on Mirrorless Camera + 35mm Lens</h3>
+          <p class="text-body-md text-on-surface-variant">New high bid <span class="font-semibold text-on-surface tabular-nums">$25.00/day</span> · 42m left.</p>
+          <a href="../06-bidding/Bidding.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md self-start">Raise bid</a>
+        </div>
+      </article>
+
+      <!-- Complete Live Bidding Event Feed (all 13 lifecycle events) -->
+      <article data-category="bids" data-unread="false" class="notif-card bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="font-title text-title-md text-on-surface">Live Bidding Updates</span>
+          <a href="../06-bidding/Bidding.html" class="text-label-md text-primary hover:underline">Open Live Bidding</a>
+        </div>
+        <ul class="divide-y divide-outline-variant text-label-md">
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding starting soon</strong> · Barista Espresso Machine opens in 15m</span><span class="text-on-surface-variant shrink-0">10:05 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding started</strong> · Round Wooden Coffee Table is live ($8.40/day start)</span><span class="text-on-surface-variant shrink-0">9:00 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bid placed</strong> · Your $10.40/day bid is leading (3 days)</span><span class="text-on-surface-variant shrink-0">9:12 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding extended</strong> · +2m added after late bid (max 10m)</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding ending soon</strong> · Less than 2m left on Coffee Table</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding closed</strong> · Owner reviewing eligible bids (1h window)</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Payment deadline approaching</strong> · 10m left to pay via Stripe</span><span class="text-on-surface-variant shrink-0">Nov 24</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Payment successful</strong> · Booking confirmed for Camping Tent</span><span class="text-on-surface-variant shrink-0">Nov 24</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Payment expired</strong> · 1h Stripe window elapsed; offered to next bidder</span><span class="text-on-surface-variant shrink-0">Nov 23</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Another bidder selected</strong> · Pressure Washer session closed</span><span class="text-on-surface-variant shrink-0">Nov 22</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Bidding cancelled</strong> · Owner withdrew session before closing</span><span class="text-on-surface-variant shrink-0">Nov 20</span></li>
+        </ul>
+      </article>
+
+      <article data-category="messages" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCoUdEQ4m5OvURzml96lQYUdJpcKvBMFzwcmQ-LafquPuFfL7aGcBtmhXUVGlUwsf_RdG06QcFNcMzzBxUNB2FwAPhFV8YEfNOWu-JL1zFFstENAsoy4sOxiZmbHgmRkRQrcO7eolEtg9nculXDaZuveCJRr37AZg8U6UfDIqTmwB7CxRlpKrR6pRiXLkYADNgmBLIVlU4PVw-24y0UO6A3jLtnAGzynLbv-NLv5Tuw21dhyKZ4Vw" alt="Claire Bennett" class="w-10 h-10 rounded-full object-cover shrink-0">
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface text-label-sm font-semibold">Message</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">9:50 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Owner Claire Bennett</h3>
+          <p class="text-body-md text-on-surface-variant">&#34;I&#39;ll have all 3 tables ready by the porch before noon.&#34;</p>
+          <a href="../10-messaging/Messaging.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface self-start">Reply</a>
+        </div>
+      </article>
+
+      <article data-category="handoff" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDoWEqzc_cZlScDmk2E6kMEX89a0R6ZpOGYOhYDX15w_Ckg5VzWp6r2lLaiTj3W8Q0dNkvFlC9XT0CIUgkFKupGoipcJtsuqT798XKQbo2YShfOYdpLLo87pbm1zv1a0TCs06ctF-M6_qIgZrY--VAbORtsaSWqXqBNY-Io05SA6aeB04VRCbUi7HwkF3Y72hkgxSLgVkMUTtrmktK-Ds1dtKPnUutZ7jzMLV3d2QptV_I5s_jd0Q" alt="Marcus Chen" class="w-10 h-10 rounded-full object-cover shrink-0">
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold">Check-in</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">9:18 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Renter Marcus is on the way</h3>
+          <p class="text-body-md text-on-surface-variant">ETA <span class="font-semibold text-on-surface tabular-nums">12 mins</span> for Camping Tent pickup (9am–12pm).</p>
+          <a href="../12-handoff-pin/HandoffPin.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface self-start">Open handoff</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- Earlier this week -->
+    <section class="flex flex-col gap-3">
+      <h2 class="font-title text-title-md text-on-surface-variant">Earlier this week</h2>
+
+      <article data-category="payouts" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold">Payout &amp; Points</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">Yesterday</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">+$45.00 payout + 42 pts earned</h3>
+          <p class="text-body-md text-on-surface-variant">Pressure Washer rental completed with renter Marcus Chen.</p>
+        </div>
+      </article>
+
+      <article data-category="handoff" data-unread="false" class="notif-card bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-surface-container-low text-on-surface-variant flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">event_available</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm font-medium">Booking</span>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">Nov 24</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Pickup &amp; return windows locked</h3>
+          <p class="text-body-md text-on-surface-variant">Nov 28 (12–3pm) &amp; Nov 29 (3–6pm) confirmed.</p>
+        </div>
+      </article>
+      <article data-category="requests" data-unread="true" class="notif-card bg-surface-container-lowest rounded-xl border-2 border-primary/40 p-4 flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-secondary-container text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">post_add</span>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="unread-dot w-2 h-2 rounded-full bg-primary shrink-0" aria-hidden="true"></span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-label-sm font-semibold">New offer received</span>
+            </div>
+            <span class="text-label-sm text-on-surface-variant tabular-nums">10:02 AM</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">3 owner offers for Sony A7 IV Camera Kit</h3>
+          <p class="text-body-md text-on-surface-variant">Local owners responded to <span class="font-semibold text-on-surface">REQ-2841</span> ($32–$38/day). Compare offers before booking.</p>
+          <a href="../17-request-item/RequestItem.html" class="mt-1 inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-primary text-on-primary text-label-md self-start">Compare Offers</a>
+        </div>
+      </article>
+
+      <!-- Complete Request an Item Event Feed (Renter 8 events + Owner 6 events) -->
+      <article data-category="requests" data-unread="false" class="notif-card bg-surface-container-lowest rounded-xl border border-outline-variant p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="font-title text-title-md text-on-surface">Request an Item Updates</span>
+          <a href="../17-request-item/RequestItem.html" class="text-label-md text-primary hover:underline">Open Requests</a>
+        </div>
+        <p class="text-label-sm font-semibold text-primary uppercase tracking-wide">Renter Alerts</p>
+        <ul class="divide-y divide-outline-variant text-label-md">
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Request published</strong> · REQ-2841 Sony A7 IV Camera Kit is live</span><span class="text-on-surface-variant shrink-0">9:40 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Matching item found</strong> · 2 existing listings match your dates</span><span class="text-on-surface-variant shrink-0">9:42 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Owner responded</strong> · Elena R. is available for Dec 12–14</span><span class="text-on-surface-variant shrink-0">9:55 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>New offer received</strong> · $34/day + delivery option</span><span class="text-on-surface-variant shrink-0">10:02 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Offer accepted</strong> · Proceed to Stripe checkout to confirm</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Offer declined</strong> · Owner notified for Folding Banquet Tables</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Request expiring soon</strong> · REQ-2790 closes in 24h</span><span class="text-on-surface-variant shrink-0">Nov 24</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Request expired</strong> · 7-day window ended for Patio Heater</span><span class="text-on-surface-variant shrink-0">Nov 21</span></li>
+        </ul>
+        <p class="text-label-sm font-semibold text-primary uppercase tracking-wide pt-1">Owner Alerts</p>
+        <ul class="divide-y divide-outline-variant text-label-md">
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>New matching renter request</strong> · 4-Person Camping Tent within 5 mi</span><span class="text-on-surface-variant shrink-0">10:10 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Offer submitted</strong> · Your $18/day estimate sent to renter</span><span class="text-on-surface-variant shrink-0">9:30 AM</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Offer accepted</strong> · Renter started checkout for your Espresso Machine</span><span class="text-on-surface-variant shrink-0">Yesterday</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Offer declined</strong> · Renter chose another local option</span><span class="text-on-surface-variant shrink-0">Nov 24</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Request cancelled</strong> · Renter withdrew REQ-2755</span><span class="text-on-surface-variant shrink-0">Nov 23</span></li>
+          <li class="py-2 flex justify-between gap-2"><span class="text-on-surface"><strong>Request fulfilled</strong> · REQ-2712 marked completed</span><span class="text-on-surface-variant shrink-0">Nov 20</span></li>
+        </ul>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    function updateCounts() {
+      var cards = document.querySelectorAll('.notif-card');
+      var counts = { all: 0, handoff: 0, bids: 0, messages: 0, payouts: 0, requests: 0 };
+      cards.forEach(function (card) {
+        if (card.getAttribute('data-unread') === 'true') {
+          counts.all++;
+          var cat = card.getAttribute('data-category');
+          if (counts[cat] !== undefined) counts[cat]++;
+        }
+      });
+      Object.keys(counts).forEach(function (k) {
+        var el = document.querySelector('[data-count="' + k + '"]');
+        if (el) el.textContent = counts[k];
+      });
+      var badge = document.getElementById('navNotifBadge');
+      if (badge) {
+        badge.textContent = counts.all;
+        badge.classList.toggle('hidden', counts.all === 0);
+      }
+      var summary = document.getElementById('unreadSummary');
+      if (summary) {
+        summary.textContent = counts.all === 0 ? 'All caught up' : counts.all + ' unread alerts';
+      }
+    }
+
+    function filterNotifs(category, btn) {
+      document.querySelectorAll('.filter-chip').forEach(function (chip) {
+        chip.className = 'filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-surface-container-lowest border border-outline-variant text-label-md text-on-surface shrink-0';
+        var ic = chip.querySelector('.chip-check');
+        if (ic) ic.classList.add('hidden');
+      });
+      btn.className = 'filter-chip inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full bg-secondary-container border-2 border-primary text-label-md text-on-secondary-container shrink-0';
+      var activeIc = btn.querySelector('.chip-check');
+      if (activeIc) activeIc.classList.remove('hidden');
+
+      document.querySelectorAll('.notif-card').forEach(function (card) {
+        var show = category === 'all' || card.getAttribute('data-category') === category;
+        card.classList.toggle('hidden', !show);
+      });
+    }
+
+    function markAllRead() {
+      document.querySelectorAll('.notif-card[data-unread="true"]').forEach(function (card) {
+        card.setAttribute('data-unread', 'false');
+        card.classList.remove('border-2', 'border-primary/40');
+        card.classList.add('border', 'border-outline-variant');
+        var dot = card.querySelector('.unread-dot');
+        if (dot) dot.classList.add('hidden');
+      });
+      updateCounts();
+    }
+  </script>
+
+
+</body></html>

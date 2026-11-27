@@ -1,0 +1,56 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { isProtectedPath } from "@/lib/auth/routes";
+import { cn } from "@/lib/utils/cn";
+import { useViewer } from "@/lib/queries/use-viewer";
+import { bottomNav, isActive, showsBottomNav, withModeHome } from "./nav-config";
+
+/**
+ * Mobile tab bar (below lg). Active tab: primary colour + heavier icon stroke + top indicator +
+ * aria-current, so selection is never colour-only. Renders a spacer so content isn't covered.
+ */
+export function MobileBottomNav() {
+  const pathname = usePathname();
+  const { data: viewer } = useViewer();
+  if (!showsBottomNav(pathname)) return null;
+  const items = withModeHome(bottomNav, viewer?.status === "signed-in" ? viewer.mode : null);
+  return (
+    <>
+      <div aria-hidden="true" className="h-16 lg:hidden" />
+      <nav
+        aria-label="Mobile"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-safe lg:hidden"
+      >
+        <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-2">
+          {items.map(({ icon: Icon, ...item }) => {
+            const active = isActive(pathname, item);
+            return (
+              <li key={item.href} className="flex flex-1">
+                <Link
+                  href={item.href}
+                  prefetch={isProtectedPath(item.href) ? false : undefined}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-label-sm transition-colors",
+                    active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 h-0.5 w-8 rounded-full bg-primary"
+                    />
+                  ) : null}
+                  <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.5 : 1.75} />
+                  <span className={cn(active && "font-semibold")}>{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
+  );
+}

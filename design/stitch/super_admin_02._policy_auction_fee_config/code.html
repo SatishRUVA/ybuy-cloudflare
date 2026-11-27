@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YBuy Super Admin — Policy, Auction &amp; Fee Configuration</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#002C55',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#D4E3FF',
+        'on-primary-container': '#001C39',
+        'secondary': '#4E45D5',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E3DFFF',
+        'on-secondary-container': '#100069',
+        'tertiary': '#422500',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#FFDCBC',
+        'on-tertiary-container': '#2C1700',
+        'success': '#146C43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FADF',
+        'on-success-container': '#052E16',
+        'warning': '#92400E',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#451A03',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'background': '#F8F9FF',
+        'on-background': '#0B1C30',
+        'surface': '#F8F9FF',
+        'surface-dim': '#DCE9FF',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EFF4FF',
+        'surface-container': '#E5EEFF',
+        'surface-container-high': '#DCE9FF',
+        'surface-container-highest': '#D3E4FE',
+        'on-surface': '#0B1C30',
+        'surface-variant': '#DFE2EC',
+        'on-surface-variant': '#43474F',
+        'outline': '#737780',
+        'outline-variant': '#C3C6D0',
+        'inverse-surface': '#0B1C30',
+        'inverse-on-surface': '#EAF1FF',
+        'inverse-primary': '#A5C9FD',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-inverse-surface/40 z-30 lg:hidden"></div>
+
+  <!-- Super Admin Sidebar -->
+  <aside id="superSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-[256px] bg-inverse-surface text-inverse-on-surface border-r border-outline-variant min-h-[1024px] flex flex-col justify-between shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col">
+      <div class="h-16 px-4 border-b border-outline/40 flex items-center justify-between gap-2">
+        <a href="../superadmin-01-overview/SuperAdminOverview.html" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded bg-secondary text-on-secondary flex items-center justify-center font-headline font-bold text-title-md shrink-0">S</div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-title-md text-inverse-on-surface truncate">YBuy Control</span>
+            <span class="font-label text-label-sm text-inverse-primary truncate">Super Admin Authority</span>
+          </div>
+        </a>
+      </div>
+      <nav aria-label="Super Admin navigation" class="p-3 flex flex-col gap-0.5 overflow-y-auto text-label-md">
+        <a href="../superadmin-01-overview/SuperAdminOverview.html" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">shield</span><span>Platform Overview</span>
+        </a>
+        <a href="SuperAdminConfig.html" class="flex items-center gap-3 px-3 py-2 rounded bg-secondary text-on-secondary font-label text-label-lg">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">gavel</span><span>Auction &amp; Policy Config</span>
+        </a>
+        <a href="../superadmin-01-overview/SuperAdminOverview.html#admin-governance" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">supervisor_account</span><span>Admin Management</span>
+        </a>
+        <a href="../superadmin-01-overview/SuperAdminOverview.html#feature-flags" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">flag</span><span>Feature Flags</span>
+        </a>
+        <a href="../superadmin-01-overview/SuperAdminOverview.html#platform-health" class="flex items-center gap-3 px-3 py-2 rounded text-inverse-on-surface/80 hover:bg-surface-variant/10 font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">monitor_heart</span><span>Platform Health</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-3 border-t border-outline/40">
+      <a href="../admin-01-overview/AdminOverview.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-md">
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span><span>Switch to Admin Ops</span></span>
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </aside>
+
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-20 h-16 bg-surface-container-lowest border-b-2 border-secondary px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded border border-outline-variant text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+        </button>
+        <span class="px-2.5 py-1 rounded-full bg-secondary text-on-secondary font-label text-label-sm">SUPER ADMIN</span>
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-md text-on-surface-variant truncate">
+          <a href="../superadmin-01-overview/SuperAdminOverview.html" class="text-secondary font-semibold hover:underline">Platform Control</a>
+          <span>/</span>
+          <span class="text-on-surface font-semibold">Policy, Auction &amp; Fee Configuration</span>
+        </nav>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-md">Active: v2.4</span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 lg:p-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
+
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-headline text-headline-lg text-on-surface">Global Policy &amp; Pricing Center</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">All defaults are configurable by Super Admin. Publishing creates a new version without altering active auction snapshots.</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="showToast(&#39;Draft saved (v2.5-draft).&#39;)" class="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest text-label-md text-on-surface whitespace-nowrap">Save Draft</button>
+          <button type="button" onclick="openPublishModal()" class="min-h-10 px-4 py-2 rounded bg-secondary text-on-secondary text-label-lg hover:opacity-90 whitespace-nowrap">Review &amp; Publish v2.5</button>
+        </div>
+      </div>
+
+      <!-- Module Tabs -->
+      <div role="tablist" class="flex items-center gap-6 border-b border-outline-variant overflow-x-auto">
+        <button role="tab" onclick="switchCfgTab(&#39;auction&#39;, this)" aria-selected="true" class="ctab pb-3 border-b-2 border-secondary text-secondary font-label text-label-lg whitespace-nowrap">Auction Configuration</button>
+        <button role="tab" onclick="switchCfgTab(&#39;pricing&#39;, this)" aria-selected="false" class="ctab pb-3 border-b-2 border-transparent text-on-surface-variant font-label text-label-lg whitespace-nowrap">Pricing, Fees &amp; Tax</button>
+        <button role="tab" onclick="switchCfgTab(&#39;policies&#39;, this)" aria-selected="false" class="ctab pb-3 border-b-2 border-transparent text-on-surface-variant font-label text-label-lg whitespace-nowrap">Listing &amp; Booking Policies</button>
+      </div>
+
+      <!-- TAB 1: Auction Configuration (Workflow G) -->
+      <section id="cpanel-auction" class="cpanel grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface">Pricing, Timing &amp; Winner Rules</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">Snapshot-isolated</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Starting Discount (%)</span>
+              <input id="cfgDiscount" oninput="updateAuctionPreview()" type="number" value="30" min="5" max="70" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Max Premium Above Daily Price (%)</span>
+              <input id="cfgPremium" oninput="updateAuctionPreview()" type="number" value="30" min="0" max="100" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Minimum Bid Increment ($/day)</span>
+              <input id="cfgIncrement" oninput="updateAuctionPreview()" type="number" step="0.25" value="0.50" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Max Bids Per Renter</span>
+              <input type="number" value="3" min="1" max="20" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Extension Trigger / Duration (min)</span>
+              <input type="text" value="2m trigger / +2m (max 10m)" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Winner Payment Deadline (min)</span>
+              <input type="number" value="60" min="15" max="240" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+          </div>
+          <div class="p-3.5 rounded bg-secondary-container/50 border border-secondary/30 font-body text-body-md text-on-surface">
+            <strong>Snapshot Rule:</strong> 29 currently running auctions will retain <span class="font-mono text-mono-md">v2.4</span> rules. New auctions after publish will use <span class="font-mono text-mono-md">v2.5</span>.
+          </div>
+        </div>
+
+        <aside class="lg:col-span-5 bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-md text-on-surface">Live Auction Behavior Preview ($12/day Listing)</h2>
+          <div class="bg-surface-container-low rounded p-4 flex flex-col gap-2 text-body-md">
+            <div class="flex justify-between"><span>Original listed rate</span><strong class="font-mono tabular-nums">$12.00/day</strong></div>
+            <div class="flex justify-between"><span>Starting bid</span><strong id="prevStart" class="font-mono text-secondary tabular-nums">$8.40/day</strong></div>
+            <div class="flex justify-between"><span>Maximum permitted bid</span><strong id="prevMax" class="font-mono text-secondary tabular-nums">$15.60/day</strong></div>
+            <div class="flex justify-between"><span>Minimum increment</span><strong id="prevInc" class="font-mono tabular-nums">$0.50/day</strong></div>
+          </div>
+          <div class="text-body-md text-on-surface-variant">
+            <strong>Tie-breaker:</strong> Highest eligible bid wins; earlier timestamp wins ties. Top 3 bidders displayed anonymously.
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: Pricing, Fees & Tax (Workflow H) -->
+      <section id="cpanel-pricing" class="cpanel hidden grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-4">
+          <h2 class="font-title text-title-md text-on-surface">Service Fees, Protection &amp; Taxability</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Renter Service Fee ($ Fixed)</span>
+              <input id="feeRenter" oninput="updateFeeCalc()" type="number" step="0.50" value="2.00" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Optional Protection ($/day, Yes/No opt-in)</span>
+              <input id="feeProt" oninput="updateFeeCalc()" type="number" step="0.50" value="1.00" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Jurisdiction Tax Rate (%)</span>
+              <input id="feeTax" oninput="updateFeeCalc()" type="number" step="0.1" value="7.0" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface">Security Hold (Auth Only, Separate)</span>
+              <input id="feeHold" oninput="updateFeeCalc()" type="number" step="1.00" value="15.00" class="rounded border-outline-variant bg-surface font-mono text-mono-md">
+            </label>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-5 bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Real-Time Checkout Calculator ($10 Rental)</h2>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2 flex justify-between"><span>Rental charges</span><span class="font-mono tabular-nums">$10.00</span></div>
+            <div class="py-2 flex justify-between"><span>Renter service fee</span><span id="calcFee" class="font-mono tabular-nums">$2.00</span></div>
+            <div class="py-2 flex justify-between"><span>Optional protection (separate line)</span><span id="calcProt" class="font-mono tabular-nums">$1.00</span></div>
+            <div class="py-2 flex justify-between"><span>Applicable tax (configurable)</span><span id="calcTax" class="font-mono tabular-nums">$0.91</span></div>
+            <div class="py-2 flex justify-between font-semibold text-on-surface"><span>Total Captured Charge</span><span id="calcTotal" class="font-mono text-secondary tabular-nums">$13.91</span></div>
+          </div>
+          <div class="p-3 rounded bg-surface-container-low border border-outline-variant flex justify-between text-body-md">
+            <span>Separate Security Hold (Authorization Only)</span>
+            <strong id="calcHold" class="font-mono tabular-nums">$15.00</strong>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 3: Listing & Booking Policies -->
+      <section id="cpanel-policies" class="cpanel hidden grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Listing Value Thresholds (Configurable)</h2>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2 flex justify-between"><span>Auto-approval threshold</span><strong class="font-mono">$0 – $1,000</strong></div>
+            <div class="py-2 flex justify-between"><span>Admin manual review</span><strong class="font-mono text-warning">$1,001 – $5,000</strong></div>
+            <div class="py-2 flex justify-between"><span>Blocked by default</span><strong class="font-mono text-error">&gt; $5,000</strong></div>
+            <div class="py-2 flex justify-between"><span>Photos (min / max / size / dim)</span><strong class="font-mono">1–6 · 10 MB · 320px</strong></div>
+          </div>
+        </div>
+        <div class="bg-surface-container-lowest rounded-lg border border-outline-variant p-6 flex flex-col gap-3">
+          <h2 class="font-title text-title-md text-on-surface">Booking &amp; Delivery Defaults (Configurable)</h2>
+          <div class="divide-y divide-outline-variant text-body-md">
+            <div class="py-2 flex justify-between"><span>Maximum booking horizon</span><strong class="font-mono">180 days</strong></div>
+            <div class="py-2 flex justify-between"><span>Maximum rental duration</span><strong class="font-mono">30 days</strong></div>
+            <div class="py-2 flex justify-between"><span>Maximum delivery fee</span><strong class="font-mono">$100.00</strong></div>
+            <div class="py-2 flex justify-between"><span>Default Request an Item validity</span><strong class="font-mono">7 days</strong></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Publish Confirmation Modal -->
+  <div id="publishModal" class="hidden fixed inset-0 z-50 bg-inverse-surface/50 flex items-center justify-center p-4">
+    <div class="bg-surface-container-lowest rounded-xl border border-outline-variant max-w-md w-full p-6 flex flex-col gap-4">
+      <h2 class="font-headline text-headline-md text-on-surface">Confirm Policy Publish (v2.5)</h2>
+      <p class="font-body text-body-md text-on-surface-variant">New bookings and auctions will use v2.5 immediately. Existing running auctions retain their v2.4 snapshots.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closePublishModal()" class="min-h-10 px-4 py-2 rounded border border-outline-variant bg-surface-container-lowest text-label-md">Cancel</button>
+        <button type="button" onclick="confirmPublish()" class="min-h-10 px-4 py-2 rounded bg-secondary text-on-secondary text-label-md">Publish v2.5</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="opsToast" class="hidden fixed bottom-5 right-5 z-50 max-w-md bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-lg border border-outline flex items-center gap-3">
+    <span class="material-symbols-outlined text-[18px] text-inverse-primary" aria-hidden="true">info</span>
+    <span id="opsToastMsg" class="font-body text-body-md"></span>
+  </div>
+
+  <script>
+    function toggleMobileSidebar(open) {
+      document.getElementById('superSidebar').classList.toggle('-translate-x-full', !open);
+      document.getElementById('mobileBackdrop').classList.toggle('hidden', !open);
+    }
+    function switchCfgTab(id, btn) {
+      document.querySelectorAll('.ctab').forEach(function (t) {
+        t.setAttribute('aria-selected', 'false');
+        t.className = 'ctab pb-3 border-b-2 border-transparent text-on-surface-variant font-label text-label-lg whitespace-nowrap';
+      });
+      btn.setAttribute('aria-selected', 'true');
+      btn.className = 'ctab pb-3 border-b-2 border-secondary text-secondary font-label text-label-lg whitespace-nowrap';
+      document.querySelectorAll('.cpanel').forEach(function (p) { p.classList.add('hidden'); p.classList.remove('grid'); });
+      var active = document.getElementById('cpanel-' + id);
+      active.classList.remove('hidden'); active.classList.add('grid');
+    }
+    function updateAuctionPreview() {
+      var disc = parseFloat(document.getElementById('cfgDiscount').value || 30);
+      var prem = parseFloat(document.getElementById('cfgPremium').value || 30);
+      var inc = parseFloat(document.getElementById('cfgIncrement').value || 0.5);
+      document.getElementById('prevStart').textContent = '$' + (12 * (1 - disc / 100)).toFixed(2) + '/day';
+      document.getElementById('prevMax').textContent = '$' + (12 * (1 + prem / 100)).toFixed(2) + '/day';
+      document.getElementById('prevInc').textContent = '$' + inc.toFixed(2) + '/day';
+    }
+    function updateFeeCalc() {
+      var fee = parseFloat(document.getElementById('feeRenter').value || 0);
+      var prot = parseFloat(document.getElementById('feeProt').value || 0);
+      var taxRate = parseFloat(document.getElementById('feeTax').value || 0);
+      var hold = parseFloat(document.getElementById('feeHold').value || 0);
+      var tax = (10 + fee + prot) * (taxRate / 100);
+      var total = 10 + fee + prot + tax;
+      document.getElementById('calcFee').textContent = '$' + fee.toFixed(2);
+      document.getElementById('calcProt').textContent = '$' + prot.toFixed(2);
+      document.getElementById('calcTax').textContent = '$' + tax.toFixed(2);
+      document.getElementById('calcTotal').textContent = '$' + total.toFixed(2);
+      document.getElementById('calcHold').textContent = '$' + hold.toFixed(2);
+    }
+    function openPublishModal() { document.getElementById('publishModal').classList.remove('hidden'); }
+    function closePublishModal() { document.getElementById('publishModal').classList.add('hidden'); }
+    function confirmPublish() {
+      closePublishModal();
+      showToast('Policy v2.5 published and logged in immutable Super Admin Audit Logs.');
+    }
+    function showToast(msg) {
+      var t = document.getElementById('opsToast');
+      document.getElementById('opsToastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._opsToastTimer);
+      window._opsToastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+  </script>
+
+
+</body></html>
