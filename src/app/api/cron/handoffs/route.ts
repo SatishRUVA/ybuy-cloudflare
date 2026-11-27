@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron/auth";
 import { publicEnv } from "@/lib/env";
+import { deliverPendingEmails } from "@/lib/notifications/email";
 import { refundPayment } from "@/lib/payments/events";
 import { ReconcileCandidatesSchema } from "@/lib/payments/schema";
 import { getStripe } from "@/lib/payments/stripe";
@@ -31,11 +32,13 @@ export async function POST(request: Request) {
     const deps = { db, stripe, siteUrl: publicEnv.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin };
     let refunds = 0;
     for (const r of candidates.refunds) if (await refundPayment(deps, r)) refunds += 1;
-    const summary = { states, unreported, reschedulesExpired, windows, refunds };
-    console.info("[cron:handoffs] done", summary);
+    const reminders = await step("log_handoff_reminders");
+    const emails = await deliverPendingEmails(db, { siteUrl: deps.siteUrl });
+    const summary = { states, unreported, reschedulesExpired, windows, refunds, reminders, emails };
+    console.info("cron:handoffs done", summary);
     return NextResponse.json(summary);
   } catch (err) {
-    console.error("[cron:handoffs] failed", { err });
+    console.error("cron:handoffs failed", { err });
     return NextResponse.json({ error: "handoffs_failed" }, { status: 500 });
   }
 }

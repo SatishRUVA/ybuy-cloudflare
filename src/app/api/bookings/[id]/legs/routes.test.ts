@@ -108,7 +108,11 @@ describe("booking actions", () => {
   it("GET state uses get_handoff_state", async () => {
     rpc.mockResolvedValueOnce({ data: { status: "ready" }, error: null });
     const res = await handoffState(new Request("http://x.test"), { params: Promise.resolve({ id: BOOKING }) });
-    expect(await res.json()).toEqual({ status: "ready" });
+    expect(await res.json()).toMatchObject({
+      status: "ready",
+      photoLimits: { min: 1, max: 6 },
+      clock: { serverNow: expect.any(String) },
+    });
     expect(rpc).toHaveBeenCalledWith("get_handoff_state", { target: BOOKING });
   });
 });

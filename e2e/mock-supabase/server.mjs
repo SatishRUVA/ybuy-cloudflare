@@ -37,6 +37,7 @@ function reset() {
     owner: { listings: new Map(), payouts: new Map(), deleted: [] }, // Phase 6 owner wizard
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
+    msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     stripe: {
       sessions: new Map(), // id -> session
@@ -1493,6 +1494,80 @@ const server = createServer(async (req, res) => {
       if (fn === "respond_condition") st.actions = st.actions.filter((x) => x !== "respond_condition");
       if (fn === "confirm_installation") st.actions = st.actions.filter((x) => x !== "confirm_installation");
       return json(res, 200, st);
+    }
+
+    // ---------------- Messaging and notifications (Phase 8b). Stand-ins for the SECURITY DEFINER functions;
+    // the real rules (parties, redaction, rate limit, mapping, priority) are covered by
+    // supabase/tests/messaging.test.ts and notifications.test.ts. ----
+    if (p === "/__mock/messaging") {
+      const b = body();
+      state.msg.threads.set(b.bookingId, { viewerRole: "renter", otherName: "Olivia", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/notifications") {
+      const b = body();
+      state.msg.notes = b.items ?? [];
+      state.msg.prefs = b.prefs ?? [];
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/messaging/reports") return json(res, 200, state.msg.reports);
+    const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|send_message|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
+    if (msgRpc) {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const th = state.msg.threads.get(a.target);
+      switch (msgRpc[1]) {
+        case "get_viewer_unread":
+          return json(res, 200, {
+            messages: [...state.msg.threads.values()].reduce((n, t) => n + t.unread, 0),
+            notifications: state.msg.notes.filter((n) => !n.readAt).length,
+          });
+        case "list_messages":
+          if (!th) return json(res, 400, pgError("thread_closed"));
+          return json(res, 200, {
+            threadId: "90000000-0000-4000-8000-000000000001",
+            viewerRole: th.viewerRole,
+            otherRole: th.viewerRole === "renter" ? "owner" : "renter",
+            otherName: th.otherName,
+            listingTitle: th.listingTitle,
+            messages: th.messages ?? [],
+            hasMore: false,
+          });
+        case "mark_thread_read":
+          if (th) th.unread = 0;
+          return json(res, 200, null);
+        case "send_message": {
+          if (!th) return json(res, 400, pgError("thread_closed"));
+          const text = String(a.p_body ?? "").trim();
+          if (!text) return json(res, 400, pgError("invalid_message"));
+          const hidden = text.replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g, "[phone hidden]");
+          const m = { id: (th.messages ?? []).length + 1, body: hidden, redacted: hidden !== text, createdAt: new Date().toISOString(), mine: true, role: th.viewerRole, senderName: "You" };
+          th.messages = [...(th.messages ?? []), m];
+          return json(res, 200, m);
+        }
+        case "report_message":
+          state.msg.reports.push({ messageId: a.p_message, reason: a.p_reason });
+          return json(res, 200, null);
+        case "list_threads":
+          return json(res, 200, []);
+        case "list_notifications":
+          return json(res, 200, { items: state.msg.notes });
+        case "mark_notifications_read": {
+          const now = new Date().toISOString();
+          let n = 0;
+          for (const it of state.msg.notes) if (!it.readAt && (!a.p_ids || a.p_ids.includes(it.id))) { it.readAt = now; n += 1; }
+          return json(res, 200, n);
+        }
+        case "get_notification_preferences":
+          return json(res, 200, state.msg.prefs);
+        case "set_notification_preference": {
+          const pref = state.msg.prefs.find((x) => x.type === a.p_type);
+          if (!pref) return json(res, 400, pgError("invalid_request"));
+          if (pref.critical) return json(res, 400, pgError("critical_locked"));
+          pref.inApp = a.p_in_app;
+          return json(res, 200, null);
+        }
+      }
     }
 
     // ---------------- Dashboards (Phase 7). Stand-ins for the dashboard_* RPCs: they serve what a

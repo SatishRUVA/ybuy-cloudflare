@@ -1,5 +1,6 @@
 "use client";
 
+import { useRealtimeUnread } from "@/lib/queries/use-realtime-unread";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { HeaderActions } from "./header-actions";
 import { Logo } from "./logo";
@@ -11,6 +12,7 @@ export function SiteHeader() {
   // If the session lookup fails, fall back to the signed-out header rather than a broken one.
   const resolved = isError ? ({ status: "signed-out" } as const) : viewer;
   const signedIn = resolved?.status === "signed-in" ? resolved : null;
+  useRealtimeUnread(signedIn?.user.id ?? null);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">

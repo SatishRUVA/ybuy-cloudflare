@@ -146,7 +146,7 @@ export function PickupHoursFields({ hours, windowMinutes }: { hours: PickupHours
       </FormField>
       <ul className="flex flex-col gap-3">
         {days.map((d, i) => (
-          <li key={DAYS[i]} className="grid items-end gap-3 sm:grid-cols-[10rem_1fr_1fr_6rem]">
+          <li key={DAYS[i]} className="grid items-end gap-3 sm:grid-cols-hours">
             <CheckboxField label={DAYS[i]!} checked={d.on} onCheckedChange={(on) => update(i, { on: on === true })} />
             {d.on ? (
               <>

@@ -16,10 +16,10 @@ export async function POST(request: Request) {
   if (!db || !stripe) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   try {
     const summary = await runHolds({ db, stripe });
-    console.info("[cron:holds] done", summary);
+    console.info("cron:holds done", summary);
     return NextResponse.json(summary);
   } catch (err) {
-    console.error("[cron:holds] failed", { err });
+    console.error("cron:holds failed", { err });
     return NextResponse.json({ error: "holds_failed" }, { status: 500 });
   }
 }

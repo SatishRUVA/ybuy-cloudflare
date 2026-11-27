@@ -57,6 +57,9 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
         </p>
         <p className="font-mono text-body-sm text-muted-foreground">Reference {b.id.slice(0, 8)}</p>
       </div>
+      <Link href={`/bookings/${b.id}/messages`} className="inline-flex min-h-11 items-center self-start text-label-lg text-primary hover:underline">
+        Message the renter
+      </Link>
       <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
     </PageContainer>
   );
