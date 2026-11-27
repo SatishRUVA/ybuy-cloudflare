@@ -16,9 +16,10 @@
 - Routes: quote, `bookings/[id]/cancel` (owner route tested here too), `owner/earnings` (dashboard link tested here too), `cron/payouts`, `cron/handoffs`
 - E2e (not run, needs a build): `booking-cancel`, `owner-earnings`, `renter-dashboard`
 - `listing-wizard` failed once and passed on rerun, so it looks flaky.
+- E2e: `e2e/helpers.ts` sign-in now waits for the post-sign-in redirect; it used to race the test's next navigation. `owner-wizard` "paused and resumed" is flaky: it failed in a batch run and passed 3 of 3 alone.
 
 ## Decisions for you
-1. I edited the committed 9a migration. If 9a is already applied to a shared database, you need a one-off backfill.
+1. I edited the committed 9a migration. You confirmed it's fine: no hosted database had any migration applied yet. From here on, fixes go in new migrations.
 2. The database doesn't block protection on new bookings; the quote engine does.
 3. No-show refund rows don't record their tax, so the tax cap only counts cancellation refunds.
 4. The mock's minimum service fee is 0 so existing e2e amounts stay the same.
