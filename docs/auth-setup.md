@@ -1,4 +1,8 @@
-# Auth setup: Supabase, Google, Meta (Facebook), Cloudflare
+# Auth setup: Supabase, Google, Meta (Facebook, disabled), Apple (disabled), Cloudflare
+
+**Launch status:** Google and email are **active**. Facebook and Apple are **disabled** via the config
+flags `auth.providers` (`{ id: "facebook" | "apple", enabled: false }`). Their code paths, buttons and
+copy are kept and render only when enabled. Steps to enable each later are in §5 (Facebook) and §7 (Apple).
 
 Everything you need to configure outside the codebase for Phase 2. Replace the placeholders:
 
@@ -19,10 +23,10 @@ Everything you need to configure outside the codebase for Phase 2. Replace the p
 
 | Method | Flow | App routes |
 |---|---|---|
-| Google, Facebook | OAuth with PKCE via Supabase | browser → provider → Supabase → `/auth/callback?code=…` → session cookie → onboarding or `next` |
+| Google (active); Facebook (disabled) | OAuth with PKCE via Supabase | browser → provider → Supabase → `/auth/callback?code=…` → session cookie → onboarding or `next` |
 | Email | Passwordless. One email with a **link** and a **6-digit code** | link → `/auth/confirm?token_hash=…&type=email`; or the user types the code on the sign-in page |
 | Email change (onboarding) | Supabase "secure email change" confirmation link | `/auth/confirm?…&type=email_change` → back to `/onboarding?email_verified=1` |
-| Apple | **Disabled** (config flag `auth.providers.apple = false`); see §7 | n/a |
+| Apple (disabled) | Config flag `auth.providers` → `apple`, `enabled: false`; see §7 | n/a |
 
 Sessions use `@supabase/ssr` cookies. `src/middleware.ts` refreshes the session and protects
 `/onboarding, /activity, /owner, /account, /messages, /notifications, /bookings, /book, /requests`.
@@ -107,7 +111,7 @@ SUPABASE_SERVICE_ROLE_KEY=...
    - **Email**: enabled. *Confirm email*: on. *Secure email change*: on. Email OTP length: 6.
      Email OTP expiration: 3600 s.
    - **Google**: enabled, with the Client ID/Secret from §4.
-   - **Facebook**: enabled, with the App ID/Secret from §5.
+   - **Facebook**: leave disabled until §5 is done.
    - **Apple**: leave disabled (§7).
    - **Phone**: leave disabled (no SMS: decision 7).
 5. **Authentication → Emails → SMTP settings** (the default sender is ~2 emails/hour and only to team
@@ -156,7 +160,10 @@ SUPABASE_SERVICE_ROLE_KEY=...
      - (only if using the local Supabase CLI stack) `http://127.0.0.1:54321/auth/v1/callback`
 3. Copy the **Client ID** and **Client secret** into Supabase → Providers → Google.
 
-## 5. Meta for Developers (Facebook Login)
+## 5. Meta for Developers (Facebook Login): disabled at launch
+
+**Status:** disabled (`auth.providers` → `facebook`, `enabled: false`). Nothing in this section is needed
+for launch. To enable later:
 
 1. **developers.facebook.com → My Apps → Create app**, use case *Authenticate and request data from
    users with Facebook Login*.
@@ -172,7 +179,9 @@ SUPABASE_SERVICE_ROLE_KEY=...
    - Valid OAuth Redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback`
 4. **Permissions**: `email` and `public_profile` (Standard Access is enough; no App Review needed).
 5. Copy **App ID** and **App secret** into Supabase → Providers → Facebook.
-6. Switch **App Mode** to **Live** for launch. In Development mode only app roles/testers can sign in.
+6. Switch **App Mode** to **Live**. In Development mode only app roles/testers can sign in.
+7. In Supabase → Providers → Facebook, enable it. Then set `enabled: true` for `facebook` in the
+   `auth.providers` config. The button and "Facebook" copy appear automatically.
 
 Some Facebook accounts have no email (phone sign-ups) or an unverified one. The app handles both:
 no email → explained error; unverified → onboarding asks for an email and confirms it by link.
@@ -186,12 +195,13 @@ no email → explained error; unverified → onboarding asks for an email and co
 - Local note: `wrangler dev` reports `localhost` as the host in middleware redirects even if you browse
   `127.0.0.1`. Browse `http://localhost:8787` locally.
 
-## 7. Sign in with Apple (kept disabled)
+## 7. Sign in with Apple: disabled at launch
 
-Requires a paid Apple Developer Program membership ($99/yr) and a client secret that must be
-regenerated every 6 months. To enable later: create a Services ID + Sign in with Apple key in the
-Apple Developer portal, add the Supabase callback as the return URL, configure Supabase → Providers →
-Apple, then set `auth.providers.apple.enabled = true` in config. The button appears automatically.
+**Status:** disabled (`auth.providers` → `apple`, `enabled: false`). Requires a paid Apple Developer
+Program membership ($99/yr) and a client secret that must be regenerated every 6 months. To enable later:
+create a Services ID + Sign in with Apple key in the Apple Developer portal, add the Supabase callback as
+the return URL, configure Supabase → Providers → Apple, then set `enabled: true` for `apple` in the
+`auth.providers` config. The button and "Apple" copy appear automatically.
 
 ## 8. Brand assets
 <a id="brand-assets"></a>

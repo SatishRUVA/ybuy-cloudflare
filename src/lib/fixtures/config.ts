@@ -5,7 +5,7 @@ export const appConfigFixture: AppConfig = {
   auth: {
     providers: [
       { id: "google", enabled: true },
-      { id: "facebook", enabled: true },
+      { id: "facebook", enabled: false },
       { id: "email", enabled: true },
       { id: "apple", enabled: false },
     ],

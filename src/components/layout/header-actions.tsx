@@ -10,7 +10,7 @@ import type { Viewer } from "@/lib/api/schemas/viewer";
 import { signInUrl } from "@/lib/auth/redirect";
 import { UserMenu } from "./user-menu";
 
-const LIST_ITEM_HREF = "/owner/listings/new/photos";
+const LIST_ITEM_HREF = "/owner/listings/new";
 
 function unreadLabel(name: string, n: number) {
   return n > 0 ? `${name}, ${n} unread` : name;

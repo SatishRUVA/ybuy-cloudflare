@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to YBuy with Google, Facebook or email.",
+  description: "Sign in to YBuy with Google or email.",
   robots: { index: false },
 };
 

@@ -14,7 +14,7 @@ const groups = [
       { href: "/search", label: "Browse rentals" },
       { href: "/bids", label: "Live bids" },
       { href: "/requests/new", label: "Request an item" },
-      { href: "/owner/listings/new/photos", label: "List an item" },
+      { href: "/owner/listings/new", label: "List an item" },
     ],
   },
   {

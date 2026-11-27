@@ -19,7 +19,13 @@ import { ProviderButton } from "./provider-button";
 
 type OAuthProvider = Exclude<AuthProviderId, "email">;
 
-/** Sign-in card (screen 00): Google, Facebook and passwordless email. Apple only if enabled in config. */
+const PROVIDER_NAMES: Record<OAuthProvider, string> = {
+  google: "Google",
+  apple: "Apple",
+  facebook: "Facebook",
+};
+
+/** Sign-in card (screen 00): OAuth buttons and passwordless email, each shown only if enabled in config. */
 export function SignInCard() {
   const params = useSearchParams();
   const next = params.get("next");
@@ -34,6 +40,14 @@ export function SignInCard() {
     config?.auth.providers.some((p) => p.id === id && p.enabled) ?? false;
   const oauth = (["google", "apple", "facebook"] as const).filter(enabled);
   const unavailable = !isSupabaseConfigured;
+  const methodNames = [
+    ...oauth.map((p) => PROVIDER_NAMES[p]),
+    ...(enabled("email") ? ["email"] : []),
+  ];
+  const methodsCopy =
+    methodNames.length > 1
+      ? `${methodNames.slice(0, -1).join(", ")} or ${methodNames[methodNames.length - 1]}`
+      : (methodNames[0] ?? "");
 
   async function startOAuth(provider: OAuthProvider) {
     setError(null);
@@ -60,8 +74,8 @@ export function SignInCard() {
           Sign in to YBuy
         </h1>
         <p className="text-body-md text-muted-foreground">
-          Continue with Google, Facebook or email. First-time neighbors set up their profile and
-          verify their email next.
+          Continue with {methodsCopy}. First-time neighbors set up their profile and verify their
+          email next.
         </p>
       </div>
 

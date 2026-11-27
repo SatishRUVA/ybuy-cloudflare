@@ -135,7 +135,7 @@ test("unverified provider email must be confirmed by email link before finishing
     name: "Fay Book",
   });
   await gotoHydrated(page, "/sign-in");
-  await page.getByRole("button", { name: "Continue with Facebook" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.getByRole("heading", { name: "Email verification" })).toBeVisible();
 

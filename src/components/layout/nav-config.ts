@@ -25,7 +25,7 @@ export const bottomNav: BottomNavItem[] = [
   { href: "/", label: "Explore", icon: Compass, activePrefixes: ["/search", "/listings"] },
   { href: "/bids", label: "Bids", icon: Gavel },
   {
-    href: "/owner/listings/new/photos",
+    href: "/owner/listings/new",
     label: "List",
     icon: CirclePlus,
     activePrefixes: ["/owner/listings/new"],

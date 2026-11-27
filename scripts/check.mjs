@@ -41,7 +41,27 @@ function run(step) {
 
 // Pull a failure excerpt: first MAX_LINES lines starting at the first error-like line.
 function excerpt(step) {
-  const lines = readFileSync(`.logs/${step.name}.log`, "utf8").split(/\r?\n/);
+  const lines = readFileSync(`.logs/${step.name}.log`, "utf8")
+    .split(/\r?\n/)
+    .filter((l) => !/\[WebServer\]/.test(l));
+  if (step.name === "e2e") {
+    // Playwright: failing test titles are lines like "  1) [desktop] › file:69:1 › title",
+    // each followed by its error block.
+    const out = [];
+    lines.forEach((l, idx) => {
+      if (!/^\s*\d+\)\s+\[?.*›/.test(l)) return;
+      out.push(l.trim());
+      let n = 0;
+      for (let j = idx + 1; j < lines.length && n < 4; j++) {
+        if (/^\s*\d+\)\s+\[?.*›/.test(lines[j])) break;
+        if (lines[j].trim()) {
+          out.push(`    ${lines[j].trim()}`);
+          n++;
+        }
+      }
+    });
+    if (out.length) return out.slice(0, MAX_LINES * 2);
+  }
   const re = step.errors ?? /error|fail|✗|×|FAIL/i;
   let i = lines.findIndex((l) => re.test(l));
   if (i < 0) i = 0;
