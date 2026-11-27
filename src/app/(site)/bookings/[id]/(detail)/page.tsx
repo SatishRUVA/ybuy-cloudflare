@@ -1,0 +1,160 @@
+import { ChevronLeft, ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
+import { formatDateSpan, formatWindow } from "@/components/booking/format";
+import { PendingActions } from "@/components/dashboard/pending-actions";
+import { Thumb } from "@/components/dashboard/dash-ui";
+import { PageContainer } from "@/components/layout/page-container";
+import { Banner } from "@/components/ui/banner";
+import { StatusPill } from "@/components/ui/status-pill";
+import { signInUrl } from "@/lib/auth/redirect";
+import { BOOKING_STATUS, NEXT_ACTION, formatDateTime } from "@/lib/dashboard/format";
+import type { BookingDetail } from "@/lib/dashboard/schema";
+import { getRenterBookingDetail } from "@/lib/dashboard/service";
+import { formatCents } from "@/lib/search/format";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Booking details", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={strong ? "flex justify-between border-t border-border pt-3 text-label-lg" : "flex justify-between text-body-md"}>
+      <dt className={strong ? "text-foreground" : "text-muted-foreground"}>{label}</dt>
+      <dd className="text-foreground tabular-nums">{formatCents(value)}</dd>
+    </div>
+  );
+}
+
+function Breakdown({ d }: { d: BookingDetail }) {
+  const b = d.breakdown;
+  const lines: [string, number][] = [
+    ["Rental", b.rentalCents],
+    ...(b.discountCents > 0 ? ([["Multi-day discount", -b.discountCents]] as [string, number][]) : []),
+    ["Service fee", b.serviceFeeCents],
+    ...(b.deliveryCents > 0 ? ([["Delivery", b.deliveryCents]] as [string, number][]) : []),
+    ...(b.installationCents > 0 ? ([["Installation", b.installationCents]] as [string, number][]) : []),
+    ...(b.protectionCents > 0 ? ([["Damage protection", b.protectionCents]] as [string, number][]) : []),
+    ["Tax", b.taxCents],
+  ];
+  return (
+    <section aria-labelledby="quote-title" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+      <h2 id="quote-title" className="text-title-md text-foreground">
+        Price breakdown
+      </h2>
+      <dl className="flex flex-col gap-2" data-testid="breakdown">
+        {lines.map(([label, cents]) => (
+          <Row key={label} label={label} value={cents} />
+        ))}
+        <Row label="Total" value={b.totalCents} strong />
+      </dl>
+      <p className="flex gap-2 text-body-md text-muted-foreground" data-testid="hold-note">
+        <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+        {d.holdCents > 0
+          ? `A refundable security hold of ${formatCents(d.holdCents)} is placed on your card before handoff. It is not part of the total above and is released when the item comes back in good condition.`
+          : "No security hold applies to this booking."}
+      </p>
+    </section>
+  );
+}
+
+function Handoff({ d }: { d: BookingDetail }) {
+  return (
+    <section aria-labelledby="handoff-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+      <h2 id="handoff-title" className="text-title-md text-foreground">
+        {d.handoff === "pickup" ? "Pickup" : "Delivery"}
+      </h2>
+      {d.handoff === "pickup" && d.pickup ? (
+        d.pickup.addressVisible && d.pickup.address ? (
+          <p className="text-body-md text-foreground" data-testid="pickup-address">
+            {d.pickup.address.street}
+            {d.pickup.address.unit ? `, ${d.pickup.address.unit}` : ""}, {d.pickup.address.city},{" "}
+            {d.pickup.address.region} {d.pickup.address.postalCode}
+          </p>
+        ) : (
+          <>
+            {d.pickup.area ? <p className="text-body-md text-foreground">Near {d.pickup.area}</p> : null}
+            <p className="text-body-md text-muted-foreground" data-testid="address-hidden">
+              The exact pickup address is shown once your booking is confirmed and paid.
+            </p>
+          </>
+        )
+      ) : null}
+      {d.windows.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {d.windows.map((w) => (
+            <li key={`${w.leg}-${w.date}`} className="text-body-md text-foreground">
+              {w.leg === "drop_off" ? "Drop-off" : "Return pickup"}: {formatDateSpan(w.date, w.date)},{" "}
+              {formatWindow(w.start, w.end)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {d.deliveryAddress ? (
+        <p className="text-body-md text-muted-foreground">
+          Delivering to {d.deliveryAddress.street}
+          {d.deliveryAddress.unit ? `, ${d.deliveryAddress.unit}` : ""}, {d.deliveryAddress.postalCode}
+        </p>
+      ) : null}
+      {d.handoff === "pickup" ? (
+        <p className="text-body-md text-muted-foreground">Pick up on {formatDateSpan(d.startDate, d.startDate)}.</p>
+      ) : null}
+    </section>
+  );
+}
+
+/** Renter booking detail. The exact pickup address only comes back for a confirmed, paid booking. */
+export default async function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+  const db = await getSupabaseServerClient();
+  const user = db ? (await db.auth.getUser()).data.user : null;
+  if (!db || !user) redirect(signInUrl(`/bookings/${id}`));
+  const d = await getRenterBookingDetail(db, id);
+  if (!d) notFound();
+
+  const status = BOOKING_STATUS[d.status];
+  const next = NEXT_ACTION[d.nextAction];
+  const units = `${d.quantity} ${d.quantity === 1 ? "unit" : "units"}`;
+  return (
+    <PageContainer className="flex flex-col gap-6 py-8">
+      <Link href="/activity" className="inline-flex min-h-11 items-center gap-1 text-label-lg text-primary hover:underline">
+        <ChevronLeft aria-hidden="true" className="size-5" />
+        Your activity
+      </Link>
+      <div className="flex gap-4">
+        <Thumb path={d.photoPath} className="size-24 sm:size-32" />
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className="text-headline-md text-foreground">{d.listingTitle}</h1>
+          <StatusPill tone={status.tone} icon={status.icon} className="self-start">
+            {status.label}
+          </StatusPill>
+          <p className="text-body-md text-muted-foreground">
+            {formatDateSpan(d.startDate, d.endDate)} · {units} · Owner {d.ownerName}
+          </p>
+          <p className="font-mono text-body-sm text-muted-foreground">Reference {d.id.slice(0, 8)}</p>
+        </div>
+      </div>
+      {next ? <p className="text-body-lg text-foreground">{next}</p> : null}
+      {d.status === "pending_payment" && d.expiresAt ? (
+        <Banner
+          tone="warning"
+          title={`Your dates are held until ${formatDateTime(d.expiresAt)}`}
+          description="Pay before then to confirm the booking."
+        />
+      ) : null}
+      {d.nextAction === "continue_payment" ? <PendingActions bookingId={d.id} canCancel={!d.isAuction} /> : null}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Breakdown d={d} />
+        <Handoff d={d} />
+      </div>
+      {d.status === "confirmed" ? (
+        <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
+          Need to cancel? Contact support.
+        </p>
+      ) : null}
+    </PageContainer>
+  );
+}

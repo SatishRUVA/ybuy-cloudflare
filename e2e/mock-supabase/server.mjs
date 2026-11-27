@@ -35,6 +35,7 @@ function reset() {
     bookings: [], // rows created by create_booking
     auctions: [], // Phase 5b: auctions created by /__mock/auction
     owner: { listings: new Map(), payouts: new Map(), deleted: [] }, // Phase 6 owner wizard
+    dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     stripe: {
       sessions: new Map(), // id -> session
       customers: new Map(), // user id -> customer id
@@ -1434,6 +1435,61 @@ const server = createServer(async (req, res) => {
       if (!bk || bk.renter !== user.id || !isHoldActive(bk)) return json(res, 200, false);
       bk.status = "cancelled";
       return json(res, 200, true);
+    }
+
+    // ---------------- Dashboards (Phase 7). Stand-ins for the dashboard_* RPCs: they serve what a
+    // test seeded for the signed-in user and nothing else, so a second user sees empty lists. The real
+    // scoping rules (RLS, address hiding) are covered by supabase/tests/dashboards.test.ts. ----
+    if (p === "/__mock/dashboard") {
+      const b = body();
+      state.dash.set(b.userId, b);
+      return json(res, 200, { ok: true });
+    }
+    if (p.startsWith("/rest/v1/rpc/dashboard_") || p === "/rest/v1/rpc/get_renter_booking_detail") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const d = state.dash.get(user.id) ?? {};
+      const page = (rows) => {
+        const off = a.p_offset ?? 0;
+        return { total: rows.length, items: rows.slice(off, off + (a.p_limit ?? 10)) };
+      };
+      const name = p.split("/").pop();
+      const bookings = d.bookings ?? [];
+      if (name === "dashboard_renter_bookings") return json(res, 200, page(bookings.filter((x) => x.tab === a.p_tab)));
+      if (name === "dashboard_renter_bids") return json(res, 200, page(d.bids ?? []));
+      if (name === "dashboard_renter_saved") return json(res, 200, page(d.saved ?? []));
+      if (name === "dashboard_renter_counts") {
+        const n = (t) => bookings.filter((x) => x.tab === t).length;
+        return json(res, 200, {
+          upcoming: n("upcoming"), active: n("active"), past: n("past"),
+          saved: (d.saved ?? []).length, bids: (d.bids ?? []).length,
+        });
+      }
+      if (name === "get_renter_booking_detail") return json(res, 200, (d.details ?? {})[a.target] ?? null);
+      if (name === "dashboard_owner_listings") {
+        const rows = [...state.owner.listings.values()]
+          .filter((l) => l.owner_id === user.id)
+          .map((l) => ({
+            id: l.id, title: l.title, status: l.status, photoPath: null, pausedReason: l.paused_reason ?? null,
+            reviewNote: null, biddingEnabled: false, updatedAt: l.updated_at,
+          }));
+        return json(res, 200, page(rows));
+      }
+      if (name === "dashboard_owner_bookings") return json(res, 200, page(d.ownerBookings ?? []));
+      if (name === "dashboard_owner_auctions") return json(res, 200, page(d.ownerAuctions ?? []));
+      if (name === "dashboard_owner_summary") {
+        const by = { draft: 0, pending_review: 0, published: 0, paused: 0, archived: 0 };
+        for (const l of state.owner.listings.values()) if (l.owner_id === user.id) by[l.status] += 1;
+        return json(res, 200, {
+          upcomingBookings: (d.ownerBookings ?? []).filter((x) => x.status === "confirmed").length,
+          listingsByStatus: by,
+          auctionsRunning: (d.ownerAuctions ?? []).filter((x) => x.phase === "live").length,
+          pendingEarningsCents: d.pendingEarningsCents ?? 0,
+        });
+      }
+      if (name === "dashboard_badges") return json(res, 200, d.badges ?? { renting: 0, owning: 0 });
+      return json(res, 404, { code: "PGRST202", message: "no such function" });
     }
 
     // ---------------- Owner listing wizard (Phase 6). Stand-ins for the 6a RPCs and tables; the real

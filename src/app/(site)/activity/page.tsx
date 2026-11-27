@@ -1,13 +1,94 @@
+import { CalendarX2, Gavel, Heart } from "lucide-react";
 import type { Metadata } from "next";
-import { DashboardPlaceholder } from "@/components/layout/dashboard-placeholder";
+import { redirect } from "next/navigation";
+import { BidCard, BookingCard, SavedCard } from "@/components/dashboard/renter-cards";
+import { DashHeader, Pager, SectionNav } from "@/components/dashboard/dash-ui";
+import { PageContainer } from "@/components/layout/page-container";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { signInUrl } from "@/lib/auth/redirect";
+import { getRenterCounts, getRenterTab } from "@/lib/dashboard/service";
+import { RENTER_TABS, type RenterTab } from "@/lib/dashboard/schema";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import Link from "next/link";
 
-export const metadata: Metadata = { title: "Your activity · Renting" };
+export const metadata: Metadata = { title: "Your activity · Renting", robots: { index: false } };
+export const dynamic = "force-dynamic";
 
-export default function RenterActivityPage() {
+const LABEL: Record<RenterTab, string> = {
+  upcoming: "Upcoming",
+  active: "Active",
+  past: "Past",
+  saved: "Saved",
+  bids: "Bids",
+};
+
+const EMPTY: Record<RenterTab, { title: string; description: string }> = {
+  upcoming: { title: "No upcoming rentals", description: "When you book something, it shows up here." },
+  active: { title: "Nothing rented right now", description: "Items you currently have out appear here." },
+  past: { title: "No past rentals yet", description: "Finished, cancelled and expired bookings appear here." },
+  saved: { title: "No saved listings", description: "Tap the heart on a listing to keep it here." },
+  bids: { title: "No bids yet", description: "Auctions you bid on appear here with your standing." },
+};
+
+const parseTab = (v?: string): RenterTab =>
+  (RENTER_TABS as readonly string[]).includes(v ?? "") ? (v as RenterTab) : "upcoming";
+const parsePage = (v?: string) => Math.max(1, Math.min(Number.parseInt(v ?? "1", 10) || 1, 10_000));
+
+/** Screen 08. Each tab is read by the server through a function that only returns the caller's rows. */
+export default async function RenterActivityPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; page?: string }>;
+}) {
+  const sp = await searchParams;
+  const tab = parseTab(sp.tab);
+  const page = parsePage(sp.page);
+  const db = await getSupabaseServerClient();
+  const user = db ? (await db.auth.getUser()).data.user : null;
+  if (!db || !user) redirect(signInUrl("/activity"));
+
+  const [counts, data] = await Promise.all([getRenterCounts(db), getRenterTab(db, tab, page)]);
+  const href = (t: RenterTab, p = 1) => `/activity?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
+  const empty = EMPTY[tab];
+
   return (
-    <DashboardPlaceholder
-      title="Renting dashboard arrives in Phase 7"
-      description="Your bookings, bids and requests will show here."
-    />
+    <PageContainer className="flex flex-col gap-6 py-8">
+      <DashHeader title="Your activity" intro="Bookings, saved listings and bids." />
+      <SectionNav
+        label="Rental sections"
+        current={tab}
+        items={RENTER_TABS.map((t) => ({ id: t, label: LABEL[t], count: counts[t], href: href(t) }))}
+      />
+      <section aria-label={LABEL[tab]} className="flex flex-col gap-4">
+        {data.items.length === 0 ? (
+          <EmptyState
+            icon={tab === "bids" ? Gavel : tab === "saved" ? Heart : CalendarX2}
+            title={empty.title}
+            description={empty.description}
+            action={
+              <Button asChild variant="secondary">
+                <Link href="/search">Browse rentals</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {data.items.map((item) => (
+              <li key={"id" in item ? item.id : "auctionId" in item ? item.auctionId : item.listingId}>
+                {"auctionId" in item ? (
+                  <BidCard bid={item} />
+                ) : "savedAt" in item ? (
+                  <SavedCard item={item} />
+                ) : (
+                  <BookingCard b={item} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Pager page={page} total={data.total} hrefFor={(p) => href(tab, p)} />
+      </section>
+    </PageContainer>
   );
 }

@@ -1,0 +1,73 @@
+import { CircleCheck, CircleX, Clock, FilePen, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
+import type {
+  DashboardBookingStatus,
+  DashboardListingStatus,
+  HandoffWindow,
+  NextAction,
+  RenterBid,
+} from "./schema";
+import { formatClock, formatShortDate, formatWindow } from "@/components/booking/format";
+
+/** Labels only: the server decides every status and next action; these just name them. */
+type Tone = "neutral" | "info" | "success" | "warning" | "error";
+type Pill = { label: string; tone: Tone; icon: LucideIcon };
+
+export const BOOKING_STATUS: Record<DashboardBookingStatus, Pill> = {
+  pending_payment: { label: "Payment pending", tone: "warning", icon: Clock },
+  confirmed: { label: "Confirmed", tone: "success", icon: CircleCheck },
+  cancelled: { label: "Cancelled", tone: "neutral", icon: CircleX },
+  expired: { label: "Expired", tone: "neutral", icon: CircleX },
+};
+
+export const LISTING_STATUS: Record<DashboardListingStatus, Pill> = {
+  draft: { label: "Draft", tone: "neutral", icon: FilePen },
+  pending_review: { label: "Pending review", tone: "warning", icon: Clock },
+  published: { label: "Published", tone: "success", icon: CircleCheck },
+  paused: { label: "Paused", tone: "warning", icon: Pause },
+  archived: { label: "Archived", tone: "neutral", icon: Archive },
+};
+
+export const BID_STATE: Record<RenterBid["state"], Pill> = {
+  leading: { label: "Leading", tone: "success", icon: TrendingUp },
+  outbid: { label: "Outbid", tone: "warning", icon: Gavel },
+  won: { label: "Won", tone: "success", icon: Trophy },
+  lost: { label: "Lost", tone: "neutral", icon: CircleX },
+};
+
+export const AUCTION_PHASE: Record<string, Pill> = {
+  scheduled: { label: "Scheduled", tone: "info", icon: Clock },
+  live: { label: "Live", tone: "success", icon: Gavel },
+  ended: { label: "Ended, closing", tone: "neutral", icon: Clock },
+  offered: { label: "Awaiting winner payment", tone: "warning", icon: Clock },
+  sold: { label: "Sold", tone: "success", icon: CircleCheck },
+  unsold: { label: "Unsold", tone: "neutral", icon: CircleX },
+  cancelled: { label: "Cancelled", tone: "neutral", icon: CircleX },
+};
+
+export const NEXT_ACTION: Record<NextAction, string | null> = {
+  continue_payment: "Complete payment to keep your dates",
+  prepare_handoff: "Get ready for pickup or delivery",
+  return_item: "Return the item on time",
+  none: null,
+};
+
+export function handoffSummary(handoff: "pickup" | "delivery", windows: HandoffWindow[]): string {
+  if (handoff === "pickup") return "Pickup";
+  if (windows.length === 0) return "Delivery";
+  const parts = windows.map(
+    (w) =>
+      `${w.leg === "drop_off" ? "Drop-off" : "Return"} ${formatShortDate(w.date)}, ${formatWindow(w.start, w.end)}`,
+  );
+  return `Delivery · ${parts.join(" · ")}`;
+}
+
+/** "Nov 28, 3:30pm" in the viewer's own time zone. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d);
+  const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `${date}, ${formatClock(hhmm)}`;
+}
+
+/** Whole pages for a total; at least 1. */
+export const pageCount = (total: number, size: number) => Math.max(1, Math.ceil(total / size));
