@@ -4,6 +4,7 @@ import { CalendarClock, Lock, MapPin, ShieldCheck, Truck, Wrench } from "lucide-
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
+import { LiabilityNote } from "@/components/booking/liability-note";
 import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -644,28 +645,35 @@ export function ReviewBookingView({
           </>
         ) : null}
 
-        <section aria-label="Damage protection" className={card}>
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusPill icon={ShieldCheck} tone="success">
-              Optional
-            </StatusPill>
-            {quote ? (
-              <span className="text-label-md text-primary">
-                {plus(quote.offers.protection.amountCents)}
-              </span>
-            ) : null}
-          </div>
-          <SwitchField
-            label="Damage protection"
-            description={
-              quote
-                ? `Covers accidental damage up to ${formatCents(quote.offers.protection.coverageCents)} during your rental.`
-                : "Covers accidental damage during your rental."
-            }
-            checked={protection}
-            onCheckedChange={setProtection}
-          />
-        </section>
+        {quote?.offers.protection === null ? (
+          <section aria-label="Damage liability" className={card}>
+            <LiabilityNote liability={quote.liability} />
+          </section>
+        ) : (
+          <section aria-label="Damage protection" className={card}>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill icon={ShieldCheck} tone="success">
+                Optional
+              </StatusPill>
+              {quote?.offers.protection ? (
+                <span className="text-label-md text-primary">
+                  {plus(quote.offers.protection.amountCents)}
+                </span>
+              ) : null}
+            </div>
+            <SwitchField
+              label="Damage protection"
+              description={
+                quote?.offers.protection
+                  ? `Covers accidental damage up to ${formatCents(quote.offers.protection.coverageCents)} during your rental.`
+                  : "Covers accidental damage during your rental."
+              }
+              checked={protection}
+              onCheckedChange={setProtection}
+            />
+            {quote ? <LiabilityNote liability={quote.liability} /> : null}
+          </section>
+        )}
       </div>
 
       <aside aria-label="Price summary" className="lg:sticky lg:top-24 lg:self-start">

@@ -4,7 +4,15 @@ import { z } from "zod";
 import type { RpcClient } from "@/lib/search/service";
 import { PaymentError } from "./checkout";
 import { paymentIntentFee, chargeStripeFee } from "./fees";
-import { TransferItemSchema, findOrResendTransfer, sendTransfer, type TransferItem, type TransferOutcome } from "./transfers";
+import {
+  ReversalItemSchema,
+  TransferItemSchema,
+  findOrResendTransfer,
+  sendReversal,
+  sendTransfer,
+  type TransferItem,
+  type TransferOutcome,
+} from "./transfers";
 
 export type PayoutDeps = { db: RpcClient; stripe: Stripe; now?: () => number };
 
@@ -24,6 +32,7 @@ export type PayoutSummary = {
   reconciled: number;
   fees: number;
   checkFailures: number;
+  reversed: number;
   errors: number;
 };
 
@@ -56,10 +65,20 @@ async function record(db: RpcClient, item: TransferItem, out: TransferOutcome, s
 
 /**
  * Payout cron: sends due transfers, reconciles pending ones with no recorded answer, and
- * backfills charge ids and Stripe fees. Transfer reversals join in 9b.
+ * backfills charge ids and Stripe fees, and sends queued transfer reversals (9b).
  */
 export async function runPayouts(deps: PayoutDeps): Promise<PayoutSummary> {
-  const s: PayoutSummary = { sent: 0, retry: 0, failed: 0, deferred: 0, reconciled: 0, fees: 0, checkFailures: 0, errors: 0 };
+  const s: PayoutSummary = {
+    sent: 0,
+    retry: 0,
+    failed: 0,
+    deferred: 0,
+    reconciled: 0,
+    fees: 0,
+    checkFailures: 0,
+    reversed: 0,
+    errors: 0,
+  };
   const now = deps.now ?? Date.now;
 
   const due = z.array(TransferItemSchema).parse(await rpc(deps.db, "claim_due_transfers", { p_limit: 25 }));
@@ -69,6 +88,30 @@ export async function runPayouts(deps: PayoutDeps): Promise<PayoutSummary> {
     } catch (err) {
       s.errors += 1;
       console.error("[payouts] send failed", { id: item.id, err });
+    }
+  }
+
+  // Reversals: a row left "sending" without an answer is claimed again later with the same key.
+  const reversals = z.array(ReversalItemSchema).parse(await rpc(deps.db, "claim_due_reversals", { p_limit: 25 }));
+  for (const r of reversals) {
+    try {
+      const out = await sendReversal(deps.stripe, r);
+      if (out.status === "unknown") {
+        s.deferred += 1;
+        continue;
+      }
+      await rpc(deps.db, "record_reversal_result", {
+        p_id: r.id,
+        p_reversal_id: out.status === "sent" ? out.reversalId : null,
+        p_ok: out.status === "sent",
+        p_error: out.status === "sent" ? null : out.error,
+        p_amount_reversed: out.status === "sent" ? out.amountReversed : null,
+      });
+      if (out.status === "sent") s.reversed += 1;
+      else console.error("[payouts] reversal refused", { id: r.id, error: out.error });
+    } catch (err) {
+      s.errors += 1;
+      console.error("[payouts] reversal failed", { id: r.id, err });
     }
   }
 

@@ -20,9 +20,21 @@ import { formatCents } from "@/lib/search/format";
 import { Thumb, cardClass } from "./dash-ui";
 import { OwnerRowActions } from "./owner-row-actions";
 
-function Stat({ icon: Icon, label, value, note }: { icon: typeof Banknote; label: string; value: string; note?: string }) {
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  note,
+  href,
+}: {
+  icon: typeof Banknote;
+  label: string;
+  value: string;
+  note?: string;
+  href?: string;
+}) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4 shadow-card">
+    <div className="relative flex flex-col gap-1 rounded-lg border border-border bg-card p-4 shadow-card">
       <span className="flex items-center gap-2 text-label-md text-muted-foreground">
         <Icon aria-hidden="true" className="size-4" />
         {label}
@@ -31,6 +43,11 @@ function Stat({ icon: Icon, label, value, note }: { icon: typeof Banknote; label
         {value}
       </span>
       {note ? <span className="text-body-sm text-muted-foreground">{note}</span> : null}
+      {href ? (
+        <Link href={href} className="text-label-md text-primary underline-offset-4 hover:underline after:absolute after:inset-0">
+          View {label.toLowerCase()}
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -63,7 +80,8 @@ export function SummaryCards({ s }: { s: OwnerSummary }) {
         icon={Banknote}
         label="Pending earnings"
         value={formatCents(s.pendingEarningsCents)}
-        note="Payouts start once enabled"
+        note={s.earningsNote}
+        href="/owner/earnings"
       />
     </section>
   );

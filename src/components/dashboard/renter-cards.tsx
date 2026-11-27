@@ -46,7 +46,9 @@ export function BookingCard({ b }: { b: RenterBooking }) {
           <PendingActions bookingId={b.id} canCancel={!b.isAuction} />
         ) : null}
         {(b.status === "confirmed" || b.status === "ready") && b.nextAction === "prepare_handoff" ? (
-          <p className="text-body-sm text-muted-foreground">Need to cancel? Contact support.</p>
+          <p className="text-body-sm text-muted-foreground">
+            {b.isAuction ? "Need to cancel? Contact support." : "Need to cancel? Open the booking."}
+          </p>
         ) : null}
         <Link href={`/bookings/${b.id}`} className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline">
           {b.needsWindows ? "Choose windows" : ["ready", "in_progress", "return_due", "overdue", "owner_review", "unresolved"].includes(b.status) ? "Open handoff" : "View details"}

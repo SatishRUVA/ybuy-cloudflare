@@ -16,6 +16,7 @@ function inputs(overrides: Partial<QuoteInputs> = {}, config: Partial<QuoteInput
   return {
     listingId: LISTING,
     dailyRateCents: 500,
+    itemValueCents: 20000,
     totalUnits: 5,
     unitsAvailable: 5,
     discountTiers: [
@@ -41,6 +42,12 @@ function inputs(overrides: Partial<QuoteInputs> = {}, config: Partial<QuoteInput
       maxRentalDays: 30,
       maxDeliveryFeeCents: 2500,
       protectionRateBps: 1000,
+      serviceFeeMinCents: 0,
+      protectionOffered: true,
+      protectionPricingMode: "rental_bps" as const,
+      protectionItemValueBps: 300,
+      protectionMinCents: 500,
+      damageWaiverDeductibleCents: 5000,
       protectionCoverageCents: 15000,
       bookingHoldMinutes: 15,
       ...config,
@@ -418,5 +425,65 @@ describe("POST /api/quote: infrastructure", () => {
   it("503 when Supabase isn't configured", async () => {
     client = null;
     expect((await post(req())).status).toBe(503);
+  });
+});
+
+describe("POST /api/quote: Phase 9b pricing config", () => {
+  it("applies the minimum service fee only below the threshold", async () => {
+    // 1 day at $5.00: 10% = 50 < 150 minimum.
+    const low = await quote({}, inputs({}, { serviceFeeMinCents: 150 }));
+    expect(amount(low, "service_fee")).toBe(150);
+    expect(low.lines.find((l) => l.kind === "service_fee")?.detail).toBe("Minimum service fee");
+    expect(low.total.amountCents).toBe(sumLines(low));
+    // 5 units x 4 days x $5.00 = 10 000 before discount; the % fee is above the minimum.
+    const high = await quote({ quantity: 5, endDate: "2027-03-14" }, inputs({}, { serviceFeeMinCents: 150 }));
+    expect(amount(high, "service_fee")).toBeGreaterThan(150);
+    expect(high.lines.find((l) => l.kind === "service_fee")?.detail).toMatch(/of the rental/);
+  });
+
+  it("returns the hold tier picked by the server", async () => {
+    const q = await quote({}, inputs({}, { holdAmountCents: 1500 }));
+    expect(q.hold.amountCents).toBe(1500);
+  });
+
+  it("returns liability with and without protection", async () => {
+    const q = await quote({}, inputs({ itemValueCents: 20000 }, { damageWaiverDeductibleCents: 5000 }));
+    expect(q.liability).toEqual({
+      declaredValueCents: 20000,
+      withoutProtectionMaxCents: 20000,
+      withProtectionMaxCents: 5000,
+    });
+    expect(q.protection).toMatchObject({ available: true, deductibleCents: 5000, coverageCents: 15000 });
+  });
+
+  it("hides protection (withProtectionMaxCents null) at item value = deductible, offers it at +1", async () => {
+    const at = await quote({}, inputs({ itemValueCents: 5000 }));
+    expect(at.protection.available).toBe(false);
+    expect(at.offers.protection).toBeNull();
+    expect(at.liability.withProtectionMaxCents).toBeNull();
+    const above = await quote({}, inputs({ itemValueCents: 5001 }));
+    expect(above.protection.available).toBe(true);
+    expect(above.liability.withProtectionMaxCents).toBe(5000);
+  });
+
+  it("the kill switch hides protection and rejects protection=true", async () => {
+    const q = await quote({}, inputs({}, { protectionOffered: false }));
+    expect(q.protection.available).toBe(false);
+    rpc.mockResolvedValueOnce({ data: inputs({}, { protectionOffered: false }), error: null });
+    const res = await post(req({ extras: { protection: true } }));
+    expect(res.status).toBe(400);
+    expect((res.json as { error: string }).error).toBe("protection_unavailable");
+  });
+
+  it("prices protection by rental (today's rule) or by item value with a minimum", async () => {
+    const rental = await quote({ extras: { protection: true } }, inputs({}, { protectionRateBps: 1000 }));
+    expect(amount(rental, "protection")).toBe(50);
+    const byValue = (itemValueCents: number) =>
+      quote(
+        { extras: { protection: true } },
+        inputs({ itemValueCents }, { protectionPricingMode: "item_value_bps", protectionItemValueBps: 300, protectionMinCents: 500 }),
+      );
+    expect(amount(await byValue(100_000), "protection")).toBe(3000); // 3% of $1,000
+    expect(amount(await byValue(10_000), "protection")).toBe(500); // 3% = 300 → minimum 500
   });
 });

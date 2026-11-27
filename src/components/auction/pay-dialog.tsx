@@ -10,6 +10,7 @@ import { SwitchField } from "@/components/ui/switch";
 import { AuctionRejected } from "@/lib/api/auctions";
 import { useAuctionQuote, usePayAuction } from "@/lib/queries/use-auction";
 import { usePickupSlots } from "@/lib/queries/use-handoff";
+import { LiabilityNote } from "@/components/booking/liability-note";
 import { formatCents } from "@/lib/search/format";
 
 /**
@@ -125,13 +126,16 @@ export function PayDialog({
                     onCheckedChange={setInstallation}
                   />
                 ) : null}
-                <SwitchField
-                  label="Damage protection"
-                  description={`+${formatCents(q.offers.protection.amountCents)} · covers up to ${formatCents(q.offers.protection.coverageCents)}`}
-                  checked={protection}
-                  onCheckedChange={setProtection}
-                />
+                {q.offers.protection ? (
+                  <SwitchField
+                    label="Damage protection"
+                    description={`+${formatCents(q.offers.protection.amountCents)} · covers up to ${formatCents(q.offers.protection.coverageCents)}`}
+                    checked={protection}
+                    onCheckedChange={setProtection}
+                  />
+                ) : null}
               </div>
+              <LiabilityNote liability={q.liability} />
               <dl className="flex flex-col gap-1 text-body-md">
                 {q.lines.map((line) => (
                   <div key={`${line.kind}-${line.label}`} className="flex justify-between gap-3">

@@ -79,6 +79,8 @@ export const PaymentOutcomeSchema = z.object({
   reason: z.string().optional(),
   /** payment_refunds row to send (late payments). */
   refundId: z.uuid().nullish(),
+  /** That row's Stripe idempotency key (rows from before 9a keep refund:<payment intent>). */
+  refundStripeKey: z.string().nullish(),
 });
 export type PaymentOutcome = z.infer<typeof PaymentOutcomeSchema>;
 
@@ -89,6 +91,7 @@ export const ReconcileCandidatesSchema = z.object({
     z.object({
       refundId: z.uuid(),
       idempotencyKey: z.string(),
+      stripeKey: z.string().optional(),
       paymentIntentId: z.string(),
       bookingId: z.uuid(),
       amountCents: z.number().int(),

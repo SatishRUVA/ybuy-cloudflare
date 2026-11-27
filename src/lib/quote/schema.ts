@@ -61,6 +61,8 @@ export const QuoteInputsSchema = z.object({
   dailyRateCents: z.number().int().positive(),
   totalUnits: z.number().int().nonnegative(),
   unitsAvailable: z.number().int().nonnegative(),
+  /** The owner's declared item value (caps damage liability; picks the hold tier). */
+  itemValueCents: z.number().int().nonnegative(),
   discountTiers: z.array(DiscountTierSchema),
   deliveryEnabled: z.boolean(),
   tripFeeCents: z.number().int().nonnegative().nullable(),
@@ -75,6 +77,7 @@ export const QuoteInputsSchema = z.object({
   blockedRanges: z.array(DateRangeSchema),
   config: z.object({
     serviceFeeBps: z.number().int().nonnegative(),
+    serviceFeeMinCents: z.number().int().nonnegative(),
     taxRateBps: z.number().int().nonnegative(),
     taxBase: TaxBaseSchema,
     taxIncludesProtection: z.boolean(),
@@ -84,6 +87,11 @@ export const QuoteInputsSchema = z.object({
     maxDeliveryFeeCents: z.number().int().nonnegative(),
     protectionRateBps: z.number().int().nonnegative(),
     protectionCoverageCents: z.number().int().nonnegative(),
+    protectionOffered: z.boolean(),
+    protectionPricingMode: z.enum(["rental_bps", "item_value_bps"]),
+    protectionItemValueBps: z.number().int().nonnegative(),
+    protectionMinCents: z.number().int().nonnegative(),
+    damageWaiverDeductibleCents: z.number().int().nonnegative(),
     bookingHoldMinutes: z.number().int().positive(),
   }),
 });
@@ -130,9 +138,22 @@ export const QuoteSchema = z.object({
     installation: z.boolean(),
     protection: z.boolean(),
   }),
+  /** Damage protection as offered for this listing (hidden when `available` is false). */
+  protection: z.object({
+    available: z.boolean(),
+    priceCents: z.number().int().nonnegative(),
+    deductibleCents: z.number().int().nonnegative(),
+    coverageCents: z.number().int().nonnegative(),
+  }),
+  /** Most the renter could owe for damage: the declared value is a ceiling, not an amount. */
+  liability: z.object({
+    declaredValueCents: z.number().int().nonnegative(),
+    withoutProtectionMaxCents: z.number().int().nonnegative(),
+    withProtectionMaxCents: z.number().int().nonnegative().nullable(),
+  }),
   /** Server-formatted offers for the review page toggles (null when not offered). */
   offers: z.object({
-    protection: z.object({ amountCents: z.number().int(), coverageCents: z.number().int() }),
+    protection: z.object({ amountCents: z.number().int(), coverageCents: z.number().int() }).nullable(),
     installation: z.object({ amountCents: z.number().int() }).nullable(),
     delivery: z
       .object({
@@ -155,6 +176,7 @@ export const QuoteErrorCodeSchema = z.enum([
   "unknown_zip",
   "outside_delivery_area",
   "installation_unavailable",
+  "protection_unavailable",
   "listing_not_found",
   "dates_unavailable",
   "sold_out",

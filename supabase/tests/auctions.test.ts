@@ -255,8 +255,9 @@ describe("closing and offers", () => {
          'holdMinutes', round(extract(epoch from expires_at - now()) / 60), 'rate', quote #> '{auction,dailyRateCents}') as r
          from public.bookings`,
     );
-    // 2 days × 1 unit × $4.50; fee 10%; tax 7% on rental + fee (config_values).
-    expect(b).toEqual({ renter: B, status: "pending_payment", handoff: "pickup", rental: 900, fee: 90, tax: 69, total: 1059, holdMinutes: 60, rate: 450 });
+    // 2 days × 1 unit × $4.50; fee 10% = 90, raised to the $1.50 minimum (Phase 9b); tax 7% on
+    // rental + fee (config_values) = 73.5 → 74.
+    expect(b).toEqual({ renter: B, status: "pending_payment", handoff: "pickup", rental: 900, fee: 150, tax: 74, total: 1124, holdMinutes: 60, rate: 450 });
   });
 
   it("the SQL winner quote matches the quote engine at the winning rate", async () => {

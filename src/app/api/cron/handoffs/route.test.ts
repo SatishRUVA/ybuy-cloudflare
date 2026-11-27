@@ -57,6 +57,25 @@ it("advances states, expires reschedules, assigns windows, then sends partial re
   );
 });
 
+it("sends a pre-9a refund row with its original key (refund:<payment intent>)", async () => {
+  rpc.mockImplementation(async (fn: string) =>
+    fn === "payment_reconcile_candidates"
+      ? {
+          data: {
+            pending: [],
+            stale: [],
+            refunds: [{ refundId: "70000000-0000-4000-8000-0000000000f2", idempotencyKey: `refund:${BOOKING}:owner_no_show`, stripeKey: "refund:pi_old", paymentIntentId: "pi_old", bookingId: BOOKING, amountCents: 100 }],
+          },
+          error: null,
+        }
+      : { data: 0, error: null },
+  );
+  expect((await call()).status).toBe(200);
+  expect(refundsCreate).toHaveBeenCalledWith(expect.objectContaining({ payment_intent: "pi_old" }), {
+    idempotencyKey: "refund:pi_old",
+  });
+});
+
 it("500 when a step fails", async () => {
   rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
   expect((await call()).status).toBe(500);

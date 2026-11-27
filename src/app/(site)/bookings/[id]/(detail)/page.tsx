@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
 import { formatDateSpan, formatWindow } from "@/components/booking/format";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
@@ -173,9 +174,13 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
       ) : null}
       {d.status === "confirmed" || d.status === "ready" ? (
-        <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
-          Need to cancel? Contact support.
-        </p>
+        d.isAuction ? (
+          <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
+            Need to cancel? Contact support.
+          </p>
+        ) : (
+          <CancelBookingDialog bookingId={d.id} role="renter" />
+        )
       ) : null}
     </PageContainer>
   );
