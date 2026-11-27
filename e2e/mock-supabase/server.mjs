@@ -153,7 +153,6 @@ function listingDetail(id) {
       { path: `${l.id}/b`, alt: null },
     ],
     dailyRateCents: l.rate,
-    itemValueCents: 20000,
     totalUnits: l.units,
     discountTiers: MOCK_TIERS,
     handoff: {
@@ -193,6 +192,8 @@ function quoteInputs({ target, start_date, end_date, delivery_zip }) {
   return {
     listingId: l.id,
     dailyRateCents: l.rate,
+    // Above the deductible, so protection stays offered (Phase 9b).
+    itemValueCents: 20000,
     totalUnits: l.units,
     unitsAvailable: state.unitsAvailable[l.id] ?? l.units,
     discountTiers: MOCK_TIERS,
@@ -376,6 +377,8 @@ function applyStripeEvent(a) {
       bookingId: bk.id,
       paymentIntentId: a.p_payment_intent,
       amountCents: a.p_amount_cents,
+      // Phase 9a: the payment_refunds row the app sends (Stripe key refund:<row id>).
+      refundId: (bk.refundId ??= randomUUID()),
     };
   }
   if (a.p_type === "checkout.session.expired" && bk.status === "pending_payment") {
@@ -1339,6 +1342,7 @@ const server = createServer(async (req, res) => {
       "payment_session_completed",
       "payment_session_closed",
       "record_refund_result",
+      "record_refund_result_by_id",
       "claim_notification_emails",
       "mark_notification_email",
       "payment_reconcile_candidates",
@@ -1425,7 +1429,7 @@ const server = createServer(async (req, res) => {
         }
         return json(res, 200, { outcome: "ignored" });
       }
-      if (rpcName === "record_refund_result") {
+      if (rpcName === "record_refund_result" || rpcName === "record_refund_result_by_id") {
         const bk = state.bookings.find((x) => x.paymentStatus === "refund_pending");
         if (bk && a.p_ok) bk.paymentStatus = "refunded";
         return json(res, 200, null);
@@ -1602,7 +1606,7 @@ const server = createServer(async (req, res) => {
     }
     if (p === "/__mock/earnings") {
       const b = body();
-      state.earnings.set(b.userId, { summary: b.summary, pages: b.pages ?? {} });
+      state.earnings.set(b.userId, { summary: b.summary, pages: b.pages ?? {}, deductions: b.deductions ?? [] });
       return json(res, 200, { ok: true });
     }
     if (p === "/rest/v1/rpc/booking_cancel_quote" || p === "/rest/v1/rpc/booking_cancel_paid") {

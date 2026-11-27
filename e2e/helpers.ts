@@ -81,6 +81,9 @@ export async function signInWithEmailCode(
   const mail = await lastEmail(request, email);
   await page.getByLabel("6-digit code").fill(mail.token);
   await page.getByRole("button", { name: "Verify code" }).click();
+  // Wait for the post-sign-in redirect to land; otherwise it can abort or overwrite the test's next
+  // navigation (the sign-in page's own header already satisfies waitForHeader).
+  await page.waitForURL((u) => !u.pathname.startsWith("/sign-in") && !u.pathname.startsWith("/auth"));
 }
 
 /** A solid-colour PNG of the given size (for upload tests), built without extra dependencies. */
