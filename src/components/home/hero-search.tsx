@@ -4,16 +4,10 @@ import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
 import { zipExists } from "@/lib/api/search";
 import { toSearchString, type SearchFilters } from "@/lib/search/filters";
-
-/** Today as YYYY-MM-DD in the visitor's time zone (the earliest date they can pick up). */
-function today() {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /** What / where / when. Submitting opens /search with the same filters the results page reads. */
 export function HeroSearch() {
@@ -101,32 +95,21 @@ export function HeroSearch() {
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${uid}-from`} className="text-label-md text-muted-foreground">
-          Pickup
+      <div className="flex flex-col gap-1 md:col-span-2 lg:col-span-2">
+        <label htmlFor={`${uid}-dates`} className="text-label-md text-muted-foreground">
+          Pickup and return
         </label>
-        <Input
-          id={`${uid}-from`}
-          type="date"
-          min={today()}
-          value={from}
+        <DateRangePicker
+          id={`${uid}-dates`}
+          start={from}
+          end={to}
+          placeholder="Add dates"
           aria-invalid={errors.dates ? true : undefined}
           aria-describedby={errors.dates ? errorId("dates") : undefined}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${uid}-to`} className="text-label-md text-muted-foreground">
-          Return
-        </label>
-        <Input
-          id={`${uid}-to`}
-          type="date"
-          min={from || today()}
-          value={to}
-          aria-invalid={errors.dates ? true : undefined}
-          aria-describedby={errors.dates ? errorId("dates") : undefined}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(s, e) => {
+            setFrom(s);
+            setTo(e);
+          }}
         />
       </div>
       <Button type="submit" size="lg" loading={busy} className="md:col-span-2 lg:col-span-1 lg:mt-6">

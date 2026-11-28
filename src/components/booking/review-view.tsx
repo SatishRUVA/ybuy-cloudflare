@@ -8,6 +8,7 @@ import { LiabilityNote } from "@/components/booking/liability-note";
 import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
@@ -40,6 +41,9 @@ export type ReviewBookingProps = {
     ownerName: string | null;
     deliveryEnabled: boolean;
     installationOffered: boolean;
+    /** Booked or owner-blocked days, and the longest rental (server config). */
+    blockedRanges: { startsOn: string; endsOn: string }[];
+    maxRentalDays: number;
   };
   startDate: string;
   endDate: string;
@@ -150,12 +154,14 @@ function SlotPicker({
  */
 export function ReviewBookingView({
   listing,
-  startDate,
-  endDate,
+  startDate: initialStart,
+  endDate: initialEnd,
   quantity,
   initialHandoff,
 }: ReviewBookingProps) {
   const ids = useId();
+  const [dates, setDates] = useState({ start: initialStart, end: initialEnd });
+  const { start: startDate, end: endDate } = dates;
   const [handoff, setHandoff] = useState<Handoff>(
     initialHandoff === "delivery" && listing.deliveryEnabled ? "delivery" : "pickup",
   );
@@ -169,6 +175,20 @@ export function ReviewBookingView({
   const [returnWin, setReturnWin] = useState<string | null>(null);
   const [installation, setInstallation] = useState(false);
   const [protection, setProtection] = useState(false);
+
+  function changeDates(start: string, end: string) {
+    if (!start || !end) return;
+    setDates({ start, end });
+    // Slots and windows belong to the old days.
+    setDropOffSlot(null);
+    setReturnSlot(null);
+    setPickupWin(null);
+    setReturnWin(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("start", start);
+    url.searchParams.set("end", end);
+    window.history.replaceState(window.history.state, "", url);
+  }
 
   const isDelivery = handoff === "delivery";
   const needsDropOff = isDelivery && deliveryType !== "return_pickup";
@@ -410,7 +430,7 @@ export function ReviewBookingView({
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
         <h1 className="text-headline-md text-foreground">Review your booking</h1>
 
-        <section aria-label="Item" className={`${card} flex-row items-center`}>
+        <section aria-label="Item" className={`${card} flex-row flex-wrap items-center`}>
           <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-surface-high">
             <ImageWithFallback
               src={listing.photoPath}
@@ -434,6 +454,19 @@ export function ReviewBookingView({
               Change
             </Link>
           </Button>
+          <div className="flex basis-full flex-col gap-1">
+            <label htmlFor={`${ids}-dates`} className="text-label-md text-muted-foreground">
+              Dates
+            </label>
+            <DateRangePicker
+              id={`${ids}-dates`}
+              start={startDate}
+              end={endDate}
+              onChange={changeDates}
+              blockedRanges={listing.blockedRanges}
+              maxDays={listing.maxRentalDays}
+            />
+          </div>
         </section>
 
         <section aria-labelledby={`${ids}-handoff`} className="flex flex-col gap-3">

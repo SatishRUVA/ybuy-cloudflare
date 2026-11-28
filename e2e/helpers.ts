@@ -161,3 +161,21 @@ export async function expectAfterRefresh(page: Page, assertion: () => Promise<vo
     }
   }).toPass({ timeout: 20_000 });
 }
+
+/**
+ * Picks a pickup and return day in the shared date-range picker (the page's only one, or the
+ * one inside `scope`): opens it, pages forward to each day, clicks it, then presses Done.
+ */
+export async function pickRange(page: Page, start: string, end: string, scope: Page | Locator = page) {
+  await scope.getByTestId("date-range-value").click();
+  const panel = page.getByTestId("date-range-panel");
+  for (const day of [start, end]) {
+    const cell = panel.locator(`[data-date="${day}"]`);
+    for (let i = 0; i < 80 && (await cell.count()) === 0; i++) {
+      await panel.getByRole("button", { name: "Next month" }).click();
+    }
+    await cell.click();
+  }
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(panel).toBeHidden();
+}

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, clickReady, gotoHydrated, lastEmail, resetMock, seedUser } from "./helpers";
+import { MOCK, clickReady, gotoHydrated, lastEmail, pickRange, resetMock, seedUser } from "./helpers";
 
 const cards = (page: Page) => page.getByRole("article");
 const status = (page: Page) =>
@@ -91,8 +91,7 @@ test("distance and date filters narrow the results", async ({ page }) => {
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toBeVisible();
 
   await withFilters(page, async (scope) => {
-    await scope.getByLabel("From", { exact: true }).fill("2027-03-11");
-    await scope.getByLabel("To", { exact: true }).fill("2027-03-12");
+    await pickRange(page, "2027-03-11", "2027-03-12", scope);
   });
   await expect(page).toHaveURL(/from=2027-03-11&to=2027-03-12/);
   await expect(status(page)).toHaveText("6 rentals near Omaha, NE");

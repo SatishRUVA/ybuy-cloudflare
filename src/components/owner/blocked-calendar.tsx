@@ -1,13 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils/cn";
+import { CalendarMonth, formatLongDay } from "@/components/ui/calendar";
+import { toIso } from "@/lib/dates/range";
 
 export type DateRange = { startsOn: string; endsOn: string };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 const addDay = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -40,12 +38,10 @@ export function daysToRanges(days: Set<string>, from: string): DateRange[] {
   return out;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 /**
- * Month view for blocking dates. Each day is a toggle button (aria-pressed), so it works with a
- * keyboard and a screen reader without a custom grid widget. Past days and days the server has
- * locked (bookings, auctions) are disabled.
+ * Month view for blocking dates, styled like the renter date-range calendar but keeping its
+ * single-day behaviour: each day is a toggle button (aria-pressed). Past days and days the
+ * server has locked (bookings, auctions) are disabled.
  */
 export function BlockedCalendar({
   days,
@@ -57,90 +53,34 @@ export function BlockedCalendar({
   locked: Set<string>;
 }) {
   const [today, setToday] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<{ y: number; m: number } | null>(null);
   useEffect(() => {
     const n = new Date();
-    setToday(iso(n.getFullYear(), n.getMonth(), n.getDate()));
-    setCursor({ y: n.getFullYear(), m: n.getMonth() });
+    setToday(toIso(n.getFullYear(), n.getMonth(), n.getDate()));
   }, []);
-  if (!today || !cursor) {
+  if (!today) {
     return <div className="h-72 max-w-sm rounded-lg border border-border" aria-hidden="true" />;
   }
 
-  const first = new Date(cursor.y, cursor.m, 1);
-  const count = new Date(cursor.y, cursor.m + 1, 0).getDate();
-  const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const step = (by: number) => {
-    const d = new Date(cursor.y, cursor.m + by, 1);
-    setCursor({ y: d.getFullYear(), m: d.getMonth() });
-  };
-  const atNow = cursor.y === Number(today.slice(0, 4)) && cursor.m === Number(today.slice(5, 7)) - 1;
-
   return (
-    <div className="flex max-w-sm flex-col gap-2 rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
-          disabled={atNow}
-          onClick={() => step(-1)}
-          className="inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-surface-low disabled:opacity-40"
-        >
-          <ChevronLeft aria-hidden="true" className="size-5" />
-        </button>
-        <h3 aria-live="polite" className="text-title-md text-foreground">
-          {title}
-        </h3>
-        <button
-          type="button"
-          aria-label="Next month"
-          onClick={() => step(1)}
-          className="inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-surface-low"
-        >
-          <ChevronRight aria-hidden="true" className="size-5" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1" aria-hidden="true">
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="py-1 text-center text-label-md text-muted-foreground">
-            {w}
-          </span>
-        ))}
-      </div>
-      <div role="group" aria-label={`Dates in ${title}`} className="grid grid-cols-7 gap-1">
-        {Array.from({ length: first.getDay() }, (_, i) => (
-          <span key={`pad-${i}`} />
-        ))}
-        {Array.from({ length: count }, (_, i) => {
-          const day = iso(cursor.y, cursor.m, i + 1);
-          const past = day < today;
+    <div className="max-w-sm rounded-lg border border-border bg-card p-3">
+      <CalendarMonth
+        today={today}
+        mode="toggle"
+        cell={(day) => {
           const isLocked = locked.has(day);
           const blocked = days.has(day);
-          const label = new Date(`${day}T00:00:00`).toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          });
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={blocked}
-              aria-label={`${label}${isLocked ? ", booked" : blocked ? ", blocked" : ""}`}
-              disabled={past || isLocked}
-              onClick={() => onToggle(day)}
-              className={cn(
-                "inline-flex size-11 items-center justify-center rounded-md text-body-md",
-                blocked ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-low",
-                isLocked && "bg-surface-high text-muted-foreground line-through",
-                past && !isLocked && "text-muted-foreground opacity-40",
-              )}
-            >
-              {i + 1}
-            </button>
-          );
-        })}
-      </div>
+          return {
+            label: `${formatLongDay(day)}${isLocked ? ", booked" : blocked ? ", blocked" : ""}`,
+            disabled: day < today || isLocked,
+            kind: blocked ? "solid" : null,
+            pressed: blocked,
+            struck: isLocked,
+          };
+        }}
+        onActivate={(day) => {
+          if (day >= today && !locked.has(day)) onToggle(day);
+        }}
+      />
     </div>
   );
 }

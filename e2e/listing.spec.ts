@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, gotoHydrated, resetMock } from "./helpers";
+import { MOCK, gotoHydrated, pickRange, resetMock } from "./helpers";
 
 // Mock fixtures (e2e/mock-supabase/server.mjs): service fee 10%, tax 7% on rental + fee,
 // hold $15, tiers 5% (3+ days) / 10% (7+ days). Days = return date − pickup date, minimum 1.
@@ -14,8 +14,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function pickDates(page: Page, start: string, end: string) {
-  await page.getByLabel("Pickup date").fill(start);
-  await page.getByLabel("Return date").fill(end);
+  await pickRange(page, start, end);
 }
 const total = (page: Page) => page.getByTestId("quote-total");
 const book = (page: Page) => page.getByRole("button", { name: "Book instantly" });
@@ -49,7 +48,7 @@ test("booking card prices from POST /api/quote and updates on every change", asy
   await expect(total(page)).toHaveText("$52.97");
 
   // Mar 10 → Mar 17 = 7 days × 3 units: 31500 − 3150 discount + 2835 fee + 2183 tax
-  await page.getByLabel("Return date").fill("2027-03-17");
+  await pickDates(page, "2027-03-10", "2027-03-17");
   await expect(page.getByTestId("rental-span")).toHaveText(
     "Pickup Mar 10 · Return Mar 17 · 7 days",
   );
