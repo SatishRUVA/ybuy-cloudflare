@@ -123,8 +123,11 @@ function Panel({
     else if (kind === "start") label += ", pickup date";
     else if (kind === "end") label += ", return date";
     if (reason) label += ", unavailable";
-    else if (isBlocked(day, rules.blocked)) label += ", unavailable as pickup, return only";
-    return { label, disabled: reason !== null, kind, struck: day >= rules.today && isBlocked(day, rules.blocked) };
+    const returnOnly = !reason && pickup !== null && day > pickup && isBlocked(day, rules.blocked);
+    if (returnOnly) label += ", return only";
+    return { label, disabled: reason !== null, kind, struck: !returnOnly && day >= rules.today && isBlocked(day, rules.blocked),
+      ...(returnOnly ? { hint: "Return only" } : {}),
+    };
   }
 
   function clear() {
