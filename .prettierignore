@@ -3,6 +3,5 @@ docs/
 pnpm-lock.yaml
 .next/
 .open-next/
-.wrangler/
 playwright-report/
 test-results/

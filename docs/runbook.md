@@ -1,14 +1,14 @@
 # Runbook
 
 How to run YBuy in production. There is no admin area yet: everything below is the Supabase **SQL
-editor** (a privileged session), the Stripe Dashboard, and the Cloudflare dashboard. The detailed
+editor** (a privileged session), the Stripe Dashboard, and the Vercel dashboard. The detailed
 step lists for each alert are in [api-gaps.md](./api-gaps.md); this page is the map.
 
 ## Moving parts
 
 | Part | Where | Notes |
 |---|---|---|
-| App | Cloudflare Worker `ybuy` (OpenNext) | ISR cache in R2 bucket `ybuy-inc-cache` |
+| App | Vercel project (Node.js runtime) | ISR cache, middleware, API and cron routes all run on Vercel; no Vercel Cron (pg_cron calls the routes) |
 | Database, auth, storage, realtime | Supabase (Pro) | all business rules live here |
 | Payments | Stripe (live) + Connect Express | webhooks confirm everything |
 | Email | Resend | customer emails first, then ops and support mail (`email_slack()`) |
@@ -29,6 +29,15 @@ step lists for each alert are in [api-gaps.md](./api-gaps.md); this page is the 
 If a job stops (`select * from cron.job_run_details order by start_time desc limit 20;`), the usual
 cause is missing Vault secrets or a wrong `CRON_SECRET`. You can run any of them by hand:
 `curl -X POST https://<site>/api/cron/<handoffs|holds|payouts|charges|reconcile-payments> -H "authorization: Bearer <CRON_SECRET>"`.
+
+## Vercel plan
+
+- **Hobby** (free): personal testing only. Vercel's terms forbid commercial use on Hobby, so no real
+  customers, no live Stripe payments. Limits to know: 60 s function timeout, 100 deployments/day, no
+  team members, no spend alerts.
+- **Pro** (per seat): **required once the site is commercial** (live payments, real customers). Gives
+  commercial-use rights, longer function duration, Firewall rate limits and more bandwidth.
+- Upgrade before switching Stripe to live keys. Nothing in the code changes between plans.
 
 ## Daily routine (10 minutes)
 
@@ -107,24 +116,24 @@ attached to the banned user: to let them sign up again, delete the auth user in 
 
 1. Never edit an applied migration; add a new one. Apply with `pnpm supabase db push` against the
    production project (link it first), **before** deploying code that needs it.
-2. Build on WSL: `pnpm cf:build`; deploy: `pnpm cf:deploy`. Public `NEXT_PUBLIC_*` values are baked in at build.
+2. Deploy by pushing to `main` (Vercel Git integration builds with `pnpm build`). `NEXT_PUBLIC_*` values are baked in at build, so changing one needs a redeploy. Manual: `vercel deploy --prod`.
 3. Smoke test: sign in, open a listing, `/api/config`, one booking in test mode if the change touches money.
-4. Roll back: `wrangler rollback` for code. Migrations do not roll back: write a forward fix.
+4. Roll back: Vercel → Deployments → previous deployment → Promote to Production (instant). The old Cloudflare setup is in git history (commit before "Switch hosting to Vercel"). Migrations do not roll back: write a forward fix.
 
 ## Incidents
 
 | Symptom | First checks |
 |---|---|
-| Bookings not confirming | Stripe → Webhooks → endpoint deliveries (signing secret right?); `reconcile-payments` job; Worker logs |
+| Bookings not confirming | Stripe → Webhooks → endpoint deliveries (signing secret right?); `reconcile-payments` job; Vercel → Logs |
 | No emails | Resend dashboard (quota, domain); `select status, count(*) from notification_emails group by 1;`; `select email_slack();` |
 | Payouts stuck | `select status, count(*) from owner_transfers group by 1;`; `payout_failed` alerts; cron `owner-payouts` |
 | Sign-in emails missing | Supabase Auth logs and rate limits; Resend SMTP; spam |
-| Site slow or erroring | Cloudflare Workers logs/analytics; Supabase connection count and slow queries; R2 cache bucket |
-| Suspected abuse | Support requests, `message_reports`, `select * from bookings where renter_id = '<id>' order by created_at desc;`; Cloudflare WAF rate rule |
+| Site slow or erroring | Vercel Logs and Observability (function duration, 429/504); Supabase connection count and slow queries |
+| Suspected abuse | Support requests, `message_reports`, `select * from bookings where renter_id = '<id>' order by created_at desc;`; Vercel Firewall rate-limit rule |
 
 ## Rotating secrets
 
-Rotate one at a time and redeploy. `CRON_SECRET`: change the Cloudflare secret **and** the Vault secret
+Rotate one at a time and redeploy. `CRON_SECRET`: change the Vercel environment variable **and** the Vault secret
 (`select vault.update_secret((select id from vault.secrets where name = 'cron_secret'), '<new>');`).
-Stripe webhook secrets: roll in Stripe, update the Cloudflare secret within the overlap window.
-The service-role key: rotate in Supabase, update the Cloudflare secret, redeploy.
+Stripe webhook secrets: roll in Stripe, update the Vercel variable within the overlap window.
+The service-role key: rotate in Supabase, update the Vercel variable, redeploy.

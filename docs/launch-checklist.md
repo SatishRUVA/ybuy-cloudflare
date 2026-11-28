@@ -14,7 +14,7 @@ done; this is what stands between it and real customers. Details live in
 ## 1. Supabase (production project)
 
 - [ ] Create the project on the **Pro plan** (daily backups, no pausing, more connections). Pick the
-      region closest to your users and to the Cloudflare colo you expect most traffic from.
+      region closest to your users and to the Vercel function region you will use (set it in Project → Settings → Functions; pick the one nearest the database).
 - [ ] Enable **Point-in-time recovery** (Project Settings → Add-ons) if the budget allows; otherwise
       confirm daily backups are on and test one restore (runbook "Backups").
 - [ ] Extensions: PostGIS (in the `extensions` schema), `pg_cron`, `pg_net`, `supabase_vault`.
@@ -36,7 +36,7 @@ done; this is what stands between it and real customers. Details live in
       `terms_version` (bump it when the terms change), and check every price, fee, limit and window is
       what you intend (`select * from platform_config;`). Nothing is hardcoded in the app.
 - [ ] Security: confirm RLS is on for every table (`supabase/tests/hardening.test.ts` passes against the
-      same migrations), and that the service-role key is stored only as a Cloudflare secret.
+      same migrations), and that the service-role key is stored only as a Sensitive Vercel environment variable.
 
 ## 2. Stripe (live mode)
 
@@ -54,19 +54,41 @@ done; this is what stands between it and real customers. Details live in
       (manual test script below).
 - [ ] **Tax:** see "External reviews". The flat 7% rate is a placeholder.
 
-## 3. Cloudflare
+## 3. Vercel
 
-- [ ] Workers paid plan (the app needs the higher CPU limits and the R2 cache).
-- [ ] Create the ISR cache bucket: `wrangler r2 bucket create ybuy-inc-cache`.
-- [ ] Build on WSL only: `pnpm cf:build`, then `pnpm cf:deploy`.
-- [ ] Secrets (`wrangler secret put`): `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`,
-      `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET`, `STRIPE_PAYMENT_METHOD_CONFIG`,
-      `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`. Public values (`NEXT_PUBLIC_*`) are build-time:
-      set them in the build environment, not as secrets.
-- [ ] Custom domain on the Worker, HTTPS only, HSTS on; set `NEXT_PUBLIC_SITE_URL` to it and rebuild.
-- [ ] WAF: a rate-limiting rule for `/api/*` (for example 100 requests per minute per IP) and for
-      `/sign-in`; bot fight mode on. Do not rate-limit `/api/stripe/*` or `/api/cron/*`.
-- [ ] Observability: Workers Logs on (already in `wrangler.jsonc`); add an alert on error rate.
+- [ ] **Plan:** Hobby is fine for personal testing only (non-commercial, test-mode Stripe). **Upgrade to
+      Pro before any live payment or real customer**; commercial use on Hobby breaks Vercel's terms.
+- [ ] Import the Git repo as a project. Framework preset Next.js; build command `pnpm build`; Node 20+
+      or 22; install command `pnpm install`. Set the function region near your Supabase region.
+- [ ] Add the environment variables below (Project → Settings → Environment Variables), Production
+      scope (add Preview scope with test-mode values if you use preview deployments). Mark every
+      **secret** as **Sensitive**. `NEXT_PUBLIC_*` are inlined at build: changing one needs a redeploy.
+
+      | Variable | Kind | Notes |
+      |---|---|---|
+      | `NEXT_PUBLIC_SITE_URL` | public | canonical URL, e.g. `https://ybuy.app` (no trailing slash) |
+      | `NEXT_PUBLIC_SUPABASE_URL` | public | Supabase project URL |
+      | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | anon key (protected by RLS) |
+      | `NEXT_PUBLIC_IMAGE_BASE_URL` | public | public listing-photo bucket URL prefix |
+      | `NEXT_PUBLIC_MAP_STYLE_URL` | public | optional; defaults to OpenFreeMap |
+      | `SUPABASE_SERVICE_ROLE_KEY` | **secret** | bypasses RLS; server only |
+      | `STRIPE_SECRET_KEY` | **secret** | `sk_test_` until launch, then `sk_live_` |
+      | `STRIPE_WEBHOOK_SECRET` | **secret** | `/api/stripe/webhook` signing secret |
+      | `STRIPE_CONNECT_WEBHOOK_SECRET` | **secret** | `/api/stripe/connect-webhook` signing secret |
+      | `STRIPE_PAYMENT_METHOD_CONFIG` | server config | `pmc_...`, not secret |
+      | `RESEND_API_KEY` | **secret** | |
+      | `EMAIL_FROM` | server config | verified Resend domain, not secret |
+      | `CRON_SECRET` | **secret** | same value as Vault `cron_secret` |
+
+      Never set in production: `NEXT_PUBLIC_DEV_MOCK_SESSION`, `ENABLE_DEV_UI`, `ENABLE_DEV_SWITCHER`,
+      `STRIPE_API_BASE`, `DATABASE_URL`, `NEXT_PUBLIC_DEMO_MODE`.
+- [ ] Deploy; open `/api/config`. Then check `curl -X POST https://<site>/api/cron/handoffs -H "authorization: Bearer <CRON_SECRET>"`
+      returns 200 (pg_cron uses the same route; do **not** add Vercel Cron, Hobby only allows daily jobs).
+- [ ] Custom domain (Project → Settings → Domains), HTTPS is automatic; set `NEXT_PUBLIC_SITE_URL` to it
+      and redeploy. Update the Supabase Vault `app_base_url` secret to the same URL.
+- [ ] Firewall (Pro): rate-limit rule for `/api/*` (for example 100 requests per minute per IP) and
+      `/sign-in`; bot protection on. Do not rate-limit `/api/stripe/*` or `/api/cron/*`.
+- [ ] Observability: Vercel Logs; add an alert on error rate (Pro: Observability / log drains).
 
 ## 4. Resend
 

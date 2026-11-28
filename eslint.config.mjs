@@ -9,13 +9,10 @@ const config = [
     ignores: [
       "node_modules/**",
       ".next/**",
-      ".open-next/**",
-      ".wrangler/**",
       "design/**",
       "playwright-report/**",
       "test-results/**",
       "next-env.d.ts",
-      "cloudflare-env.d.ts",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript", "prettier"),

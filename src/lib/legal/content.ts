@@ -23,7 +23,7 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: { heading: strin
     sections: [
       { heading: "1. What we collect", body: `${P}Account details (name, email, city and ZIP), listings and photos, messages, booking and payment records, and technical logs.` },
       { heading: "2. How we use it", body: `${P}To run the marketplace, process payments, prevent fraud, support you and meet legal duties.` },
-      { heading: "3. Who we share it with", body: `${P}Payment processor (Stripe), email delivery (Resend), hosting (Cloudflare, Supabase) and the other party in a booking, as needed.` },
+      { heading: "3. Who we share it with", body: `${P}Payment processor (Stripe), email delivery (Resend), hosting (Vercel, Supabase) and the other party in a booking, as needed.` },
       { heading: "4. Location", body: `${P}Listings show an approximate area only. Exact addresses are shared only for a confirmed booking.` },
       { heading: "5. Retention and deletion", body: `${P}You can delete your account in Account settings when nothing is open. We then anonymize your profile and keep financial and dispute records for the period required by law.` },
       { heading: "6. Your rights", body: `${P}How to request access, correction or deletion, by region.` },
