@@ -24,4 +24,4 @@
 3. `cancelled_paid` isn't mapped, so there's no double notice.
 
 ## Open questions
-- `cancellation.test.ts` partial-tier owner item (500 vs 1000): is it date-dependent or a 9c regression? Not chased.
+None. (`cancellation.test.ts` 500 vs 1000 was a test that depended on the time of day, not a money bug; fixed in "Fix tier-2 cancellation refund".)
