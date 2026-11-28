@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
-import { Banner } from "@/components/ui/banner";
+import { LegalSections } from "@/components/legal/legal-sections";
 import { LEGAL, LEGAL_DOCS, type LegalDoc } from "@/lib/legal/content";
 
 export const dynamicParams = false;
@@ -25,13 +25,7 @@ export default async function LegalPage({ params }: Props) {
   return (
     <PageContainer className="flex max-w-3xl flex-col gap-6 py-8">
       <h1 className="text-headline-lg text-foreground">{d.title}</h1>
-      <Banner tone="warning" title="Placeholder text: not legal advice and not final. Replace before launch." />
-      {d.sections.map((s) => (
-        <section key={s.heading} className="flex flex-col gap-2">
-          <h2 className="text-title-lg text-foreground">{s.heading}</h2>
-          <p className="text-body-md whitespace-pre-line text-foreground">{s.body}</p>
-        </section>
-      ))}
+      <LegalSections doc={doc as LegalDoc} />
     </PageContainer>
   );
 }
