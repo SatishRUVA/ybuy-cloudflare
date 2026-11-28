@@ -16,6 +16,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const db = await getSupabaseServerClient();
   const user = db ? (await db.auth.getUser()).data.user : null;
+  const { data: supportEmail } = db ? await db.rpc("get_support_email") : { data: null };
   const bookingId = sp.booking && /^[0-9a-f-]{36}$/i.test(sp.booking) ? sp.booking : undefined;
   return (
     <PageContainer className="flex flex-col gap-10 py-8">
@@ -52,16 +53,16 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <h2 id="contact-h" className="text-title-lg text-foreground">
           {bookingId ? "Report a problem" : "Contact us"}
         </h2>
-        {user ? (
-          <ContactForm bookingId={bookingId} />
-        ) : (
+        {typeof supportEmail === "string" && supportEmail ? (
           <p className="text-body-md text-muted-foreground">
-            <Link href={`/sign-in?next=${encodeURIComponent("/help#contact")}`} className="text-primary hover:underline">
-              Sign in
-            </Link>{" "}
-            to send us a message.
+            Email us at{" "}
+            <a href={`mailto:${supportEmail}`} className="text-primary hover:underline">
+              {supportEmail}
+            </a>{" "}
+            or use the form.
           </p>
-        )}
+        ) : null}
+        <ContactForm bookingId={user ? bookingId : undefined} signedOut={!user} />
       </section>
     </PageContainer>
   );

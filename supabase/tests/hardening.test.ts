@@ -62,6 +62,8 @@ describe("security audit", () => {
       "get_app_config", "get_listing_detail", "get_quote_inputs", "get_delivery_slots", "pickup_slots",
       "list_reviews", "public_profile", "listing_popularity", "listing_auctions", "get_auction_state",
       "search_filter_options", "search_listings",
+      // Signed-out support: support email read, and a contact message rate limited per hashed IP and email.
+      "get_support_email", "submit_public_support_request",
       // Config or availability reads with no caller data (listing_delivery_zip_check only answers for published listings).
       "hold_for_item_value", "listing_tz", "listing_units_available", "protection_available", "listing_delivery_zip_check",
     ]);
