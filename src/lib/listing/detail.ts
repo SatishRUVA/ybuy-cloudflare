@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
-import { variantUrl } from "@/lib/images/variants";
+import { imageBaseUrl, variantUrl } from "@/lib/images/variants";
 import { DateRangeSchema, DiscountTierSchema } from "@/lib/quote/schema";
 import type { RpcClient } from "@/lib/search/service";
 
@@ -85,7 +85,7 @@ export const getListingDetail = cache(async (id: string) => {
 
 /** Absolute URL of a listing photo variant (Open Graph, JSON-LD), or null without a base URL. */
 export function absolutePhotoUrl(path: string, width = 1280): string | null {
-  const base = publicEnv.NEXT_PUBLIC_IMAGE_BASE_URL;
+  const base = imageBaseUrl(publicEnv.NEXT_PUBLIC_IMAGE_BASE_URL, publicEnv.NEXT_PUBLIC_SUPABASE_URL);
   return base ? variantUrl(base, path, width) : null;
 }
 

@@ -1,4 +1,4 @@
-import { variantUrl } from "./variants";
+import { imageBaseUrl, variantUrl } from "./variants";
 
 type LoaderArgs = { src: string; width: number; quality?: number };
 
@@ -9,7 +9,7 @@ type LoaderArgs = { src: string; width: number; quality?: number };
  */
 export default function imageLoader({ src, width }: LoaderArgs): string {
   if (/^(https?:|data:|blob:)/.test(src) || src.startsWith("/")) return src;
-  const base = process.env.NEXT_PUBLIC_IMAGE_BASE_URL;
+  const base = imageBaseUrl(process.env.NEXT_PUBLIC_IMAGE_BASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL);
   if (!base) return src;
   return variantUrl(base, src, width);
 }
