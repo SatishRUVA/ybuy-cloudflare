@@ -1,11 +1,14 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, Popup } from "maplibre-gl";
+import { LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { publicEnv } from "@/lib/env";
 import { formatDailyRate } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
+
+// Copied from node_modules by scripts/copy-maplibre-worker.mjs.
+setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const AREA_RADIUS_METERS = 800;

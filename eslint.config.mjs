@@ -10,6 +10,7 @@ const config = [
       "node_modules/**",
       ".next/**",
       "design/**",
+      "public/maplibre/**",
       "playwright-report/**",
       "test-results/**",
       "next-env.d.ts",
