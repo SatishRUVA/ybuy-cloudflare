@@ -216,6 +216,8 @@ const MESSAGES: Record<string, string> = {
   request_full: "This request already has enough replies.",
   own_request: "You can't reply to your own request.",
   already_replied: "You've already replied with that listing.",
+  deletion_blocked: "Finish your open rentals, auctions, payouts, claims and balances first.",
+  account_deleted: "This account has already been deleted.",
 };
 
 const STATUS: Record<string, number> = {

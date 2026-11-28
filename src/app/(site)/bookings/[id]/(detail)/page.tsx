@@ -175,6 +175,9 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
       ) : null}
       {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
+      <Link href={`/help?booking=${d.id}#contact`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
+        Report a problem
+      </Link>
       {d.status === "confirmed" || d.status === "ready" ? (
         d.isAuction ? (
           <p className="text-body-md text-muted-foreground" data-testid="cancel-help">

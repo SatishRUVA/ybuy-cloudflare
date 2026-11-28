@@ -127,6 +127,7 @@ export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
 }
 
 const RESEND_URL = "https://api.resend.com/emails";
+const CUSTOMER_BATCH = 20;
 
 /** Sends one email through Resend. The idempotency key makes a retried send a no-op. */
 export async function sendWithResend(
@@ -165,7 +166,7 @@ export async function deliverPendingEmails(
 ): Promise<{ sent: number; failed: number; skipped?: "not_configured" }> {
   const env = getPaymentsEnv();
   if (!env.resendApiKey) return { sent: 0, failed: 0, skipped: "not_configured" };
-  const { data, error } = await db.rpc("claim_notification_emails", { p_limit: 20 });
+  const { data, error } = await db.rpc("claim_notification_emails", { p_limit: CUSTOMER_BATCH });
   if (error) throw new Error(`claim_notification_emails: ${error.message}`);
   const queued = z.array(QueuedEmailSchema).parse(data ?? []);
   let sent = 0;
@@ -190,8 +191,11 @@ export async function deliverPendingEmails(
       console.warn("[email] send failed", { id: e.id, kind: e.kind, error: result.error });
     }
   }
+  // Customer emails go first: ops alerts and support mail wait until the customer queue is drained.
+  if (queued.length >= CUSTOMER_BATCH) return { sent, failed };
   const ops = await deliverOpsAlerts(db, env.resendApiKey, env.emailFrom, opts);
-  return { sent: sent + ops.sent, failed: failed + ops.failed };
+  const support = await deliverSupportEmails(db, env.resendApiKey, env.emailFrom, opts);
+  return { sent: sent + ops.sent + support.sent, failed: failed + ops.failed + support.failed };
 }
 
 /** Phase 9d: ops alerts (payout failures, disputes, manual reviews, ...) to ops_alert_email. */
@@ -248,6 +252,65 @@ export async function deliverOpsAlerts(
     else {
       failed += 1;
       console.warn("[email] ops alert failed", { id: a.id, kind: a.kind });
+    }
+  }
+  return { sent, failed };
+}
+
+/** Phase 10b: contact-form and "Report a problem" messages, emailed to platform_config.support_email. */
+export const SupportEmailSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(["contact", "problem"]),
+  topic: z.string(),
+  message: z.string(),
+  bookingId: z.uuid().nullable(),
+  replyEmail: z.string().nullable(),
+  createdAt: z.string(),
+  to: z.string(),
+});
+export type SupportEmail = z.infer<typeof SupportEmailSchema>;
+
+export function renderSupportEmail(m: SupportEmail): RenderedEmail & { replyTo: string | null } {
+  const lines = [
+    `${m.kind === "problem" ? "Problem report" : "Contact"}: ${m.topic}`,
+    `From: ${m.replyEmail ?? "unknown"}`,
+    ...(m.bookingId ? [`Booking: ${m.bookingId}`] : []),
+    `Sent: ${m.createdAt}`,
+    "",
+    ...m.message.split("\n"),
+  ];
+  return {
+    subject: `[YBuy support] ${m.kind === "problem" ? "Problem: " : ""}${m.topic}`.slice(0, 150),
+    text: lines.join("\n"),
+    html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
+    replyTo: m.replyEmail,
+  };
+}
+
+/** A failed send is released for the next run (up to 5 tries). */
+export async function deliverSupportEmails(
+  db: RpcClient,
+  apiKey: string,
+  from: string,
+  opts: { fetchFn?: typeof fetch } = {},
+): Promise<{ sent: number; failed: number }> {
+  const { data, error } = await db.rpc("claim_support_emails", {});
+  if (error) throw new Error(`claim_support_emails: ${error.message}`);
+  const items = z.array(SupportEmailSchema).parse(data ?? []);
+  let sent = 0;
+  let failed = 0;
+  for (const m of items) {
+    const { replyTo: _replyTo, ...mail } = renderSupportEmail(m);
+    const result = await sendWithResend(
+      apiKey,
+      { ...mail, from, to: m.to, idempotencyKey: `support-${m.id}` },
+      opts.fetchFn,
+    ).catch((err: unknown) => ({ ok: false as const, error: String(err) }));
+    await db.rpc("mark_support_email", { p_id: m.id, p_sent: result.ok });
+    if (result.ok) sent += 1;
+    else {
+      failed += 1;
+      console.warn("[email] support email failed", { id: m.id });
     }
   }
   return { sent, failed };

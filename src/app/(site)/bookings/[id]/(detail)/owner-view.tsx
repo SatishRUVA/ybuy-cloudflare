@@ -64,6 +64,9 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
       </Link>
       <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
       {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
+      <Link href={`/help?booking=${b.id}#contact`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
+        Report a problem
+      </Link>
       {b.status === "confirmed" || b.status === "ready" ? <CancelBookingDialog bookingId={b.id} role="owner" /> : null}
     </PageContainer>
   );

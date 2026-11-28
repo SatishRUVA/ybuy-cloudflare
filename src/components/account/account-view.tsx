@@ -1,0 +1,227 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { apiCall, ApiError, errorText } from "@/lib/api/call";
+import { updateMyProfile } from "@/lib/api/profile";
+import { queryKeys } from "@/lib/queries/keys";
+import { useMyProfile } from "@/lib/queries/use-profile";
+
+const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
+const h2 = "text-title-lg text-foreground";
+
+function ProfileSection() {
+  const profile = useMyProfile();
+  const queryClient = useQueryClient();
+  const [v, setV] = useState({ firstName: "", lastName: "", city: "", postalCode: "" });
+  const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [pending, setPending] = useState(false);
+  const p = profile.data;
+  useEffect(() => {
+    if (p) setV({ firstName: p.firstName ?? "", lastName: p.lastName ?? "", city: p.city ?? "", postalCode: p.postalCode ?? "" });
+  }, [p]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setMsg(null);
+    try {
+      await updateMyProfile({
+        firstName: v.firstName.trim(),
+        lastName: v.lastName.trim(),
+        city: v.city.trim(),
+        postalCode: v.postalCode.trim(),
+      });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.myProfile });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.viewer });
+      setMsg({ tone: "success", text: "Saved." });
+    } catch {
+      setMsg({ tone: "error", text: "We couldn't save that. Check the fields and try again." });
+    } finally {
+      setPending(false);
+    }
+  }
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
+  return (
+    <section aria-labelledby="profile-h" className={card}>
+      <h2 id="profile-h" className={h2}>
+        Profile
+      </h2>
+      <form onSubmit={(e) => void save(e)} className="grid max-w-xl gap-3 sm:grid-cols-2">
+        {msg ? <Banner tone={msg.tone} title={msg.text} className="sm:col-span-2" /> : null}
+        <FormField label="First name" required>
+          {(c) => <Input {...c} value={v.firstName} maxLength={50} onChange={set("firstName")} autoComplete="given-name" />}
+        </FormField>
+        <FormField label="Last name" required>
+          {(c) => <Input {...c} value={v.lastName} maxLength={50} onChange={set("lastName")} autoComplete="family-name" />}
+        </FormField>
+        <FormField label="City" required>
+          {(c) => <Input {...c} value={v.city} maxLength={60} onChange={set("city")} autoComplete="address-level2" />}
+        </FormField>
+        <FormField label="ZIP code" required>
+          {(c) => <Input {...c} value={v.postalCode} inputMode="numeric" maxLength={10} onChange={set("postalCode")} autoComplete="postal-code" />}
+        </FormField>
+        <Button type="submit" className="self-start" disabled={pending || !p}>
+          {pending ? "Saving…" : "Save profile"}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function PayoutsSection() {
+  const [error, setError] = useState<string | null>(null);
+  const [notOnboarded, setNotOnboarded] = useState(false);
+  async function open() {
+    setError(null);
+    try {
+      const r = await apiCall<{ url: string }>("/api/owner/connect/dashboard-link", { method: "POST", body: {} });
+      window.location.assign(r.url);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "not_onboarded") setNotOnboarded(true);
+      else setError(errorText(e));
+    }
+  }
+  return (
+    <section aria-labelledby="payouts-h" className={card}>
+      <h2 id="payouts-h" className={h2}>
+        Payouts
+      </h2>
+      <p className="text-body-md text-muted-foreground">Owners are paid through Stripe. Open your Stripe Express dashboard to see payouts and bank details.</p>
+      {error ? <Banner tone="error" title={error} /> : null}
+      {notOnboarded ? (
+        <Banner
+          tone="info"
+          title="You haven't finished payout setup yet."
+          description={
+            <Link href="/owner/connect" className="text-primary hover:underline">
+              Set up payouts
+            </Link>
+          }
+        />
+      ) : null}
+      <Button variant="secondary" className="self-start" onClick={() => void open()}>
+        Open Stripe dashboard
+      </Button>
+    </section>
+  );
+}
+
+const PROVIDER_LABEL: Record<string, string> = { google: "Google", email: "Email code" };
+
+function DeleteSection() {
+  const [state, setState] = useState<{ blockers: Record<string, number>; canDelete: boolean } | null>(null);
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    apiCall<{ blockers: Record<string, number>; canDelete: boolean }>("/api/me/delete").then(setState, () => setState(null));
+  }, []);
+  const LABEL: Record<string, string> = {
+    rentals: "open rentals",
+    auctions: "open auctions or bids",
+    payouts: "payouts or deductions not settled",
+    claims: "open damage claims",
+    balances: "unpaid balances",
+  };
+  const open = state ? Object.entries(state.blockers).filter(([, n]) => n > 0) : [];
+  async function remove() {
+    setPending(true);
+    setError(null);
+    try {
+      await apiCall("/api/me/delete", { body: { confirm: "DELETE" } });
+      window.location.assign("/");
+    } catch (e) {
+      setError(errorText(e));
+      setPending(false);
+    }
+  }
+  return (
+    <section aria-labelledby="delete-h" className={card}>
+      <h2 id="delete-h" className={h2}>
+        Delete account
+      </h2>
+      <p className="text-body-md text-muted-foreground">
+        Your profile is anonymized and you are signed out for good. Booking and payment records are kept as required.
+      </p>
+      {open.length > 0 ? (
+        <Banner
+          tone="warning"
+          title="You can't delete your account yet"
+          description={
+            <ul className="list-disc pl-5">
+              {open.map(([k, n]) => (
+                <li key={k}>
+                  {n} {LABEL[k] ?? k}
+                </li>
+              ))}
+            </ul>
+          }
+        />
+      ) : null}
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="destructive" className="self-start" disabled={!state?.canDelete}>
+            Delete my account
+          </Button>
+        </DialogTrigger>
+        <DialogContent
+          title="Delete your account?"
+          description="This can't be undone."
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary">Keep my account</Button>
+              </DialogClose>
+              <Button variant="destructive" disabled={confirm !== "DELETE" || pending} onClick={() => void remove()}>
+                {pending ? "Deleting…" : "Delete"}
+              </Button>
+            </>
+          }
+        >
+          {error ? <Banner tone="error" title={error} /> : null}
+          <FormField label="Type DELETE to confirm">{(c) => <Input {...c} value={confirm} onChange={(e) => setConfirm(e.target.value)} />}</FormField>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+export function AccountView({ email, providers }: { email: string | null; providers: string[] }) {
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <ProfileSection />
+      <section aria-labelledby="notif-h" className={card}>
+        <h2 id="notif-h" className={h2}>
+          Notifications
+        </h2>
+        <p className="text-body-md text-muted-foreground">Important alerts are always on. Choose the rest on the notifications page.</p>
+        <Button asChild variant="secondary" className="self-start">
+          <Link href="/notifications#pref-title">Notification preferences</Link>
+        </Button>
+      </section>
+      <section aria-labelledby="signin-h" className={card}>
+        <h2 id="signin-h" className={h2}>
+          Sign-in methods
+        </h2>
+        <ul className="flex flex-col gap-1 text-body-md text-foreground">
+          {providers.map((p) => (
+            <li key={p}>
+              {PROVIDER_LABEL[p] ?? p}
+              {p === "email" && email ? ` · ${email}` : ""}
+            </li>
+          ))}
+        </ul>
+        <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
+      </section>
+      <PayoutsSection />
+      <DeleteSection />
+    </div>
+  );
+}
