@@ -13,7 +13,6 @@ import {
   dollarsToCents,
   percentToBps,
 } from "@/components/owner/wizard-client";
-import { formatCents } from "@/lib/search/format";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -133,7 +132,6 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
             <div className="grid gap-4 sm:grid-cols-3">
               <FormField
                 label="Round-trip delivery fee ($)"
-                hint={`Up to ${formatCents(config.maxDeliveryFeeCents)}.`}
                 error={local.fee ?? fieldError(error, ["invalid_fee", "fee_over_max"])}
               >
                 {(c) => <Input {...c} inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />}
@@ -145,7 +143,6 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
               </FormField>
               <FormField
                 label="Delivery radius (miles)"
-                hint={`Up to ${config.maxRadiusMiles} miles.`}
                 error={local.radius ?? fieldError(error, ["radius_over_max"])}
               >
                 {(c) => (
@@ -186,7 +183,6 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
               </FormField>
               <FormField
                 label={`Slot capacity (per ${slotHours}h window)`}
-                hint={`Up to ${config.maxSlotCapacity}.`}
                 error={local.capacity ?? fieldError(error, ["capacity_over_max"])}
               >
                 {(c) => (
@@ -208,7 +204,6 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
             {install ? (
               <FormField
                 label="Installation fee ($)"
-                hint={`Up to ${formatCents(config.maxInstallationFeeCents)}.`}
                 className="sm:max-w-xs"
                 error={
                   local.installFee ??

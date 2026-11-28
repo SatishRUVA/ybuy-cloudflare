@@ -24,8 +24,8 @@ import {
 } from "@/lib/api/schemas/owner-listing";
 
 const LABELS: Record<WizardStepId, string> = {
-  basics: "Item",
   photos: "Photos",
+  basics: "Item",
   pricing: "Pricing",
   availability: "Availability",
   handoff: "Handoff",
@@ -89,7 +89,7 @@ export function WizardView({
     status: i === index ? "current" : i < data.wizardStep - 1 || i < index ? "complete" : "upcoming",
   }));
 
-  const back = () => goTo(WIZARD_STEPS[Math.max(index - 1, 0)] ?? "basics");
+  const back = () => goTo(WIZARD_STEPS[Math.max(index - 1, 0)] ?? "photos");
 
   async function save(which: SaveStepId, input: object): Promise<boolean> {
     setSaving(true);

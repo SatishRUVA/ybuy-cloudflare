@@ -34,7 +34,7 @@ function reset() {
     slotIds: new Map(), // "listing|date|start" -> stable uuid
     bookings: [], // rows created by create_booking
     auctions: [], // Phase 5b: auctions created by /__mock/auction
-    owner: { listings: new Map(), payouts: new Map(), deleted: [] }, // Phase 6 owner wizard
+    owner: { listings: new Map(), payouts: new Map(), deleted: [], ai: { mode: "ok", calls: 0, lastBody: null } }, // Phase 6 owner wizard
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
@@ -1302,7 +1302,7 @@ const server = createServer(async (req, res) => {
           emailResendSeconds: 60,
         },
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
-        features: { aiListingDraft: false, bidMaxCap: false, bidStartFloor: false },
+        features: { bidMaxCap: false, bidStartFloor: false },
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         listing: {
           photos: { min: 1, max: 4, maxBytes: 3 * 1024 * 1024, minEdgePx: 320, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
@@ -1924,6 +1924,32 @@ const server = createServer(async (req, res) => {
       ].some((t) => p === `/rest/v1/${t}`)
     )
       return ownerRows([]);
+    // AI listing draft: the OpenRouter stand-in plus the usage RPCs (real limits: route.test.ts).
+    // POST /__mock/ai { mode: "ok" | "fail" | "invalid" | "limit" } picks the next answers.
+    if (p === "/__mock/ai") {
+      if (req.method === "POST") state.owner.ai = { mode: body().mode ?? "ok", calls: 0, lastBody: null };
+      return json(res, 200, state.owner.ai);
+    }
+    if (p === "/api/v1/chat/completions") {
+      const ai = state.owner.ai;
+      ai.calls += 1;
+      ai.lastBody = body();
+      if (ai.mode === "fail") return json(res, 500, { error: { message: "provider down" } });
+      const content =
+        ai.mode === "invalid"
+          ? "Sorry, I can't help with that."
+          : JSON.stringify({
+              title: "Cordless drill with case",
+              description: "A cordless drill shown with its battery and carry case.",
+              category: "Tools",
+            });
+      return json(res, 200, { choices: [{ message: { role: "assistant", content } }] });
+    }
+    if (p === "/rest/v1/rpc/ai_draft_reserve" && bearerUser(req)) {
+      if (state.owner.ai.mode === "limit") return json(res, 400, pgError("ai_daily_limit"));
+      return json(res, 200, { usageId: randomUUID(), model: "mock/vision", timeoutSeconds: 10 });
+    }
+    if (p === "/rest/v1/rpc/ai_draft_finish") return json(res, 204, undefined);
     const ownerRpc = /^\/rest\/v1\/rpc\/(listing_[a-z_]+)$/.exec(p);
     if (ownerRpc && ownerUser) {
       const a = body();
@@ -1969,6 +1995,10 @@ const server = createServer(async (req, res) => {
         Object.assign(l, { title: a.p_title, item_value_cents: a.p_item_value_cents, updated_at: now() });
         if (l.status === "published" && t.outcome === "review") l.status = "pending_review";
         return json(res, 200, { status: l.status, outcome: t.outcome, tierLabel: t.label, updatedAt: l.updated_at });
+      }
+      if (fn === "listing_photos_commit") {
+        Object.assign(l, { photos: a.p_paths, updated_at: now() });
+        return json(res, 200, { updatedAt: l.updated_at });
       }
       if (fn === "listing_publish") {
         const payouts = state.owner.payouts.get(ownerUser.id);
@@ -2036,6 +2066,19 @@ const server = createServer(async (req, res) => {
     }
 
     // ---------------- Storage ----------------
+    // Listing photos: accept uploads from the signed-in owner; downloads (the AI route) get the stored bytes.
+    const photoObj = /^\/storage\/v1\/object\/(?:authenticated\/)?listing-photos\/(.+)$/.exec(p);
+    if (photoObj && bearerUser(req)) {
+      const key = `listing-photos/${decodeURIComponent(photoObj[1])}`;
+      if (req.method === "POST" || req.method === "PUT") {
+        state.objects.set(key, filePart(raw, req.headers["content-type"]));
+        return json(res, 200, { Key: key, Id: randomUUID() });
+      }
+      const obj = state.objects.get(key);
+      if (!obj) return json(res, 404, { message: "Object not found" });
+      res.writeHead(200, { "content-type": obj.type ?? "image/webp" });
+      return res.end(obj.bytes);
+    }
     const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence)\/(.+)$/.exec(p);
     if (privateUpload && (req.method === "POST" || req.method === "PUT")) {
       if (!bearerUser(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "denied" });

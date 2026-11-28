@@ -20,8 +20,6 @@ export const AppConfigSchema = z.object({
     privacyUrl: z.string().min(1),
   }),
   features: z.object({
-    /** Decision 10: AI title/description drafting stays behind a flag, off by default. */
-    aiListingDraft: z.boolean(),
     /** Decision 12: 130% max-bid cap and 30% starting floor exist as config, default OFF. */
     bidMaxCap: z.boolean(),
     bidStartFloor: z.boolean(),

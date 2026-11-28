@@ -36,7 +36,7 @@ export function StepAvailability({ data, config, error, saving, save, back }: St
   function submit() {
     const ranges = daysToRanges(days, todayIso());
     if (ranges.length > config.maxBlockedRanges) {
-      setLocal(`You can block at most ${config.maxBlockedRanges} separate date ranges.`);
+      setLocal("You've blocked too many separate date ranges. Merge some of them.");
       return;
     }
     setLocal(null);

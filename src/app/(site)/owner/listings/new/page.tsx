@@ -22,5 +22,5 @@ export default async function NewListingPage() {
     }
     throw err;
   }
-  redirect(`/owner/listings/${id}/edit?step=basics`);
+  redirect(`/owner/listings/${id}/edit?step=photos`);
 }

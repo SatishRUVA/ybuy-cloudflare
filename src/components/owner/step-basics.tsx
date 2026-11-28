@@ -1,26 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Combobox } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
-import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
-import { formatCents } from "@/lib/search/format";
+import { centsToDollars, dollarsToCents, takeCarriedText } from "@/components/owner/wizard-client";
 
-const tierRange = (t: { minValueCents: number; maxValueCents: number | null }) =>
-  t.maxValueCents == null
-    ? `${formatCents(t.minValueCents)} and up`
-    : `${formatCents(t.minValueCents)}–${formatCents(t.maxValueCents - 1)}`;
+const TOO_HIGH = "This item's value is above what we can list right now.";
 
-/** Step 1 (07 / 07a): title, description, category, estimated value. */
+/** Step 2 (07 / 07a): title and description (drafted on the photos step), category, item value. */
 export function StepBasics({ data, config, error, saving, save }: StepProps) {
   const [title, setTitle] = useState(data.title);
   const [description, setDescription] = useState(data.description);
   const [categoryId, setCategoryId] = useState(data.categoryId ?? "");
   const [value, setValue] = useState(data.itemValueCents ? centsToDollars(data.itemValueCents) : "");
   const [local, setLocal] = useState<Record<string, string>>({});
+
+  // Text from the photos step (AI draft or typed) fills whatever the saved listing doesn't have yet.
+  useEffect(() => {
+    const carried = takeCarriedText(data.id);
+    if (!carried) return;
+    if (!data.title) setTitle((t) => t || carried.title);
+    if (!data.description) setDescription((d) => d || carried.description);
+    if (!data.categoryId && carried.categoryId) setCategoryId((c) => c || carried.categoryId!);
+  }, [data.id, data.title, data.description, data.categoryId]);
 
   const cents = dollarsToCents(value);
   const tier = cents == null ? null : config.valueTiers.find(
@@ -32,6 +37,7 @@ export function StepBasics({ data, config, error, saving, save }: StepProps) {
     if (title.trim().length < 3) next.title = "Add a title of at least 3 characters.";
     if (!categoryId) next.category = "Choose a category.";
     if (cents == null || cents < 100) next.value = "Enter the item's value in dollars.";
+    else if (tier?.outcome === "reject") next.value = TOO_HIGH;
     setLocal(next);
     if (Object.keys(next).length > 0 || cents == null) return;
     void save("basics", {
@@ -89,15 +95,13 @@ export function StepBasics({ data, config, error, saving, save }: StepProps) {
         )}
       </FormField>
       <FormField
-        label="Estimated item value ($)"
+        label="Item value ($)"
         required
-        hint={config.valueTiers.map((t) => `${tierRange(t)}: ${t.label.toLowerCase()}`).join(" · ")}
         error={
           local.value ??
           fieldError(error, ["invalid_value", "value_too_high", "locked_item_value"])
         }
-        success={tier && tier.outcome !== "reject" ? tier.label : undefined}
-        warning={tier?.outcome === "reject" ? "This value is above what we allow." : undefined}
+        warning={tier?.outcome === "reject" ? TOO_HIGH : undefined}
       >
         {(c) => (
           <Input

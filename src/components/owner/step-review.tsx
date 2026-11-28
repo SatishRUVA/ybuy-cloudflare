@@ -106,7 +106,7 @@ export function StepReview({
         </h2>
         <p className="text-body-lg text-muted-foreground">
           {review
-            ? `${tier?.label ?? "Your item's value"} means we review this listing before it goes live. We'll email you when it's decided.`
+            ? "Thanks! Your listing will be reviewed before it goes live."
             : "Neighbors can find and book it now."}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -147,18 +147,8 @@ export function StepReview({
           action={<PayoutSetupButton label="Set up payouts" variant="secondary" />}
         />
       ) : null}
-      {tier ? (
-        <Banner
-          tone={tier.outcome === "publish" ? "success" : tier.outcome === "review" ? "info" : "error"}
-          title={
-            tier.outcome === "publish"
-              ? "Ready to publish"
-              : tier.outcome === "review"
-                ? "This listing needs review"
-                : "This value can't be listed"
-          }
-          description={`Estimated item value is ${formatCents(data.itemValueCents)} (${tier.label.toLowerCase()}).`}
-        />
+      {tier?.outcome === "reject" ? (
+        <Banner tone="error" title="This item's value is above what we can list right now." />
       ) : null}
       {error ? (
         <Banner

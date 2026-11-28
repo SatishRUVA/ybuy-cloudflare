@@ -78,10 +78,11 @@ done; this is what stands between it and real customers. Details live in
       | `STRIPE_PAYMENT_METHOD_CONFIG` | server config | `pmc_...`, not secret |
       | `RESEND_API_KEY` | **secret** | |
       | `EMAIL_FROM` | server config | verified Resend domain, not secret |
+      | `OPENROUTER_API_KEY` | **secret** | AI listing drafts; optional (owners type the text without it). Model and limits: `platform_config.ai_draft_*` |
       | `CRON_SECRET` | **secret** | same value as Vault `cron_secret` |
 
       Never set in production: `NEXT_PUBLIC_DEV_MOCK_SESSION`, `ENABLE_DEV_UI`, `ENABLE_DEV_SWITCHER`,
-      `STRIPE_API_BASE`, `DATABASE_URL`, `NEXT_PUBLIC_DEMO_MODE`.
+      `STRIPE_API_BASE`, `OPENROUTER_API_BASE`, `DATABASE_URL`, `NEXT_PUBLIC_DEMO_MODE`.
 - [ ] Deploy; open `/api/config`. Then check `curl -X POST https://<site>/api/cron/handoffs -H "authorization: Bearer <CRON_SECRET>"`
       returns 200 (pg_cron uses the same route; do **not** add Vercel Cron, Hobby only allows daily jobs).
 - [ ] Custom domain (Project → Settings → Domains), HTTPS is automatic; set `NEXT_PUBLIC_SITE_URL` to it

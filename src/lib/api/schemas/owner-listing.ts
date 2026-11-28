@@ -6,8 +6,8 @@ import { z } from "zod";
  * platform_config and surface as the error codes below.
  */
 export const WIZARD_STEPS = [
-  "basics",
   "photos",
+  "basics",
   "pricing",
   "availability",
   "handoff",
@@ -16,8 +16,8 @@ export const WIZARD_STEPS = [
 ] as const;
 export type WizardStepId = (typeof WIZARD_STEPS)[number];
 export const SAVE_STEPS = [
-  "basics",
   "photos",
+  "basics",
   "pricing",
   "availability",
   "handoff",
@@ -105,7 +105,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invalid_description: "Keep the description under 4,000 characters.",
   invalid_category: "Choose a category.",
   invalid_value: "Enter an item value of at least $1.",
-  value_too_high: "Items valued above the platform limit can't be listed.",
+  value_too_high: "This item's value is above what we can list right now.",
   locked_item_value: "The item value can't change while it has upcoming bookings.",
   too_many_photos: "You've added more photos than allowed.",
   photos_required: "Add at least the minimum number of photos.",
@@ -269,7 +269,6 @@ export type WizardConfig = {
     maxValueCents: number | null;
     outcome: TierOutcome;
   }[];
-  features: { aiListingDraft: boolean };
   /** Starting-bid bounds as basis points of the daily rate; null when that bound is switched off. */
   auctionBounds: { floorBps: number | null; capBps: number | null };
   payouts: { detailsSubmitted: boolean; payoutsEnabled: boolean };

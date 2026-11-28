@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { SwitchField } from "@/components/ui/switch";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
-import { formatCents } from "@/lib/search/format";
 
 /** ISO instant → value for <input type="datetime-local"> in the browser's zone. */
 const toLocal = (iso: string | null) => {
@@ -17,25 +16,8 @@ const toLocal = (iso: string | null) => {
 };
 const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 
-const minutes = (m: number) =>
-  m % 1440 === 0 ? `${m / 1440} day${m === 1440 ? "" : "s"}` : m % 60 === 0 ? `${m / 60} h` : `${m} min`;
-
-/** Bounds are enforced by the server; this only words them for the owner. */
-function bounds(
-  rate: number,
-  b: { floorBps: number | null; capBps: number | null },
-  format: (cents: number) => string,
-) {
-  const at = (bps: number) => format(Math.round((rate * bps) / 10_000));
-  if (b.floorBps != null && b.capBps != null)
-    return `Your starting bid must be between ${at(b.floorBps)} and ${at(b.capBps)} a day (${b.floorBps / 100}% to ${b.capBps / 100}% of your ${format(rate)} daily rate).`;
-  if (b.floorBps != null)
-    return `Your starting bid must be at least ${at(b.floorBps)} a day (${b.floorBps / 100}% of your daily rate).`;
-  return `Your starting bid can be at most ${at(b.capBps ?? 0)} a day (${(b.capBps ?? 0) / 100}% of your daily rate).`;
-}
-
 /** Step 6: optional live bidding. Auctions are pickup only; the server checks every limit. */
-export function StepBidding({ data, config, error, saving, save, back }: StepProps) {
+export function StepBidding({ data, error, saving, save, back }: StepProps) {
   const a = data.auction;
   const [enabled, setEnabled] = useState(data.biddingEnabled);
   const [startDate, setStartDate] = useState(a?.startDate ?? "");
@@ -117,13 +99,6 @@ export function StepBidding({ data, config, error, saving, save, back }: StepPro
           description="Auctions are pickup only. Delivery stays on only if upcoming bookings use it."
         />
       ) : null}
-      {enabled && data.pricing && (config.auctionBounds.floorBps != null || config.auctionBounds.capBps != null) ? (
-        <Banner
-          tone="info"
-          title="Starting bid limits"
-          description={bounds(data.pricing.dailyRateCents, config.auctionBounds, formatCents)}
-        />
-      ) : null}
       {enabled ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
@@ -134,7 +109,7 @@ export function StepBidding({ data, config, error, saving, save, back }: StepPro
               <Input {...c} type="date" value={startDate} disabled={dis} onChange={(e) => setStartDate(e.target.value)} />
             )}
           </FormField>
-          <FormField label="Rental range ends" hint={`At most ${config.maxRentalDays} days.`}>
+          <FormField label="Rental range ends" hint="The last day of the rental window.">
             {(c) => (
               <Input {...c} type="date" value={endDate} disabled={dis} onChange={(e) => setEndDate(e.target.value)} />
             )}
@@ -163,7 +138,6 @@ export function StepBidding({ data, config, error, saving, save, back }: StepPro
           </FormField>
           <FormField
             label="Bidding closes"
-            hint={`Lasts ${minutes(config.auctionMinMinutes)} to ${minutes(config.auctionMaxMinutes)}.`}
             error={local.endsAt ?? fieldError(error, ["invalid_duration"])}
           >
             {(c) => (
@@ -172,7 +146,7 @@ export function StepBidding({ data, config, error, saving, save, back }: StepPro
           </FormField>
           <FormField
             label="Pickup cutoff"
-            hint={`At least ${minutes(config.auctionCutoffGapMinutes)} after bidding closes.`}
+            hint="Pickup starts after bidding closes."
             error={local.cutoff ?? fieldError(error, ["cutoff_too_close"])}
           >
             {(c) => (
