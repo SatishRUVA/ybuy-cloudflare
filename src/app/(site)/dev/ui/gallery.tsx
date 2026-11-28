@@ -29,7 +29,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
 import { IconButton } from "@/components/ui/icon-button";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
+import { Combobox } from "@/components/ui/combobox";
+import { FileUpload, type UploadItem } from "@/components/ui/file-upload";
 import { Input } from "@/components/ui/input";
+import { QuantityStepper } from "@/components/ui/quantity-stepper";
+import { Select } from "@/components/ui/select";
 import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,6 +42,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { SwitchField } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Search } from "lucide-react";
 
 /* Demo values below are illustrative props for this dev-only page, not product data. */
 
@@ -98,6 +103,14 @@ export function Gallery() {
   const [outbid, setOutbid] = useState(false);
   const [confirmId, setConfirmId] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [sel, setSel] = useState("newest");
+  const [city, setCity] = useState("");
+  const [qty, setQty] = useState(1);
+  const [files, setFiles] = useState<UploadItem[]>([
+    { id: "a", name: "Photo 1", progress: 100 },
+    { id: "b", name: "Photo 2", progress: 45 },
+  ]);
+  const [saving, setSaving] = useState(false);
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
@@ -227,6 +240,79 @@ export function Gallery() {
             onCheckedChange={setOutbid}
           />
         </div>
+      </Section>
+
+      <Section id="controls" title="Select, combobox, inputs, stepper, upload">
+        <div className="grid gap-5 md:grid-cols-2">
+          <FormField label="Sort by" hint="Radix select">
+            {(c) => (
+              <Select
+                {...c}
+                value={sel}
+                onValueChange={setSel}
+                options={[
+                  { value: "newest", label: "Newest" },
+                  { value: "price_asc", label: "Price: low to high" },
+                  { value: "price_desc", label: "Price: high to low" },
+                ]}
+              />
+            )}
+          </FormField>
+          <FormField label="City" hint="Searchable combobox">
+            {(c) => (
+              <Combobox
+                {...c}
+                value={city}
+                onValueChange={setCity}
+                placeholder="Choose a city"
+                options={["Austin", "Boston", "Chicago", "Denver", "Seattle", "Portland"].map(
+                  (n) => ({ value: n.toLowerCase(), label: n }),
+                )}
+              />
+            )}
+          </FormField>
+          <FormField label="Search with icon">
+            {(c) => <Input {...c} leadingIcon={<Search />} placeholder="Search listings" />}
+          </FormField>
+          <FormField label="Description" optional>
+            {(c) => <Textarea {...c} maxLength={140} placeholder="Describe the item" />}
+          </FormField>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-label-lg">Quantity</span>
+            <QuantityStepper label="quantity" value={qty} onChange={setQty} min={1} max={5} />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button loading={saving} onClick={() => setSaving((v) => !v)}>
+              Save changes
+            </Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="destructive">Delete</Button>
+            <IconButton icon={Heart} label="Save to wishlist" />
+          </div>
+        </div>
+        <FileUpload
+          items={files}
+          onAdd={(f) =>
+            setFiles((prev) => [
+              ...prev,
+              ...f.map((file, i) => ({
+                id: `${file.name}-${prev.length + i}`,
+                name: file.name,
+                previewUrl: URL.createObjectURL(file),
+              })),
+            ])
+          }
+          onRemove={(id) => setFiles((prev) => prev.filter((x) => x.id !== id))}
+          onReorder={(from, to) =>
+            setFiles((prev) => {
+              const next = [...prev];
+              const [m] = next.splice(from, 1);
+              if (m) next.splice(to, 0, m);
+              return next;
+            })
+          }
+        />
       </Section>
 
       <Section id="radio" title="Radio cards">

@@ -36,10 +36,10 @@ export function SwitchField({ label, description, className, id, ...props }: Swi
       <SwitchPrimitive.Root
         id={controlId}
         aria-describedby={descId}
-        className="group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 border-input bg-surface-high transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+        className="group relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-input bg-surface-high transition-colors duration-200 after:absolute after:-inset-2 after:content-[''] data-[state=checked]:border-primary data-[state=checked]:bg-primary"
         {...props}
       >
-        <SwitchPrimitive.Thumb className="flex size-5 translate-x-0.5 items-center justify-center rounded-full bg-card shadow-card transition-transform data-[state=checked]:translate-x-5.5">
+        <SwitchPrimitive.Thumb className="flex size-6 translate-x-0.5 items-center justify-center rounded-full bg-card shadow-card transition-transform duration-200 data-[state=checked]:translate-x-6.5">
           <Check
             aria-hidden="true"
             strokeWidth={3}

@@ -23,11 +23,11 @@ export function CheckboxField({ label, description, className, id, ...props }: C
       <CheckboxPrimitive.Root
         id={controlId}
         aria-describedby={descId}
-        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border-2 border-input bg-card transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+        className="relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-sm border-2 border-input bg-card transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] hover:border-primary data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
         {...props}
       >
-        <CheckboxPrimitive.Indicator>
-          <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+        <CheckboxPrimitive.Indicator className="data-[state=checked]:animate-enter">
+          <Check aria-hidden="true" className="size-4.5" strokeWidth={3} />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       <div className="flex flex-col">

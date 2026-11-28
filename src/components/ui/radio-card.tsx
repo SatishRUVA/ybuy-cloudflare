@@ -83,7 +83,7 @@ export function RadioCard({
       aria-disabled={disabled || undefined}
       className={cn(
         // ring (box-shadow) instead of border so the 1px → 2px selected edge causes no layout shift
-        "group flex h-full min-h-11 w-full flex-col gap-1 rounded-lg bg-card p-4 text-left ring-1 ring-border transition-colors ring-inset hover:ring-primary",
+        "group flex h-full min-h-11 w-full flex-col gap-1 rounded-lg bg-card p-4 text-left ring-1 ring-border transition-[background-color,box-shadow] duration-150 ring-inset hover:ring-primary",
         "data-[state=checked]:bg-selected data-[state=checked]:ring-2 data-[state=checked]:ring-primary",
         "disabled:cursor-not-allowed disabled:bg-surface-low disabled:hover:ring-border",
         className,
