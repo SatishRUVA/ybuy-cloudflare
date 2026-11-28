@@ -57,29 +57,72 @@ export async function getPayoutAccount(db: RpcClient, ownerId: string): Promise<
  * owner, so a retry after a failed DB write gets the same account back; record_payout_account
  * keeps the first account stored.
  */
+/** What YBuy already knows about the owner; sent to Stripe so onboarding starts prefilled. */
+export type ConnectOwner = {
+  id: string;
+  email: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
+  /** Public profile URL; sent only when it is a real https URL (Stripe rejects localhost). */
+  profileUrl?: string | null;
+};
+
+const PRODUCT_DESCRIPTION =
+  "Peer-to-peer rental of personal equipment (tools, outdoor and party gear) through the YBuy marketplace.";
+
+/** Accounts v2 create params for an owner: individual, prefilled from the YBuy profile. */
+export function connectAccountParams(owner: ConnectOwner) {
+  const hasName = Boolean(owner.firstName && owner.lastName);
+  const individual = {
+    ...(owner.firstName ? { given_name: owner.firstName } : {}),
+    ...(owner.lastName ? { surname: owner.lastName } : {}),
+    ...(owner.email ? { email: owner.email } : {}),
+    ...(owner.phone ? { phone: owner.phone } : {}),
+    ...(owner.city || owner.postalCode
+      ? {
+          address: {
+            country: "us" as const,
+            ...(owner.city ? { city: owner.city } : {}),
+            ...(owner.postalCode ? { postal_code: owner.postalCode } : {}),
+          },
+        }
+      : {}),
+  };
+  const https = owner.profileUrl?.startsWith("https://") && !/localhost|127\.0\.0\.1/.test(owner.profileUrl);
+  return {
+    ...(owner.email ? { contact_email: owner.email } : {}),
+    display_name: hasName ? `${owner.firstName} ${owner.lastName}` : (owner.email ?? `YBuy owner ${owner.id.slice(0, 8)}`),
+    dashboard: "express" as const,
+    identity: { country: "us" as const, entity_type: "individual" as const, individual },
+    defaults: {
+      responsibilities: { fees_collector: "application" as const, losses_collector: "application" as const },
+      profile: {
+        product_description: PRODUCT_DESCRIPTION,
+        ...(https ? { business_url: owner.profileUrl as string } : {}),
+      },
+    },
+    configuration: {
+      recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+    },
+    metadata: { owner_id: owner.id },
+  };
+}
+
 export async function ensureConnectAccount(
   deps: Pick<ConnectDeps, "db" | "stripe">,
-  owner: { id: string; email: string | null },
+  owner: ConnectOwner,
 ): Promise<{ account: PayoutAccount; created: boolean }> {
   const existing = await getPayoutAccount(deps.db, owner.id);
   if (existing) return { account: existing, created: false };
   // Accounts v2: a recipient that receives transfers (separate charges and transfers), Express
   // dashboard, platform owns fees and negative balances. Later reads and account links stay on v1,
   // which works with v2-created accounts.
-  const acct = await deps.stripe.v2.core.accounts.create(
-    {
-      ...(owner.email ? { contact_email: owner.email } : {}),
-      display_name: owner.email ?? `YBuy owner ${owner.id.slice(0, 8)}`,
-      dashboard: "express",
-      identity: { country: "us" },
-      defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
-      configuration: {
-        recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
-      },
-      metadata: { owner_id: owner.id },
-    },
-    { idempotencyKey: `connect-account:${owner.id}` },
-  );
+  const acct = await deps.stripe.v2.core.accounts.create(connectAccountParams(owner), {
+    idempotencyKey: `connect-account:${owner.id}`,
+  });
   const stored = PayoutAccountSchema.parse(
     await call(deps.db, "record_payout_account", { p_owner: owner.id, p_account_id: acct.id }),
   );
@@ -97,6 +140,8 @@ export async function createOnboardingLink(
     type: "account_onboarding",
     refresh_url: `${base}/owner/connect/refresh`,
     return_url: `${base}/owner/connect/return`,
+    // Ask only for what is due now; later requirements are collected when Stripe asks for them.
+    collection_options: { fields: "currently_due", future_requirements: "omit" },
   });
   return link.url;
 }

@@ -5,7 +5,19 @@ import type Stripe from "stripe";
 vi.mock("server-only", () => ({}));
 const rpc = vi.fn();
 const getUser = vi.fn();
-vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
+vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({
+    rpc,
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({
+            data: { first_name: "Olivia", last_name: "Owner", city: "Omaha", postal_code: "68132" },
+          }),
+        }),
+      }),
+    }),
+  }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: async () => ({ auth: { getUser } }) }));
 vi.mock("@/lib/payments/stripe", async () => {
   const S = (await import("stripe")).default;
@@ -20,7 +32,7 @@ import { POST as account } from "./account/route";
 import { POST as link } from "./link/route";
 
 const stripe = getStripe()!;
-const accountsCreate = vi.spyOn(stripe.accounts, "create");
+const accountsCreate = vi.spyOn(stripe.v2.core.accounts, "create");
 const accountsRetrieve = vi.spyOn(stripe.accounts, "retrieve");
 const linksCreate = vi.spyOn(stripe.accountLinks, "create");
 
@@ -65,22 +77,32 @@ beforeEach(() => {
 describe("POST /api/owner/connect/account", () => {
   it("creates one Express account per owner and returns the stored one afterwards", async () => {
     fakeDb();
-    accountsCreate.mockResolvedValue({ id: "acct_1" } as Stripe.Response<Stripe.Account>);
-    const first = await account();
+    accountsCreate.mockResolvedValue({ id: "acct_1" } as never);
+    const first = await account(req("/api/owner/connect/account"));
     expect(first.status).toBe(201);
     expect(await first.json()).toEqual({ account: stored() });
     expect(accountsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "express", country: "US", metadata: { owner_id: OWNER } }),
+      expect.objectContaining({
+        dashboard: "express",
+        contact_email: "owner@example.com",
+        identity: expect.objectContaining({
+          country: "us",
+          entity_type: "individual",
+          individual: expect.objectContaining({ given_name: "Olivia", surname: "Owner" }),
+        }),
+        defaults: expect.objectContaining({ profile: expect.objectContaining({ product_description: expect.any(String) }) }),
+        metadata: { owner_id: OWNER },
+      }),
       { idempotencyKey: `connect-account:${OWNER}` },
     );
-    const again = await account();
+    const again = await account(req("/api/owner/connect/account"));
     expect(again.status).toBe(200);
     expect(accountsCreate).toHaveBeenCalledTimes(1);
   });
 
   it("signed out: 401 and no Stripe call", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    expect((await account()).status).toBe(401);
+    expect((await account(req("/api/owner/connect/account"))).status).toBe(401);
     expect(accountsCreate).not.toHaveBeenCalled();
   });
 });
@@ -96,6 +118,7 @@ describe("POST /api/owner/connect/link", () => {
       type: "account_onboarding",
       refresh_url: "http://x.test/owner/connect/refresh",
       return_url: "http://x.test/owner/connect/return",
+      collection_options: { fields: "currently_due", future_requirements: "omit" },
     });
   });
 
