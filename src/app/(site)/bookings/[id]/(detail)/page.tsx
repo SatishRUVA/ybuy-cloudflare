@@ -11,9 +11,10 @@ import { PendingActions } from "@/components/dashboard/pending-actions";
 import { Thumb } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import { signInUrl } from "@/lib/auth/redirect";
-import { BOOKING_STATUS, NEXT_ACTION, formatDateTime } from "@/lib/dashboard/format";
+import { BOOKING_STATUS, NEXT_ACTION } from "@/lib/dashboard/format";
 import type { BookingDetail } from "@/lib/dashboard/schema";
 import { getRenterBookingDetail } from "@/lib/dashboard/service";
 import { formatCents } from "@/lib/search/format";
@@ -162,7 +163,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
       {d.status === "pending_payment" && d.expiresAt ? (
         <Banner
           tone="warning"
-          title={`Your dates are held until ${formatDateTime(d.expiresAt)}`}
+          title={<LocalTime iso={d.expiresAt} prefix="Your dates are held until " />}
           description="Pay before then to confirm the booking."
         />
       ) : null}

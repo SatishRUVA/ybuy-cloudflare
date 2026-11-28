@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 
 export const MOCK = `http://127.0.0.1:${process.env.MOCK_SUPABASE_PORT ?? 55321}`;
@@ -119,4 +119,33 @@ export function solidPng(width: number, height: number): Buffer {
     chunk("IDAT", deflateSync(raw)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+/**
+ * Clicks a client-side link and waits for the URL, clicking again if the first click is lost.
+ * In the production build a Next.js link click right after load is sometimes dropped by the client
+ * router (the RSC request returns 200 but the navigation never commits; docs/api-gaps.md#flaky-click).
+ * Retrying makes the specs wait for the behaviour they assert, not for that race.
+ */
+export async function clickUntilUrl(page: Page, link: Locator, url: RegExp) {
+  await expect(async () => {
+    if (!url.test(page.url())) await link.click({ timeout: 3_000 });
+    await expect(page).toHaveURL(url, { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * Asserts something that appears after a `router.refresh()`. The same dropped-navigation race can
+ * swallow the refresh (docs/api-gaps.md#flaky-click); the data is already saved, so reload and
+ * check again instead of failing on the race.
+ */
+export async function expectAfterRefresh(page: Page, assertion: () => Promise<void>) {
+  await expect(async () => {
+    try {
+      await assertion();
+    } catch (err) {
+      await page.reload();
+      throw err;
+    }
+  }).toPass({ timeout: 20_000 });
 }

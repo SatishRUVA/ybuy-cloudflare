@@ -75,6 +75,7 @@ export const BOOKING_ERROR_STATUS = {
   pickup_slot_invalid: 400,
   pickup_slot_full: 409,
   unpaid_balance: 409,
+  rate_limited: 429,
 } as const;
 export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
 
@@ -98,6 +99,7 @@ export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
   pickup_slot_invalid: "That pickup window isn't available. Choose another.",
   pickup_slot_full: "That pickup window just filled up. Choose another.",
   unpaid_balance: UNPAID_BALANCE_MESSAGE,
+  rate_limited: "You are doing that too fast. Wait a moment and try again.",
 };
 
 export const DeliverySlotSchema = z.object({

@@ -112,6 +112,7 @@ export const BID_ERROR_STATUS = {
   below_floor: 422,
   above_cap: 422,
   unpaid_balance: 409,
+  rate_limited: 429,
 } as const;
 export type BidErrorCode = keyof typeof BID_ERROR_STATUS;
 
@@ -126,6 +127,7 @@ export const BID_ERROR_MESSAGE: Record<BidErrorCode, string> = {
   below_floor: "Your bid is below the lowest allowed rate.",
   above_cap: "Your bid is above the highest allowed rate.",
   unpaid_balance: UNPAID_BALANCE_MESSAGE,
+  rate_limited: "You are bidding too fast. Wait a moment and try again.",
 };
 
 /** POST /api/auctions/:id/pay. Optional extras, priced by the server at the winning rate. */

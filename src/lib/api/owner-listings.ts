@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getAppConfig } from "@/lib/api/config";
+import { AppConfigSchema } from "@/lib/api/schemas/config";
 import {
   ListingLocksSchema,
   PublishResultSchema,
@@ -199,17 +199,20 @@ export async function getPayoutState(db: SupabaseClient, ownerId: string) {
 }
 
 export async function getWizardConfig(db: SupabaseClient, ownerId: string): Promise<WizardConfig> {
-  const [cfgRes, catRes, tierRes, app, payout] = await Promise.all([
+  const [cfgRes, catRes, tierRes, appRes, payout] = await Promise.all([
     db.from("platform_config").select("*").limit(1).single(),
     db.from("categories").select("id, name").eq("is_active", true).order("sort_order"),
     db
       .from("listing_value_tiers")
       .select("label, min_value_cents, max_value_cents, outcome")
       .order("min_value_cents"),
-    getAppConfig(),
+    db.rpc("get_app_config"),
     getPayoutState(db, ownerId),
   ]);
   if (cfgRes.error || !cfgRes.data) throw new OwnerListingError("failed");
+  const appParsed = AppConfigSchema.safeParse(appRes.data);
+  if (appRes.error || !appParsed.success) throw new OwnerListingError("failed");
+  const app = appParsed.data;
   const c = cfgRes.data as Record<string, number>;
   const flags = cfgRes.data as Record<string, unknown>;
   type TierRow = {

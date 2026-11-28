@@ -6,11 +6,11 @@ import { formatDateSpan } from "@/components/booking/format";
 import { DashHeader, Pager, SectionNav } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
 import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import { LocalTime } from "@/components/ui/local-time";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
-import { formatDateTime } from "@/lib/dashboard/format";
 import {
   EarningsPageSchema,
   EarningsSummarySchema,
@@ -49,7 +49,7 @@ const DEDUCTION: Record<EarningsDeduction["kind"], string> = {
   refund_recovery: "Refund after payout",
 };
 
-function Tile({ icon: Icon, label, value, note }: { icon: typeof Banknote; label: string; value: number; note?: string }) {
+function Tile({ icon: Icon, label, value, note }: { icon: typeof Banknote; label: string; value: number; note?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4 shadow-card">
       <span className="flex items-center gap-2 text-label-md text-muted-foreground">
@@ -78,11 +78,11 @@ function Line({ label, cents, minus }: { label: string; cents: number; minus?: b
 }
 
 function BookingEarnings({ r }: { r: EarningsRow }) {
-  const when = r.transferredAt
-    ? `Paid ${formatDateTime(r.transferredAt)}`
-    : r.eligibleAt
-      ? `Due ${formatDateTime(r.eligibleAt)}`
-      : null;
+  const when = r.transferredAt ? (
+    <LocalTime iso={r.transferredAt} prefix="Paid " />
+  ) : r.eligibleAt ? (
+    <LocalTime iso={r.eligibleAt} prefix="Due " />
+  ) : null;
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card" data-testid="earnings-row">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -169,7 +169,7 @@ export default async function OwnerEarningsPage({
           icon={Wallet}
           label="Scheduled"
           value={summary.scheduledCents + summary.accruingCents}
-          note={summary.nextEligibleAt ? `Next payout ${formatDateTime(summary.nextEligibleAt)}` : undefined}
+          note={summary.nextEligibleAt ? <LocalTime iso={summary.nextEligibleAt} prefix="Next payout " /> : undefined}
         />
         <Tile icon={PauseCircle} label="On hold" value={summary.onHoldCents} />
         <Tile
@@ -189,7 +189,7 @@ export default async function OwnerEarningsPage({
             {rows.deductions.map((d) => (
               <li key={d.id} className="flex justify-between gap-3">
                 <span className="text-muted-foreground">
-                  {DEDUCTION[d.kind]} · {formatDateTime(d.createdAt)}
+                  {DEDUCTION[d.kind]} · <LocalTime iso={d.createdAt} />
                 </span>
                 <span className="tabular-nums text-foreground">−{formatCents(d.remainingCents)}</span>
               </li>

@@ -8,7 +8,7 @@ import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateTime } from "@/lib/dashboard/format";
+import { LocalTime } from "@/components/ui/local-time";
 import type { CancelQuote, CancelTier } from "@/lib/payments/cancellations";
 import { formatCents } from "@/lib/search/format";
 
@@ -138,7 +138,7 @@ export function CancelBookingDialog({ bookingId, role }: { bookingId: string; ro
               </dl>
               {quote.nextTierAt ? (
                 <p className="text-body-md text-muted-foreground" data-testid="cancel-next-tier">
-                  The refund drops at {formatDateTime(quote.nextTierAt)}.
+                  The refund drops at <LocalTime iso={quote.nextTierAt} />.
                 </p>
               ) : null}
               {role === "owner" && quote.ownerFeeCents !== undefined ? (

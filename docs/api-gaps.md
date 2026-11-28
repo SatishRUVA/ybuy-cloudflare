@@ -7,7 +7,7 @@ business values; it formats whatever these return.
 | Id | Needed by | Endpoint (proposed) | Shape (Zod) | Status |
 |---|---|---|---|---|
 | <a id="viewer-summary"></a>viewer-summary | Header (all screens) | `GET /me/summary` → unread message + notification counts | `ViewerSchema.unread` (`src/lib/api/schemas/viewer.ts`) | Built in 8b: `GET /api/me/summary` |
-| <a id="config"></a>config | Sign-in (providers, resend cooldown), onboarding (terms version, legal URLs, avatar limits), wizard (photo limits, AI flag), bidding (cap/floor flags) | `GET /config` | `AppConfigSchema` (`src/lib/api/schemas/config.ts`) | Fixture (`src/lib/fixtures/config.ts`). Values follow the approved decisions: Google ✓, Facebook ✓, Email ✓, Apple ✗; AI off; bid cap/floor off; photos 1–4 / 3 MB each after browser compression / 320 px; avatar 512 px WebP; terms version `2026-11` |
+| <a id="config"></a>config | Sign-in (providers, resend cooldown), onboarding (terms version, legal URLs, avatar limits), wizard (photo limits, AI flag), bidding (cap/floor flags) | `GET /api/config` → `get_app_config()` | `AppConfigSchema` (`src/lib/api/schemas/config.ts`) | **Built in 11a** from `platform_config` (`auth_*_enabled`, `terms_version`, photo and avatar limits, `ai_listing_draft`, auction cap/floor). Facebook and Apple stay `false`. The fixture is gone; the e2e mock serves the same shape. |
 | <a id="account-deletion"></a>account-deletion | Account area (Phase 7); Meta requires data-deletion instructions for Live mode | `POST /api/me/delete` | n/a | **Built in 10b.** Blocked while rentals, auctions/bids, payouts/deductions, claims or balances are open; otherwise anonymizes the profile, archives listings, bans and renames the auth user. Financial records stay. A deleted person's Google identity stays linked to the banned user, so they can't sign up again with the same Google account (delete the auth user by hand if a person asks). Messages are kept (dispute evidence). |
 
 Implemented directly on Supabase (no gap): `profiles` read/update (RLS), `account_email_conflict()` RPC,
@@ -67,13 +67,30 @@ No admin tool yet; everything below runs in the Supabase **SQL editor** (privile
 
 | Id | Where | Note |
 |---|---|---|
-| <a id="perf"></a>perf | Homepage, listing sections, /search | ISR or server-render the first screen of the homepage sections and listing detail data so LCP no longer waits for hydration plus an API call (LCP 4.1 to 4.9 s now). Weigh against Worker CPU. |
-| bundle | Shared JS chunk (4447-*.js) | Reduce it: 0.4 to 1.7 s of scripting under throttling (TBT up to 2.1 s). Split or lazy-load what pages don't need on first paint. |
-| popular | Homepage Popular | Currently best-match order. After Phase 4, rank by bookings and saves (saved_listings). |
+| <a id="perf"></a>perf | Homepage, listing sections, /search | **Done in 11a.** The homepage is ISR (`revalidate = 300`): the three default-city sections are rendered on the server and passed to react-query as `initialData`. A visitor with a profile ZIP or a shared location loads their own sections in the browser. The e2e build sets `NEXT_PUBLIC_DISABLE_HOME_PREFETCH=1` so its tests can still drive the browser-side loading and error states. Listing detail was already ISR (3600 s). Re-run Lighthouse to confirm LCP. |
+| bundle | Shared JS chunk (4447-*.js, 47 kB gz) | **Open.** Not changed in 11a (needs Lighthouse/bundle analysis, which the build rules reserve for you). Candidates: lazy-load the Radix dialog/dropdown code and the map on `/search`. |
+| popular | Homepage Popular | **Done in 10a:** `sort=popular` ranks by bookings, saves and rating (weights in `platform_config`). |
 
 ## Phase 11a: stabilize known flaky e2e
 
 | Id | Where | Note |
 |---|---|---|
-| <a id="flaky-earnings-paging"></a>flaky-earnings-paging | `e2e/owner-earnings.spec.ts:73` (paging, `tab=scheduled&page=2`) | Client router gets the RSC 200 but never commits the navigation; still fails with the mock Realtime socket idle. Trace: `test-results/owner-earnings-tiles-banne-99d99-kdown-deductions-and-paging-desktop-1280/trace.zip`. Refresh-storm from Realtime ruled out (no `router.refresh()` on Realtime events). Lead: the click lands before the tab list renders/hydrates. |
-| <a id="flaky-dashboard-pause"></a>flaky-dashboard-pause | `e2e/owner-dashboard.spec.ts` (pause) | Same symptom. Leads: `router.refresh()` fires before the POST resolves (`owner/listing-actions.tsx`, `dashboard/owner-row-actions.tsx`), or state initialised with `useState` from props so a refreshed prop never updates the UI. |
+| <a id="flaky-earnings-paging"></a>flaky-earnings-paging | `e2e/owner-earnings.spec.ts` (paging) | **Stabilized.** The spec ran axe before the click, which made the failure certain (3/3); axe now runs last and the click uses `clickUntilUrl`. |
+| <a id="flaky-dashboard-pause"></a>flaky-dashboard-pause | `e2e/owner-dashboard.spec.ts`, `owner-wizard.spec.ts` (pause/resume) | **Stabilized in the specs** with `expectAfterRefresh` (reload and re-check if the refresh was swallowed). |
+| <a id="flaky-click"></a>flaky-click | Any client-side Next link click or `router.refresh()` shortly after load, production build only | **Root cause still open.** The RSC request returns 200 but the router never commits (seen on `/owner/earnings`, `/activity`, `/owner`, wizard). Not reproducible under `next dev`. Dev-server traces show no server error. Specs use `clickUntilUrl` / `expectAfterRefresh` (e2e/helpers.ts). A React #418 hydration error appeared in some failing traces; the time-zone mismatch below was one source, but #418 was still seen after it, so another source may remain. Next step: reproduce with a non-minified production build (`next build --debug`) and read the 418 diff. |
+| <a id="hydration-time"></a>hydration-time | `formatDateTime` in server-rendered pages | **Fixed.** It formatted in the runtime's zone; the server (UTC on Cloudflare) and the browser disagreed, so hydration failed with React error 418 for any viewer outside UTC. Now `<LocalTime>` renders UTC on the server and first paint, then the viewer's zone. |
+| <a id="nav-bids"></a>nav-bids | Header "Live bids" → `/bids` | Was a 404. `/bids` now redirects to `/search?bidding=1`. |
+
+## Phase 11a: security audit
+
+Covered by `supabase/tests/hardening.test.ts` and `src/lib/security/client-bundle.test.ts`.
+
+| Check | Result |
+|---|---|
+| RLS on every public table | Test fails if any table lacks it. |
+| Direct writes by clients | Only own-row tables listed in the test. |
+| Functions open to anon | Reviewed list in the test. Fixed: `place_bid` is no longer open to anon; `listing_delivery_zip_check` only answers for published listings. **Accepted residual:** that check compares a ZIP centroid with the private address, so repeated probes give ZIP-level location of a published listing. It is inherent to "is my ZIP in the delivery area?". |
+| Secrets in client bundles | Import-graph test from every `"use client"` file; secret env names only in `server-only` files. |
+| Rate limits | Messages, support, requests (10a/10b), **bookings (30/hour) and bids (20/minute) added in 11a**, all in `platform_config`. **Sign-in:** Supabase Auth's own limits (email OTP, token verification) apply; set them in the dashboard (docs/launch-checklist.md). |
+| Email quota | Ops alerts and support mail only use quota left after queued customer emails (`email_slack()`), and count against the daily and monthly limits. |
+| Dev mocks | `getAppConfig` no longer reads a fixture. The dev session is still dev-only and covered by `pnpm test:guard`. |

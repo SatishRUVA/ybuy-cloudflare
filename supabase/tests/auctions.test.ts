@@ -165,7 +165,8 @@ describe("bid rules", () => {
 
   it("bidders must be signed in and onboarded", async () => {
     await auction();
-    expect(code(await bid(null, 300))).toBe("not_eligible");
+    // Signed out: place_bid is no longer executable by anon at all (Phase 11a audit).
+    expect(code(await bid(null, 300))).toMatch(/^permission denied/);
     expect(code(await bid(NEWBIE, 300))).toBe("not_eligible");
   });
 

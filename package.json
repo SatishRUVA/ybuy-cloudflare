@@ -22,7 +22,7 @@
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lint:classes": "node scripts/check-classes.mjs",
-    "build:e2e": "cross-env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 ENABLE_DEV_UI=1 next build",
+    "build:e2e": "cross-env NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 ENABLE_DEV_UI=1 NEXT_PUBLIC_DISABLE_HOME_PREFETCH=1 next build",
     "q:types": "tsc --noEmit --pretty false",
     "q:lint": "eslint . --quiet",
     "q:unit": "vitest run --reporter=dot --silent",

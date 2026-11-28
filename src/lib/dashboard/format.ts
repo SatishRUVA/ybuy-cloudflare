@@ -81,12 +81,22 @@ export function handoffSummary(handoff: "pickup" | "delivery", windows: HandoffW
   return `Delivery · ${parts.join(" · ")}`;
 }
 
-/** "Nov 28, 3:30pm" in the viewer's own time zone. */
-export function formatDateTime(iso: string): string {
+/**
+ * "Nov 28, 3:30pm" in the given time zone, or the runtime's own zone when none is given. Render it
+ * through <LocalTime> (not directly in JSX): the server's zone differs from the viewer's.
+ */
+export function formatDateTime(iso: string, timeZone?: string): string {
   const d = new Date(iso);
-  const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d);
-  const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return `${date}, ${formatClock(hhmm)}`;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    ...(timeZone ? { timeZone } : {}),
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("month")} ${get("day")}, ${formatClock(`${get("hour")}:${get("minute")}`)}`;
 }
 
 /** Whole pages for a total; at least 1. */

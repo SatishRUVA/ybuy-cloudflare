@@ -15,7 +15,7 @@ describe("sectionFilters", () => {
       bidding: true,
     });
   });
-  it("uses the server default location when none is known", () => {
-    expect(sectionFilters("popular", { source: "default" })).toEqual({});
+  it("ranks Popular by the server popularity score and uses the default location when none is known", () => {
+    expect(sectionFilters("popular", { source: "default" })).toEqual({ sort: "popular" });
   });
 });

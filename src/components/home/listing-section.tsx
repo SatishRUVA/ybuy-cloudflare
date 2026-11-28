@@ -13,6 +13,7 @@ import { useHomeSection } from "@/lib/queries/use-home";
 import { useWishlist } from "@/lib/queries/use-wishlist";
 import { toSearchString, type SearchFilters } from "@/lib/search/filters";
 import type { HomeLocation, HomeSectionId } from "@/lib/home/sections";
+import type { SearchResponse } from "@/lib/search/service";
 import { sectionFilters } from "@/lib/home/sections";
 
 /** One homepage row backed by a real search query, with its own loading, empty and error states. */
@@ -24,6 +25,7 @@ export function ListingSection({
   ready,
   emptyText,
   note,
+  initial,
 }: {
   id: HomeSectionId;
   title: string;
@@ -32,8 +34,10 @@ export function ListingSection({
   ready: boolean;
   emptyText: string;
   note?: string;
+  /** Server-rendered results for the default location. */
+  initial?: SearchResponse | undefined;
 }) {
-  const query = useHomeSection(id, location, ready);
+  const query = useHomeSection(id, location, ready, initial);
   const wishlist = useWishlist();
   const live = useLiveAuctionMap(query.data?.results.slice(0, HOME_SECTION_SIZE));
   const filters: SearchFilters = sectionFilters(id, location);

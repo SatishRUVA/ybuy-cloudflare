@@ -1,8 +1,9 @@
 import { CalendarClock, Heart } from "lucide-react";
 import Link from "next/link";
 import { formatDateSpan } from "@/components/booking/format";
+import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
-import { BID_STATE, BOOKING_STATUS, NEXT_ACTION, formatDateTime, handoffSummary } from "@/lib/dashboard/format";
+import { BID_STATE, BOOKING_STATUS, NEXT_ACTION, handoffSummary } from "@/lib/dashboard/format";
 import type { RenterBid, RenterBooking, SavedItem } from "@/lib/dashboard/schema";
 import { formatCents, formatDailyRate } from "@/lib/search/format";
 import { MoneyFlagPills } from "./money-flags";
@@ -41,7 +42,7 @@ export function BookingCard({ b }: { b: RenterBooking }) {
         {next ? <p className="text-body-md text-foreground">{next}</p> : null}
         {b.status === "pending_payment" && b.expiresAt ? (
           <p className="text-body-sm text-muted-foreground">
-            Held until {formatDateTime(b.expiresAt)}
+            <LocalTime iso={b.expiresAt} prefix="Held until " />
           </p>
         ) : null}
         {b.nextAction === "continue_payment" ? (
@@ -77,9 +78,11 @@ export function BidCard({ bid }: { bid: RenterBid }) {
           {bid.highestCents === null ? "" : ` · Highest ${formatCents(bid.highestCents)}`}
         </p>
         <p className="text-body-md text-muted-foreground">
-          {bid.paymentDue && bid.offerExpiresAt
-            ? `Pay by ${formatDateTime(bid.offerExpiresAt)}`
-            : `Ends ${formatDateTime(bid.endsAt)}`}
+          {bid.paymentDue && bid.offerExpiresAt ? (
+            <LocalTime iso={bid.offerExpiresAt} prefix="Pay by " />
+          ) : (
+            <LocalTime iso={bid.endsAt} prefix="Ends " />
+          )}
         </p>
         <Link
           href={`/listings/${bid.listingId}/bid`}

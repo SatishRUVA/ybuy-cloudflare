@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 vi.stubEnv(
   "NEXT_PUBLIC_IMAGE_BASE_URL",
   "https://img.example.com/storage/v1/object/public/listing-photos",

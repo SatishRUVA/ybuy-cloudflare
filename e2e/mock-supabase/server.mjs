@@ -1266,6 +1266,30 @@ const server = createServer(async (req, res) => {
       return json(res, 200, rows);
     }
 
+    if (p === "/rest/v1/rpc/list_reviews") {
+      return json(res, 200, { average: null, count: 0, items: [], ownerId: null, owner: null });
+    }
+    // ---------------- Public config (stand-in for get_app_config) ----------------
+    if (p === "/rest/v1/rpc/get_app_config") {
+      return json(res, 200, {
+        auth: {
+          providers: [
+            { id: "google", enabled: true },
+            { id: "facebook", enabled: false },
+            { id: "email", enabled: true },
+            { id: "apple", enabled: false },
+          ],
+          emailResendSeconds: 60,
+        },
+        legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
+        features: { aiListingDraft: false, bidMaxCap: false, bidStartFloor: false },
+        avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
+        listing: {
+          photos: { min: 1, max: 4, maxBytes: 3 * 1024 * 1024, minEdgePx: 320, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
+        },
+      });
+    }
+
     // ---------------- Search (stand-in for search_listings / search_filter_options) ----------------
     if (p === "/rest/v1/rpc/search_filter_options") {
       return json(res, 200, {
