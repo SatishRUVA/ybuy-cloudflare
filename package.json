@@ -34,6 +34,7 @@
     "demo": "node scripts/demo.mjs",
     "test:guard": "node scripts/verify-dev-mock-guard.mjs",
     "test:db": "vitest run supabase",
+    "seed:testusers": "node --env-file=.env.local scripts/seed/test-users.mjs",
     "db:seed": "node --env-file=.env.local scripts/seed/dev-seed.mjs",
     "db:load-zips": "node --env-file=.env.local scripts/zip/load-zip-centroids.mjs",
     "db:concurrency": "node --env-file-if-exists=.env.local scripts/db/booking-concurrency.mjs"

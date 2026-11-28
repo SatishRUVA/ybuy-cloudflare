@@ -1,0 +1,48 @@
+# Local real-environment testing
+
+Uses the real Supabase dev project and Stripe **test** keys in `.env.local` (not the mock). Ten
+`@ybuy.test` accounts, plus a dev-only "Switch profile" dropdown in the header.
+
+## Setup
+1. `.env.local`: Supabase URL and keys of the dev project, `sk_test_` Stripe key, `CRON_SECRET`,
+   `STRIPE_PAYMENT_METHOD_CONFIG` (card-only `pmc_`), `ENABLE_DEV_SWITCHER=1`.
+2. Migrations applied: `pnpm supabase link --project-ref <ref>`, then `pnpm supabase db push --remote`.
+3. `pnpm dev` (keep it running; the seed drives its API). If it is not on the site URL's port, set
+   `SEED_APP_URL=http://localhost:<port>`. Unset `RESEND_API_KEY` to avoid emailing `@ybuy.test`.
+
+## Seed (idempotent)
+`pnpm seed:testusers [--skip-bookings] [--auto-pay]`
+- Creates users, profiles, Stripe Connect accounts, listings, the auction, then bookings through the
+  app's own API (create booking, Checkout, reconcile, holds, PIN handoff).
+- Checkout links are printed. Pay them with card `4242 4242 4242 4242`, any future date and CVC
+  (`--auto-pay` tries a headless browser first; Stripe may block it). **Re-run the seed afterwards**:
+  it confirms payments, places holds, and moves bookings to their target state.
+- Connect onboarding links are printed for owners who need it. Finish with Stripe test data
+  (SSN `000-00-0000`, routing `110000000`, account `000123456789`), then re-run the seed.
+
+## Switch
+Header dropdown, grouped Owners / Renters. Works only when `NODE_ENV=development`,
+`ENABLE_DEV_SWITCHER=1`, the site URL is localhost, and the email ends in `@ybuy.test`. Each switch
+is logged (`[dev-switcher]`). `pnpm test:guard` proves it is absent from production builds.
+
+## Reset
+Re-running is safe. Full reset of the dev project: `pnpm supabase db reset --linked` (wipes it), then
+push and seed again. Stripe test objects can be cleared in the Stripe dashboard (test mode).
+
+## Which account for which flow
+| Account | Use for |
+|---|---|
+| Maya Lindqvist (owner 1) | Published listings, owner dashboard, also rents (booking) |
+| Dre Whitaker (owner 2) | Payouts disabled, paused listings, Connect banner |
+| Sofia Brandt (owner 3) | Drafts, publish flow |
+| Marcus Okafor (owner 4) | Pending-review listing |
+| Priya Nair (owner 5) | Live auction |
+| Tyler Hansen (renter 1) | Upcoming booking; bid on the auction |
+| Alicia Moreno (renter 2) | Active rental, return handoff due |
+| Jordan Pierce (renter 3) | Completed, awaiting review |
+| Keisha Dawson (renter 4) | Unpaid balance (`/payments/due`) |
+| Ben Sorensen (renter 5) | New account, first booking |
+
+## Known limits
+- Stripe rejects v1 Express account creation for this Stripe account ("use /v2/core/accounts"), the
+  same call the app makes in `ensureConnectAccount`. Owners therefore have no Connect account yet.

@@ -7,7 +7,7 @@ import { Logo } from "./logo";
 import { PrimaryNav } from "./primary-nav";
 
 /** Session-aware site header used on every consumer screen (audit I8). */
-export function SiteHeader() {
+export function SiteHeader({ devSlot }: { devSlot?: React.ReactNode } = {}) {
   const { data: viewer, isError } = useViewer();
   // If the session lookup fails, fall back to the signed-out header rather than a broken one.
   const resolved = isError ? ({ status: "signed-out" } as const) : viewer;
@@ -19,7 +19,10 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-page items-center justify-between gap-3 px-4 lg:px-8">
         <Logo />
         <PrimaryNav unreadMessages={signedIn?.unread.messages ?? 0} mode={signedIn?.mode ?? null} />
-        <HeaderActions viewer={resolved} />
+        <div className="flex items-center gap-2">
+          {devSlot}
+          <HeaderActions viewer={resolved} />
+        </div>
       </div>
     </header>
   );
