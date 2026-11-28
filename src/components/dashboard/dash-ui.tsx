@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { ReadyLink as Link } from "@/components/ui/ready-link";
 import { ModeSwitch } from "@/components/layout/mode-switch";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { cn } from "@/lib/utils/cn";

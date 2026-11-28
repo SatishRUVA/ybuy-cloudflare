@@ -1,6 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { cn } from "@/lib/utils/cn";
 
 /** Wishlist heart. State is shown by fill AND aria-pressed, not by colour alone. */
@@ -15,9 +16,11 @@ export function HeartButton({
   onToggle: () => void;
   className?: string;
 }) {
+  const ready = useHydrated();
   return (
     <button
       type="button"
+      data-ready={ready ? "true" : undefined}
       aria-pressed={saved}
       aria-label={`Save ${title}`}
       onClick={onToggle}

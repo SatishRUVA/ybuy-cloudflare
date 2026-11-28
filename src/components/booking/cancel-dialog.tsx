@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { LocalTime } from "@/components/ui/local-time";
 import type { CancelQuote, CancelTier } from "@/lib/payments/cancellations";
 import { formatCents } from "@/lib/search/format";
@@ -37,6 +38,7 @@ type ApiError = { error?: string; message?: string };
  */
 export function CancelBookingDialog({ bookingId, role }: { bookingId: string; role: "renter" | "owner" }) {
   const router = useRouter();
+  const ready = useHydrated();
   const [open, setOpen] = useState(false);
   const [quote, setQuote] = useState<CancelQuote | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function CancelBookingDialog({ bookingId, role }: { bookingId: string; ro
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => setOpen(true)} data-testid="cancel-open">
+      <Button variant="secondary" size="sm" className="self-start" onClick={() => setOpen(true)} data-testid="cancel-open" data-ready={ready ? "true" : undefined}>
         Cancel booking
       </Button>
       <DialogContent

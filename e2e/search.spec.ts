@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, gotoHydrated, lastEmail, resetMock, seedUser } from "./helpers";
+import { MOCK, clickReady, gotoHydrated, lastEmail, resetMock, seedUser } from "./helpers";
 
 const cards = (page: Page) => page.getByRole("article");
 const status = (page: Page) =>
@@ -204,10 +204,7 @@ test("a signed-out heart goes to sign-in and returns to the same search", async 
   await seedUser(request, { email: "heart@example.com", name: "Hana Heart", onboarded: true });
   await gotoHydrated(page, "/search?cat=tools&sort=price_asc");
   await expect(cards(page).first()).toBeVisible();
-  await cards(page)
-    .first()
-    .getByRole("button", { name: /^Save / })
-    .click();
+  await clickReady(cards(page).first().getByRole("button", { name: /^Save / }));
 
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch%3Fcat%3Dtools%26sort%3Dprice_asc/);
   await page.getByLabel("Email").fill("heart@example.com");
@@ -223,7 +220,7 @@ test("a signed-out heart goes to sign-in and returns to the same search", async 
     .first()
     .getByRole("button", { name: /^Save / });
   await expect(heart).toHaveAttribute("aria-pressed", "false");
-  await heart.click();
+  await clickReady(heart);
   await expect(heart).toHaveAttribute("aria-pressed", "true");
 
   await page.reload();
@@ -232,10 +229,7 @@ test("a signed-out heart goes to sign-in and returns to the same search", async 
       .first()
       .getByRole("button", { name: /^Save / }),
   ).toHaveAttribute("aria-pressed", "true");
-  await cards(page)
-    .first()
-    .getByRole("button", { name: /^Save / })
-    .click();
+  await clickReady(cards(page).first().getByRole("button", { name: /^Save / }));
   await expect(
     cards(page)
       .first()
