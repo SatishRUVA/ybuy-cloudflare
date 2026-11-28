@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
 import { getRenterCounts, getRenterTab } from "@/lib/dashboard/service";
-import { RENTER_TABS, type RenterTab } from "@/lib/dashboard/schema";
+import { RENTER_TABS, type RenterBooking, type RenterTab } from "@/lib/dashboard/schema";
 import { PAY_NOW_URL } from "@/lib/payments/pay-now";
 import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -57,6 +57,26 @@ export default async function RenterActivityPage({
     // A failed lookup only hides the banner; the booking routes still enforce the block.
     db.rpc("my_unpaid_balance_cents", {}).then(({ data: cents }) => (typeof cents === "number" ? cents : 0)),
   ]);
+  // The banner points at the booking itself (or the tab holding it): one that starts today is in Active.
+  let windowsHref = "/activity?tab=upcoming";
+  let windowsLabel = "See upcoming";
+  if (counts.needsWindows > 0) {
+    try {
+      const [upcoming, active] = await Promise.all([getRenterTab(db, "upcoming", 1), getRenterTab(db, "active", 1)]);
+      const pending = [...active.items, ...upcoming.items].filter(
+        (i): i is RenterBooking => "needsWindows" in i && i.needsWindows,
+      );
+      if (counts.needsWindows === 1 && pending[0]) {
+        windowsHref = `/bookings/${pending[0].id}`;
+        windowsLabel = "Choose windows";
+      } else if (!upcoming.items.some((i) => "needsWindows" in i && i.needsWindows) && pending.length) {
+        windowsHref = "/activity?tab=active";
+        windowsLabel = "See active";
+      }
+    } catch {
+      /* keep the default link */
+    }
+  }
   const href = (t: RenterTab, p = 1) => `/activity?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
   const empty = EMPTY[tab];
 
@@ -82,7 +102,7 @@ export default async function RenterActivityPage({
           description="Open the booking to choose when you'll meet the owner. If you don't, we'll assign the first open windows."
           action={
             <Button asChild variant="secondary" size="sm">
-              <Link href="/activity?tab=upcoming">See upcoming</Link>
+              <Link href={windowsHref}>{windowsLabel}</Link>
             </Button>
           }
         />
