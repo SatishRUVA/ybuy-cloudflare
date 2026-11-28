@@ -124,7 +124,7 @@ function Panel({
     else if (kind === "end") label += ", return date";
     if (reason) label += ", unavailable";
     else if (isBlocked(day, rules.blocked)) label += ", unavailable as pickup, return only";
-    return { label, disabled: reason !== null, kind, struck: reason === "unavailable" };
+    return { label, disabled: reason !== null, kind, struck: day >= rules.today && isBlocked(day, rules.blocked) };
   }
 
   function clear() {
