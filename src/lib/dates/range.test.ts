@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  collapseDays,
   dayKind,
   disabledReason,
   diffDays,
@@ -73,6 +74,11 @@ describe("disabledReason", () => {
     expect(disabledReason("2027-03-23", rules, "2027-03-18")).toBe("spans_unavailable");
     expect(disabledReason("2027-03-23", rules, "2027-03-23")).toBeNull();
   });
+  it("allows returning on the first unavailable day (the rental ends the day before)", () => {
+    expect(disabledReason("2027-03-20", rules, "2027-03-18")).toBeNull();
+    expect(disabledReason("2027-03-21", rules, "2027-03-18")).toBe("spans_unavailable");
+    expect(disabledReason("2027-03-20", rules, "2027-03-20")).toBe("unavailable");
+  });
   it("enforces max and min length from the pickup", () => {
     expect(disabledReason("2027-04-06", rules, "2027-03-23")).toBeNull(); // 14 days
     expect(disabledReason("2027-04-07", rules, "2027-03-23")).toBe("too_long");
@@ -82,5 +88,14 @@ describe("disabledReason", () => {
   });
   it("lets days before the pickup restart the range", () => {
     expect(disabledReason("2027-03-11", rules, "2027-03-12")).toBeNull();
+  });
+});
+
+describe("collapseDays", () => {
+  it("merges consecutive days across month ends and ignores duplicates", () => {
+    expect(collapseDays(["2027-02-01", "2027-01-31", "2027-01-31", "2027-02-05"])).toEqual([
+      { startsOn: "2027-01-31", endsOn: "2027-02-01" },
+      { startsOn: "2027-02-05", endsOn: "2027-02-05" },
+    ]);
   });
 });

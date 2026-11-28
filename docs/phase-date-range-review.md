@@ -19,3 +19,9 @@
 **Open**
 - e2e was not verified here: Playwright serves a stale `next start` build. Rebuild, then run the specs above.
 - Review-page date change updates URL via `replaceState` and resets delivery slots.
+
+## Availability follow-up
+- Migration `20261216120000_listing_unavailable_days.sql`: `listing_unavailable_days(target, qty, from, to)` counts confirmed bookings, unexpired holds, auction reservations and owner blocks; a day is unavailable when fewer than `qty` units are free.
+- `GET /api/listings/:id/availability?qty=`; `useAvailability` refetches on open and when quantity changes. Used by booking card and review page.
+- The return day may be unavailable (rental ends the day before, as in the quote); labelled "return only".
+- Tests: `supabase/tests/bookings.test.ts` (new describe), `src/app/api/listings/[id]/availability/route.test.ts`, `range.test.ts`. Mock server returns owner blocks only.

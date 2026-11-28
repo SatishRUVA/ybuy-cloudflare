@@ -26,6 +26,7 @@ import {
   useStartCheckout,
 } from "@/lib/queries/use-booking";
 import { usePickupSlots } from "@/lib/queries/use-handoff";
+import { useAvailability } from "@/lib/queries/use-availability";
 import { useQuote } from "@/lib/queries/use-quote";
 import type { DeliveryType, Handoff, Quote, QuoteRequest } from "@/lib/quote/schema";
 import { formatBps, formatCents } from "@/lib/search/format";
@@ -190,6 +191,7 @@ export function ReviewBookingView({
     window.history.replaceState(window.history.state, "", url);
   }
 
+  const availability = useAvailability(listing.id, quantity);
   const isDelivery = handoff === "delivery";
   const needsDropOff = isDelivery && deliveryType !== "return_pickup";
   const needsReturn = isDelivery && deliveryType !== "drop_off";
@@ -463,7 +465,9 @@ export function ReviewBookingView({
               start={startDate}
               end={endDate}
               onChange={changeDates}
-              blockedRanges={listing.blockedRanges}
+              blockedRanges={availability.data ?? listing.blockedRanges}
+              checking={availability.isFetching}
+              onOpen={() => void availability.refetch()}
               maxDays={listing.maxRentalDays}
             />
           </div>

@@ -14,6 +14,7 @@ import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { DateRange, Handoff, Quote, QuoteErrorBody, QuoteRequest } from "@/lib/quote/schema";
+import { useAvailability } from "@/lib/queries/use-availability";
 import { useQuote } from "@/lib/queries/use-quote";
 import { formatCents, formatDailyRate, formatMoney } from "@/lib/search/format";
 import { formatRange, formatRentalSpan } from "./format-range";
@@ -130,6 +131,7 @@ export function BookingCard(props: BookingCardProps) {
   const [handoff, setHandoff] = useState<Handoff>("pickup");
 
   const quantity = parseQuantity(useDebounced(quantityText, 300));
+  const availability = useAvailability(listingId, quantity);
   const quantityInvalid = parseQuantity(quantityText) === null;
   const request: QuoteRequest | null =
     startDate && endDate && quantity !== null
@@ -209,7 +211,9 @@ export function BookingCard(props: BookingCardProps) {
             {...control}
             start={startDate}
             end={endDate}
-            blockedRanges={props.blockedRanges}
+            blockedRanges={availability.data ?? props.blockedRanges}
+            checking={availability.isFetching}
+            onOpen={() => void availability.refetch()}
             maxDays={props.maxRentalDays}
             placeholder="Add pickup and return dates"
             onChange={(s, e) => {

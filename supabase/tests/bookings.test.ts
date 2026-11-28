@@ -538,3 +538,53 @@ describe("RLS", () => {
     expect(JSON.stringify(rows[0])).not.toMatch(/Evergreen|41\.2591|Dodge|capacity|renter/);
   });
 });
+
+describe("calendar availability (listing_unavailable_days)", () => {
+  const unavailable = async (quantity: number, from = "2099-03-08", to = "2099-03-14") => {
+    await as("anon");
+    const res = await db.query<{ days: string[] }>(
+      "select public.listing_unavailable_days($1, $2, $3::date, $4::date)::text[] as days",
+      [LISTING, quantity, from, to],
+    );
+    return res.rows[0]!.days;
+  };
+
+  it("a fully booked day is unavailable for any quantity; the return day stays free", async () => {
+    await as("service_role");
+    await book({ start: "2099-03-10", end: "2099-03-12", quantity: 3 }); // out Mar 10–11
+    expect(await unavailable(1)).toEqual(["2099-03-10", "2099-03-11"]);
+    expect(await unavailable(3)).toEqual(["2099-03-10", "2099-03-11"]);
+  });
+
+  it("a partly booked day is open for quantity 1 but unavailable above the free units", async () => {
+    await as("service_role");
+    await book({ start: "2099-03-10", end: "2099-03-12", quantity: 2 }); // 1 of 3 units left
+    expect(await unavailable(1)).toEqual([]);
+    expect(await unavailable(2)).toEqual(["2099-03-10", "2099-03-11"]);
+  });
+
+  it("counts payment holds but not expired ones, and owner-blocked days for every quantity", async () => {
+    await as("service_role");
+    const held = await book({ start: "2099-03-10", end: "2099-03-11", quantity: 3 });
+    expect(await unavailable(1)).toEqual(["2099-03-10"]);
+    await as("superuser");
+    await db.query("update public.bookings set expires_at = now() - interval '1 second' where id = $1", [
+      held.id,
+    ]);
+    expect(await unavailable(3)).toEqual([]);
+    expect(await unavailable(1, "2099-03-31", "2099-04-04")).toEqual([
+      "2099-04-01",
+      "2099-04-02",
+      "2099-04-03",
+    ]);
+  });
+
+  it("returns nothing for an unpublished listing", async () => {
+    await as("anon");
+    const res = await db.query<{ days: string[] }>(
+      "select public.listing_unavailable_days($1, 1, '2099-04-01'::date, '2099-04-03'::date)::text[] as days",
+      [DRAFT],
+    );
+    expect(res.rows[0]!.days).toEqual([]);
+  });
+});

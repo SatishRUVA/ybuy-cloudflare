@@ -75,8 +75,9 @@ function crossesBlocked(a: string, b: string, blocked: DayRange[]): boolean {
 
 /**
  * Why a day can't be chosen, or null. With a pickup chosen and no return yet, days before the
- * pickup are fine (they restart the range); days after it must keep the length within limits and
- * not run across an unavailable day.
+ * pickup restart the range; later days must keep the length within limits and not run across an
+ * unavailable day. The rental ends the day before the return date (as in the quote), so the
+ * return day itself may be unavailable ("return only").
  */
 export function disabledReason(
   day: string,
@@ -84,14 +85,26 @@ export function disabledReason(
   pickup: string | null = null,
 ): DisabledReason | null {
   if (day < rules.today) return "past";
-  if (isBlocked(day, rules.blocked)) return "unavailable";
   if (pickup && day >= pickup) {
     const gap = diffDays(pickup, day);
     if (rules.minDays !== undefined && gap < rules.minDays) return "too_short";
     if (rules.maxDays !== undefined && gap > rules.maxDays) return "too_long";
-    if (crossesBlocked(pickup, day, rules.blocked)) return "spans_unavailable";
+    if (day > pickup) {
+      return crossesBlocked(pickup, addDays(day, -1), rules.blocked) ? "spans_unavailable" : null;
+    }
   }
-  return null;
+  return isBlocked(day, rules.blocked) ? "unavailable" : null;
+}
+
+/** Collapses ISO days into inclusive ranges. */
+export function collapseDays(days: string[]): DayRange[] {
+  const out: DayRange[] = [];
+  for (const d of [...days].sort()) {
+    const last = out[out.length - 1];
+    if (last && addDays(last.endsOn, 1) === d) last.endsOn = d;
+    else if (!last || d > last.endsOn) out.push({ startsOn: d, endsOn: d });
+  }
+  return out;
 }
 
 /** First click = pickup; second = return. Before the pickup, or after a full range, restarts. */
