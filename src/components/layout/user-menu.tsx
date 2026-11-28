@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  Settings,
   Store,
   UserRound,
   ShoppingBag,
@@ -111,6 +112,12 @@ export function UserMenu({ viewer }: { viewer: SignedInViewer }) {
           <Link href="/notifications">
             <Bell aria-hidden="true" />
             Notifications
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/account">
+            <Settings aria-hidden="true" />
+            Account settings
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

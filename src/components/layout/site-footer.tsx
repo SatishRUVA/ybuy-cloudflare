@@ -13,7 +13,7 @@ const groups = [
     links: [
       { href: "/search", label: "Browse rentals" },
       { href: "/bids", label: "Live bids" },
-      { href: "/requests/new", label: "Request an item" },
+      { href: "/requests", label: "Request an item" },
       { href: "/owner/listings/new", label: "List an item" },
     ],
   },
@@ -21,8 +21,8 @@ const groups = [
     heading: "Support",
     links: [
       { href: "/help", label: "Help center" },
-      { href: "/help/safety", label: "Safety" },
-      { href: "/help/security", label: "Security" },
+      { href: "/help#safety", label: "Safety" },
+      { href: "/help#security", label: "Security" },
     ],
   },
   {
