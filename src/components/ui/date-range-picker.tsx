@@ -10,6 +10,7 @@ import { fieldClasses } from "@/components/ui/input";
 import {
   dayKind,
   disabledReason,
+  isBlocked,
   nextSelection,
   reasonMessage,
   rentalLength,
@@ -34,6 +35,10 @@ export type DateRangePickerProps = {
   minDays?: number;
   maxDays?: number;
   placeholder?: string;
+  /** Called each time the calendar opens (refresh availability here). */
+  onOpen?: () => void;
+  /** True while availability is loading or refreshing. */
+  checking?: boolean;
   /** Shows the rental length ("7 days") next to the range. */
   showLength?: boolean;
   /** Override "today" (tests); defaults to the viewer's local date when opened. */
@@ -85,7 +90,9 @@ function Panel({
   rules,
   onCommit,
   onDone,
+  checking,
 }: {
+  checking: boolean;
   initial: Selection;
   rules: RangeRules;
   onCommit: (start: string, end: string) => void;
@@ -116,6 +123,7 @@ function Panel({
     else if (kind === "start") label += ", pickup date";
     else if (kind === "end") label += ", return date";
     if (reason) label += ", unavailable";
+    else if (isBlocked(day, rules.blocked)) label += ", unavailable as pickup, return only";
     return { label, disabled: reason !== null, kind, struck: reason === "unavailable" };
   }
 
@@ -143,7 +151,9 @@ function Panel({
         )}
       >
         {message ??
-          (draft.start && !draft.end
+          (checking
+            ? "Checking availability…"
+            : draft.start && !draft.end
             ? "Now choose your return date."
             : draft.start && draft.end
               ? plural(rentalLength(draft.start, draft.end))
@@ -175,6 +185,8 @@ export function DateRangePicker({
   minDays,
   maxDays,
   placeholder = "Add dates",
+  onOpen,
+  checking = false,
   showLength = true,
   today: todayProp,
   className,
@@ -185,7 +197,10 @@ export function DateRangePicker({
   const desktop = useIsDesktop();
 
   function handleOpen(next: boolean) {
-    if (next) setToday(todayProp ?? localToday());
+    if (next) {
+      setToday(todayProp ?? localToday());
+      onOpen?.();
+    }
     setOpen(next);
   }
 
@@ -227,6 +242,7 @@ export function DateRangePicker({
     <Panel
       initial={{ start: has ? start : null, end: has ? end : null }}
       rules={rules}
+      checking={checking}
       onCommit={onChange}
       onDone={() => setOpen(false)}
     />

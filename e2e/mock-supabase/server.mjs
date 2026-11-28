@@ -1340,6 +1340,19 @@ const server = createServer(async (req, res) => {
       }
       return json(res, 200, quoteInputs(body()));
     }
+    if (p === "/rest/v1/rpc/listing_unavailable_days") {
+      // Stand-in: owner-blocked days only (the DB tests cover bookings, holds and quantities).
+      const { target, p_from, p_to } = body();
+      const l = CATALOG.find((x) => x.id === target);
+      const days = [];
+      if (l?.blocked) {
+        for (let d = new Date(`${l.blocked[0]}T00:00:00Z`); d <= new Date(`${l.blocked[1]}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
+          const iso = d.toISOString().slice(0, 10);
+          if (iso >= p_from && iso <= p_to) days.push(iso);
+        }
+      }
+      return json(res, 200, days);
+    }
     if (p === "/rest/v1/rpc/get_delivery_slots") {
       return json(res, 200, deliverySlots(body()));
     }

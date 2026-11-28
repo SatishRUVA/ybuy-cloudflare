@@ -11,6 +11,8 @@ export const queryKeys = {
   deliverySlots: (listingId: string, start: string, end: string) =>
     ["delivery-slots", listingId, start, end] as const,
   pickupSlots: (listingId: string, date: string) => ["pickup-slots", listingId, date] as const,
+  availability: (listingId: string, quantity: number) =>
+    ["availability", listingId, quantity] as const,
   handoff: (bookingId: string) => ["handoff", bookingId] as const,
   bookingStatus: (id: string) => ["booking-status", id] as const,
   auction: (id: string) => ["auction", id] as const,
