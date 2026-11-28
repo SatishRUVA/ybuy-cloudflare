@@ -29,7 +29,7 @@ export function TabsTrigger({
       data-ready={ready ? "true" : undefined}
       className={cn(
         "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-label-lg whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
-        "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-transparent",
+        "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-transparent after:transition-colors after:duration-200",
         "data-[state=active]:text-primary data-[state=active]:after:bg-primary",
         className,
       )}

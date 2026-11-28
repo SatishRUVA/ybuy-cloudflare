@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ComponentPropsWithRef } from "react";
 import { cn } from "@/lib/utils/cn";
 import { CountBadge } from "./count-badge";
+import { Tooltip } from "./tooltip";
 
 type BaseProps = {
   icon: LucideIcon;
@@ -29,7 +30,7 @@ const variants = {
 export function IconButton(props: AsButton | AsLink) {
   const { icon: Icon, label, badgeCount = 0, variant = "outline", className } = props;
   const classes = cn(
-    "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
+    "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,border-color,transform] duration-150 active:scale-95",
     variants[variant],
     className,
   );
@@ -58,8 +59,10 @@ export function IconButton(props: AsButton | AsLink) {
     ...rest
   } = props;
   return (
-    <button type={type ?? "button"} aria-label={label} className={classes} {...rest}>
-      {content}
-    </button>
+    <Tooltip content={label}>
+      <button type={type ?? "button"} aria-label={label} className={classes} {...rest}>
+        {content}
+      </button>
+    </Tooltip>
   );
 }
