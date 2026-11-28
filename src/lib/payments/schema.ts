@@ -1,3 +1,4 @@
+import { UNPAID_BALANCE_MESSAGE } from "./pay-now";
 import { z } from "zod";
 import { BookingStatusSchema } from "@/lib/booking/schema";
 import { HandoffSchema, IsoDate } from "@/lib/quote/schema";
@@ -102,7 +103,7 @@ export const ReconcileCandidatesSchema = z.object({
 /** Result of apply_stripe_money_event (transfer.*, charge.*, refund.*; Phase 9a). */
 export const MoneyEventOutcomeSchema = z.object({
   outcome: z.string(),
-  bookingId: z.uuid().optional(),
+  bookingId: z.uuid().nullish(),
 });
 export type MoneyEventOutcome = z.infer<typeof MoneyEventOutcomeSchema>;
 
@@ -132,6 +133,7 @@ export const PAYMENT_ERROR_STATUS = {
   hold_expired: 409,
   hold_ending: 409,
   not_cancellable: 409,
+  unpaid_balance: 409,
 } as const;
 export type PaymentErrorCode = keyof typeof PAYMENT_ERROR_STATUS;
 
@@ -141,4 +143,5 @@ export const PAYMENT_ERROR_MESSAGE: Record<PaymentErrorCode, string> = {
   hold_expired: "Your hold on these dates ended. Start again from the listing.",
   hold_ending: "Your hold is about to end. Start again from the listing.",
   not_cancellable: "This booking can't be changed any more.",
+  unpaid_balance: UNPAID_BALANCE_MESSAGE,
 };

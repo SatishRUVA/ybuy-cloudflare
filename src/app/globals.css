@@ -168,6 +168,10 @@
   grid-template-columns: 10rem 1fr 1fr 6rem;
 }
 
+@utility grid-cols-label-value {
+  grid-template-columns: auto 1fr;
+}
+
 @utility max-h-sheet {
   max-height: 90dvh;
 }

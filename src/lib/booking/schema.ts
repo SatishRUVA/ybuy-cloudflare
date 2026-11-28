@@ -1,3 +1,4 @@
+import { UNPAID_BALANCE_MESSAGE } from "@/lib/payments/pay-now";
 import { z } from "zod";
 import {
   DeliveryTypeSchema,
@@ -73,6 +74,7 @@ export const BOOKING_ERROR_STATUS = {
   pickup_slot_required: 400,
   pickup_slot_invalid: 400,
   pickup_slot_full: 409,
+  unpaid_balance: 409,
 } as const;
 export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
 
@@ -95,6 +97,7 @@ export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
   pickup_slot_required: "Choose a pickup and return time window.",
   pickup_slot_invalid: "That pickup window isn't available. Choose another.",
   pickup_slot_full: "That pickup window just filled up. Choose another.",
+  unpaid_balance: UNPAID_BALANCE_MESSAGE,
 };
 
 export const DeliverySlotSchema = z.object({

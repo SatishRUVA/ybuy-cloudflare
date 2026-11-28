@@ -181,6 +181,7 @@ describe("POST /api/bookings", () => {
     ["slot_full", 409],
     ["insufficient_quantity", 409],
     ["listing_not_found", 404],
+    ["unpaid_balance", 409],
   ] as const)("maps create_booking %s to %i", async (code, status) => {
     readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
     writerRpc.mockResolvedValueOnce({
@@ -194,6 +195,7 @@ describe("POST /api/bookings", () => {
     expect(res.status).toBe(status);
     expect(res.json.error).toBe(code);
     if (code === "insufficient_quantity") expect(res.json.unitsAvailable).toBe(1);
+    if (code === "unpaid_balance") expect(res.json.payNowUrl).toBe("/payments/due");
   });
 
   it("502 on unexpected database errors, 503 without a service client", async () => {

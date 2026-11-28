@@ -42,6 +42,11 @@ const NextAction = z.enum([
 ]);
 export type NextAction = z.infer<typeof NextAction>;
 
+/** Phase 9d: money labels from public.dashboard_money_flags (server decides, UI labels only). */
+export const MoneyFlag = z.enum(["damage_claim", "late_fee", "charge_needs_action", "unpaid_charge"]);
+export type MoneyFlag = z.infer<typeof MoneyFlag>;
+const MoneyFlags = z.array(z.string()).default([]).transform((xs) => xs.filter((x): x is MoneyFlag => MoneyFlag.safeParse(x).success));
+
 const paged = <T extends z.ZodType>(item: T) =>
   z.object({ total: z.number().int().nonnegative(), items: z.array(item) });
 
@@ -62,6 +67,7 @@ export const RenterBookingSchema = z.object({
   isAuction: z.boolean(),
   nextAction: NextAction,
   needsWindows: z.boolean().default(false),
+  moneyFlags: MoneyFlags,
 });
 export type RenterBooking = z.infer<typeof RenterBookingSchema>;
 export const RenterBookingsSchema = paged(RenterBookingSchema);
@@ -129,6 +135,7 @@ export const BookingDetailSchema = z.object({
   isAuction: z.boolean(),
   nextAction: NextAction,
   needsWindows: z.boolean().default(false),
+  moneyFlags: MoneyFlags,
   breakdown: z.object({
     rentalCents: z.number().int(),
     discountCents: z.number().int(),
@@ -206,6 +213,7 @@ export const OwnerBookingSchema = z.object({
   handoff: z.enum(["pickup", "delivery"]),
   windows: z.array(Window),
   needsWindows: z.boolean().default(false),
+  moneyFlags: MoneyFlags,
 });
 export type OwnerBooking = z.infer<typeof OwnerBookingSchema>;
 export const OwnerBookingsSchema = paged(OwnerBookingSchema);

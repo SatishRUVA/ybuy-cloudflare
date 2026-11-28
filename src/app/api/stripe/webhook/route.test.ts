@@ -395,3 +395,87 @@ describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe("POST /api/stripe/webhook: balances and chargebacks (Phase 9d)", () => {
+  const ev = (id: string, type: string, object: Record<string, unknown>) => ({
+    id,
+    object: "event",
+    type,
+    created: 1_800_000_000,
+    data: { object },
+  });
+  const money = (o: Record<string, unknown>) =>
+    rpc.mockImplementation(async (fn: string) =>
+      fn === "apply_stripe_money_event" ? { data: o, error: null } : { data: null, error: null },
+    );
+  const piRetrieve = vi.spyOn(stripe.paymentIntents, "retrieve");
+  const BAL = "80000000-0000-4000-8000-000000000001";
+
+  it("a balance checkout goes to the money events with its charge and fee, not to booking confirmation", async () => {
+    money({ outcome: "balance_paid", bookingId: BOOKING });
+    piRetrieve.mockResolvedValue({
+      id: "pi_bal",
+      latest_charge: { id: "ch_bal", balance_transaction: { id: "txn_b", fee: 175 } },
+    } as unknown as Stripe.Response<Stripe.PaymentIntent>);
+    const res = await deliver(
+      checkoutEvent("evt_bal", "checkout.session.completed", {
+        id: "cs_bal",
+        amount_total: 5000,
+        payment_intent: "pi_bal",
+        metadata: { kind: "balance", balance_id: BAL, booking_id: BOOKING },
+        client_reference_id: BAL,
+      }),
+    );
+    expect(res.json).toEqual({ received: true, outcome: "balance_paid" });
+    expect(rpc).not.toHaveBeenCalledWith("apply_stripe_event", expect.anything());
+    expect(rpc).toHaveBeenCalledWith("apply_stripe_money_event", {
+      p_event_id: "evt_bal",
+      p_type: "checkout.session.completed",
+      p_created: new Date(1_800_000_000_000).toISOString(),
+      p_object: {
+        id: "cs_bal",
+        metadata: { kind: "balance", balance_id: BAL, booking_id: BOOKING },
+        payment_intent: "pi_bal",
+        amount_total: 5000,
+        payment_status: "paid",
+        charge_id: "ch_bal",
+        fee_cents: 175,
+      },
+    });
+  });
+
+  it("dispute events pass the charge, status, deadline and cumulative funds", async () => {
+    money({ outcome: "dispute_open", bookingId: null });
+    const res = await deliver(
+      ev("evt_dp", "charge.dispute.funds_withdrawn", {
+        id: "dp_1",
+        object: "dispute",
+        amount: 1500,
+        charge: "ch_1",
+        payment_intent: "pi_1",
+        reason: "fraudulent",
+        status: "needs_response",
+        evidence_details: { due_by: 1_800_100_000 },
+        balance_transactions: [{ net: -3000 }, { net: 200 }],
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_stripe_money_event",
+      expect.objectContaining({
+        p_type: "charge.dispute.funds_withdrawn",
+        p_object: {
+          id: "dp_1",
+          charge: "ch_1",
+          payment_intent: "pi_1",
+          amount: 1500,
+          reason: "fraudulent",
+          status: "needs_response",
+          evidence_due_by: new Date(1_800_100_000_000).toISOString(),
+          withdrawn_cents: 3000,
+          reinstated_cents: 200,
+        },
+      }),
+    );
+  });
+});

@@ -14,6 +14,8 @@ export const SignedInViewerSchema = z.object({
     messages: z.number().int().nonnegative(),
     notifications: z.number().int().nonnegative(),
   }),
+  /** Phase 9d: open renter balances (server amount), 0 when none. */
+  unpaidBalanceCents: z.number().int().nonnegative().default(0),
 });
 
 export const ViewerSchema = z.discriminatedUnion("status", [

@@ -41,6 +41,7 @@ function reset() {
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
+    balances: [], // Phase 9d: renter balances seeded by /__mock/balances ({ renterId, ...item, status })
     stripe: {
       sessions: new Map(), // id -> session
       customers: new Map(), // user id -> customer id
@@ -258,6 +259,8 @@ const pgError = (message, details = null) => ({ code: "P0001", message, details,
 function createBooking(b) {
   const l = CATALOG.find((x) => x.id === b.target);
   if (!l) return [400, pgError("listing_not_found")];
+  // Phase 9d: the real block is in public.create_booking (supabase/tests/renter-balances).
+  if (state.balances.some((x) => x.renterId === b.renter && x.status === "open")) return [400, pgError("unpaid_balance")];
   if (state.owned.has(b.target)) return [400, pgError("own_listing")];
   const slots = [b.drop_off_slot, b.return_slot].filter(Boolean);
   const all = deliverySlots(b);
@@ -297,7 +300,7 @@ function stripeSession(s) {
     payment_method_types: ["card"],
     customer: s.customer,
     client_reference_id: s.bookingId,
-    metadata: { booking_id: s.bookingId },
+    metadata: s.balanceId ? { kind: "balance", balance_id: s.balanceId, booking_id: s.bookingId } : { booking_id: s.bookingId },
     expires_at: s.expiresAt,
     status: s.status,
     payment_status: s.status === "complete" ? "paid" : "unpaid",
@@ -316,6 +319,7 @@ function createStripeSession(form) {
   const s = {
     id: `cs_test_mock_${randomBytes(6).toString("hex")}`,
     bookingId: form.get("metadata[booking_id]"),
+    balanceId: form.get("metadata[balance_id]"),
     customer: form.get("customer"),
     amountTotal,
     expiresAt: Number(form.get("expires_at")),
@@ -1298,6 +1302,58 @@ const server = createServer(async (req, res) => {
     if (p === "/rest/v1/rpc/viewer_owns_listing") {
       if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
       return json(res, 200, state.owned.has(body().target));
+    }
+    // ---------------- Renter balances (Phase 9d) ----------------
+    if (p === "/__mock/balances") {
+      const b = body();
+      state.balances.push(...b.items.map((x) => ({ status: "open", canOffset: false, ...x, renterId: b.userId })));
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/balances/state") return json(res, 200, state.balances);
+    if (p === "/rest/v1/rpc/my_balances" || p === "/rest/v1/rpc/my_unpaid_balance_cents" || p === "/rest/v1/rpc/offset_renter_balance") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const open = state.balances.filter((x) => x.renterId === user.id && x.status === "open");
+      const total = open.reduce((n, x) => n + x.remainingCents, 0);
+      if (p.endsWith("my_unpaid_balance_cents")) return json(res, 200, total);
+      if (p.endsWith("my_balances")) {
+        return json(res, 200, {
+          totalCents: total,
+          offsetAvailableCents: 0,
+          items: open.map(({ renterId: _r, status: _s, ...x }) => x),
+        });
+      }
+      const bal = open.find((x) => x.id === body().target);
+      if (!bal) return json(res, 400, pgError("balance_not_found"));
+      if (!bal.canOffset) return json(res, 400, pgError("offset_unavailable"));
+      bal.status = "offset";
+      return json(res, 200, { status: "offset", amountCents: bal.remainingCents });
+    }
+    if (p === "/rest/v1/rpc/balance_checkout_start" || p === "/rest/v1/rpc/balance_checkout_opened") {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      if (p.endsWith("opened")) return json(res, 200, null);
+      const bal = state.balances.find((x) => x.id === a.p_balance && x.renterId === a.p_renter);
+      if (!bal) return json(res, 400, pgError("balance_not_found"));
+      if (bal.status !== "open") return json(res, 400, pgError("balance_settled"));
+      bal.attempts = (bal.attempts ?? 0) + 1;
+      return json(res, 200, {
+        balanceId: bal.id, bookingId: bal.bookingId, kind: bal.kind, amountCents: bal.remainingCents,
+        idempotencyKey: `balance:${bal.id}:${bal.attempts}`, expiresMinutes: 60, listingTitle: bal.listingTitle, customerId: null,
+      });
+    }
+    if (p === "/rest/v1/rpc/apply_stripe_money_event") {
+      // Stand-in for the balance branch only; the real rules are in supabase/tests/renter-balances.
+      const a = body();
+      if (state.stripe.applied.has(a.p_event_id)) return json(res, 200, { outcome: "duplicate" });
+      state.stripe.applied.add(a.p_event_id);
+      const bal = state.balances.find((x) => x.id === a.p_object?.metadata?.balance_id);
+      if (a.p_type === "checkout.session.completed" && bal && a.p_object.payment_status === "paid") {
+        if (bal.status !== "open") return json(res, 200, { outcome: "already_applied", bookingId: bal.bookingId });
+        bal.status = "paid";
+        return json(res, 200, { outcome: "balance_paid", bookingId: bal.bookingId });
+      }
+      return json(res, 200, { outcome: "ignored" });
     }
     if (p === "/rest/v1/rpc/create_booking") {
       if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {

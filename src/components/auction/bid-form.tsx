@@ -12,6 +12,7 @@ import { centsToInput, parseDollarsToCents } from "@/lib/auctions/view";
 import { usePlaceBid } from "@/lib/queries/use-auction";
 import { formatDailyRate } from "@/lib/search/format";
 import { cn } from "@/lib/utils/cn";
+import { PayNowLink } from "@/components/payments/pay-now-link";
 
 /**
  * Daily-rate bid with a confirmation step. The minimum, the bids left and every rule come from
@@ -29,6 +30,7 @@ export function BidForm({
   const [value, setValue] = useState(min !== null ? centsToInput(min) : "");
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [balanceDue, setBalanceDue] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const bid = usePlaceBid(state.id);
 
@@ -68,6 +70,7 @@ export function BidForm({
       },
       onError: (err) => {
         setConfirming(false);
+        setBalanceDue(err instanceof AuctionRejected && err.code === "unpaid_balance");
         if (err instanceof AuctionRejected) {
           const floor = err.minBidCents;
           setError(floor !== undefined ? `${err.message} The minimum is ${formatDailyRate(floor)}.` : err.message);
@@ -133,6 +136,7 @@ export function BidForm({
           </div>
         )}
       </FormField>
+      {balanceDue ? <PayNowLink /> : null}
       <p className="text-label-md text-muted-foreground" data-testid="bids-left">
         Bids left: {remaining} of {max}
       </p>

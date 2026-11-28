@@ -1,8 +1,9 @@
-import { CircleAlert, CircleCheck, CircleX, Clock, FilePen, PackageCheck, PackageOpen, Truck, ClipboardCheck, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
+import { Banknote, CircleAlert, CircleCheck, CircleX, Clock, FilePen, PackageCheck, PackageOpen, Truck, ClipboardCheck, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
 import type {
   DashboardBookingStatus,
   DashboardListingStatus,
   HandoffWindow,
+  MoneyFlag,
   NextAction,
   RenterBid,
 } from "./schema";
@@ -11,6 +12,14 @@ import { formatClock, formatShortDate, formatWindow } from "@/components/booking
 /** Labels only: the server decides every status and next action; these just name them. */
 type Tone = "neutral" | "info" | "success" | "warning" | "error";
 type Pill = { label: string; tone: Tone; icon: LucideIcon };
+
+/** Phase 9d: money labels on booking cards, worded for the viewer's role. */
+export const MONEY_FLAG: Record<MoneyFlag, { renter: string; owner: string; tone: Tone; icon: LucideIcon }> = {
+  damage_claim: { renter: "Damage claim open", owner: "Damage claim open", tone: "warning", icon: CircleAlert },
+  late_fee: { renter: "Late fee", owner: "Late fee", tone: "info", icon: Clock },
+  charge_needs_action: { renter: "Confirm a charge", owner: "Charge waiting on renter's bank", tone: "warning", icon: CircleAlert },
+  unpaid_charge: { renter: "Unpaid charge", owner: "Renter owes a charge", tone: "error", icon: Banknote },
+};
 
 export const BOOKING_STATUS: Record<DashboardBookingStatus, Pill> = {
   pending_payment: { label: "Payment pending", tone: "warning", icon: Clock },

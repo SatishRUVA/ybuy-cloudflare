@@ -18,6 +18,7 @@ import type {
 } from "@/lib/dashboard/schema";
 import { formatCents } from "@/lib/search/format";
 import { Thumb, cardClass } from "./dash-ui";
+import { MoneyFlagPills } from "./money-flags";
 import { OwnerRowActions } from "./owner-row-actions";
 
 function Stat({
@@ -138,6 +139,7 @@ export function OwnerBookingRow({ b }: { b: OwnerBooking }) {
               Waiting for renter&apos;s windows
             </StatusPill>
           ) : null}
+          <MoneyFlagPills flags={b.moneyFlags} role="owner" />
         </div>
         <p className="text-body-md text-foreground">Renter: {b.renterName}</p>
         <p className="text-body-md text-muted-foreground">

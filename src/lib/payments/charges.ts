@@ -156,12 +156,38 @@ export async function chargeOffSession(deps: ChargeDeps, claim: OffSessionClaim)
   return result.outcome;
 }
 
-export type ChargesRunSummary = { claimsExpired: number; captured: number; charged: number; needsAction: number; errors: number };
+export type ChargesRunSummary = {
+  claimsExpired: number;
+  captured: number;
+  charged: number;
+  needsAction: number;
+  movedToBalance: number;
+  errors: number;
+};
 
-/** Cron: expire damage claims, capture holds, then charge what is left to the saved cards. */
+const ExpiredActionSchema = z.object({ chargeId: z.uuid(), bookingId: z.uuid(), paymentIntentId: z.string().nullable() });
+
+/**
+ * Phase 9d: charges still waiting on the bank past fee_action_hours became unpaid balances in the
+ * database; their PaymentIntents are cancelled so a late confirmation can't charge twice (if one
+ * slips through, the database applies it to the balance). A failed cancel is logged only.
+ */
+export async function expireFeeActions(deps: ChargeDeps): Promise<number> {
+  const expired = await rpc(deps.db, "expire_fee_actions", { p_limit: 25 }, z.array(ExpiredActionSchema));
+  for (const e of expired) {
+    if (!e.paymentIntentId) continue;
+    await deps.stripe.paymentIntents
+      .cancel(e.paymentIntentId, undefined, { idempotencyKey: `fee-cancel:${e.chargeId}` })
+      .catch((err: unknown) => console.warn("[charges] cancel after deadline failed", { bookingId: e.bookingId, err }));
+  }
+  return expired.length;
+}
+
+/** Cron: expire damage claims and bank waits, capture holds, then charge what is left to the saved cards. */
 export async function runCharges(deps: ChargeDeps): Promise<ChargesRunSummary> {
-  const summary: ChargesRunSummary = { claimsExpired: 0, captured: 0, charged: 0, needsAction: 0, errors: 0 };
+  const summary: ChargesRunSummary = { claimsExpired: 0, captured: 0, charged: 0, needsAction: 0, movedToBalance: 0, errors: 0 };
   summary.claimsExpired = await rpc(deps.db, "expire_damage_claims", { p_limit: 50 }, z.number().int());
+  summary.movedToBalance = await expireFeeActions(deps);
 
   for (const claim of await rpc(deps.db, "claim_hold_captures", { p_limit: 25 }, z.array(CaptureClaimSchema))) {
     try {
@@ -176,6 +202,7 @@ export async function runCharges(deps: ChargeDeps): Promise<ChargesRunSummary> {
       const outcome = await chargeOffSession(deps, claim);
       if (outcome === "succeeded") summary.charged += 1;
       if (outcome === "requires_action") summary.needsAction += 1;
+      if (outcome === "moved_to_balance") summary.movedToBalance += 1;
     } catch (err) {
       summary.errors += 1;
       console.error("[charges] off-session failed", { bookingId: claim.bookingId, err });

@@ -1,3 +1,4 @@
+import { payNowExtra } from "./pay-now";
 import "server-only";
 import type Stripe from "stripe";
 import type { RpcClient } from "@/lib/search/service";
@@ -20,7 +21,7 @@ export class PaymentError extends Error {
 export type PaymentFailure = {
   ok: false;
   status: number;
-  body: { error: PaymentErrorCode; message: string };
+  body: { error: PaymentErrorCode; message: string; payNowUrl?: string };
 };
 export type StartCheckoutResult = { ok: true; value: CheckoutResponse } | PaymentFailure;
 
@@ -28,7 +29,7 @@ export function paymentFailure(code: PaymentErrorCode): PaymentFailure {
   return {
     ok: false,
     status: PAYMENT_ERROR_STATUS[code],
-    body: { error: code, message: PAYMENT_ERROR_MESSAGE[code] },
+    body: { error: code, message: PAYMENT_ERROR_MESSAGE[code], ...payNowExtra(code) },
   };
 }
 
@@ -174,6 +175,7 @@ export async function startCheckout(
       const code = started.error.message.trim();
       if (code === "offer_expired" || code === "no_offer") return paymentFailure("hold_expired");
       if (code === "hold_ending") return paymentFailure("hold_ending");
+      if (code === "unpaid_balance") return paymentFailure("unpaid_balance");
       throw new PaymentError(`auction_start_payment: ${started.error.message}`);
     }
     holdExpiresMs = Date.parse((started.data as { expiresAt: string }).expiresAt);

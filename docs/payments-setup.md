@@ -53,7 +53,25 @@ Webhook endpoint (Dashboard → Developers → Webhooks): `https://<site>/api/st
 `payment_intent.*` hold events; Phase 9a adds `transfer.created`, `transfer.updated`, `transfer.reversed`,
 `charge.succeeded`, `charge.updated`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`;
 Phase 9c adds `charge.captured` (Stripe's fee on a captured hold) and `payment_intent.succeeded` (a late-fee or
-damage charge the renter confirmed with their bank, or a hold capture the cron didn't record).
+damage charge the renter confirmed with their bank, or a hold capture the cron didn't record). Phase 9d adds
+`charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`,
+`charge.dispute.funds_withdrawn` and `charge.dispute.funds_reinstated` (chargebacks), and
+`checkout.session.completed` now also carries balance payments (metadata `kind=balance`).
+
+Connect (Phase 9): connected accounts need the **`transfers`** capability (Express default). Check it in
+Dashboard → Connect → Settings and on each account; payouts fail with `payout_failed` without it.
+
+Vault (Phase 9): both money crons (`/api/cron/payouts` and `/api/cron/charges`) read the same secrets as
+the 8a jobs. Once per project:
+
+```sql
+select vault.create_secret('https://<site>', 'app_base_url');
+select vault.create_secret('<CRON_SECRET>', 'cron_secret');
+```
+
+Ops alert emails (Phase 9d): `update public.platform_config set ops_alert_email = 'ops@yourdomain.com';`
+Alerts are sent with the reconciliation run (same Resend key and `EMAIL_FROM`); unset = in-app
+`ops_alerts` only.
 
 Owner payouts (Phase 9a) run from `/api/cron/payouts` every 10 minutes (migration
 `20261207120100_extension_...`, same `app_base_url` / `cron_secret` Vault secrets as the 8a jobs).

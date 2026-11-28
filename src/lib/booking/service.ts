@@ -1,3 +1,4 @@
+import { payNowExtra } from "@/lib/payments/pay-now";
 import { quoteAmounts } from "@/lib/quote/engine";
 import type { QuoteErrorBody, QuoteRequest } from "@/lib/quote/schema";
 import { quoteListing } from "@/lib/quote/service";
@@ -23,7 +24,7 @@ export class BookingError extends Error {
 export type BookingFailure = {
   ok: false;
   status: number;
-  body: { error: string; message: string; reason?: string; unitsAvailable?: number };
+  body: { error: string; message: string; reason?: string; unitsAvailable?: number; payNowUrl?: string };
 };
 export type CreateBookingResult = { ok: true; value: CreateBookingResponse } | BookingFailure;
 
@@ -69,6 +70,7 @@ export function mapBookingDbError(error: {
       error: code,
       message: BOOKING_ERROR_MESSAGE[code],
       ...(unitsAvailable !== undefined ? { unitsAvailable } : {}),
+      ...payNowExtra(code),
     },
   };
 }

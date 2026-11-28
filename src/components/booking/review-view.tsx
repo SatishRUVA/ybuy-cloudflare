@@ -28,6 +28,7 @@ import { usePickupSlots } from "@/lib/queries/use-handoff";
 import { useQuote } from "@/lib/queries/use-quote";
 import type { DeliveryType, Handoff, Quote, QuoteRequest } from "@/lib/quote/schema";
 import { formatBps, formatCents } from "@/lib/search/format";
+import { PayNowLink } from "@/components/payments/pay-now-link";
 import { formatDateSpan, formatShortDate, formatWindow } from "./format";
 
 export type ReviewBookingProps = {
@@ -697,6 +698,9 @@ export function ReviewBookingView({
                 submitError instanceof BookingRejected
                   ? submitError.message
                   : "We couldn't book this. Try again."
+              }
+              action={
+                submitError instanceof BookingRejected && submitError.code === "unpaid_balance" ? <PayNowLink /> : undefined
               }
             />
           ) : null}
