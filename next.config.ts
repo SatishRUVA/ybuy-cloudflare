@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
     loader: "custom",
     loaderFile: "./src/lib/images/loader.ts",
   },
+  // sharp is a native addon (scripts only); keep it and its binaries out of the server trace/Worker bundle.
+  serverExternalPackages: ["sharp"],
+  outputFileTracingExcludes: {
+    "*": ["node_modules/sharp/**/*", "node_modules/@img/**/*", "node_modules/.pnpm/sharp@*/**/*", "node_modules/.pnpm/@img+*/**/*"],
+  },
   experimental: {
     optimizePackageImports: ["lucide-react", "radix-ui"],
   },
