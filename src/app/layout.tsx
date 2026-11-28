@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DemoLoginSlot } from "@/components/dev/demo-login-slot";
 import { Providers } from "@/components/providers";
 import { inter } from "./fonts";
 import "./globals.css";
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable}>
       <body className="flex min-h-dvh flex-col">
         <Providers>{children}</Providers>
+        <DemoLoginSlot />
       </body>
     </html>
   );

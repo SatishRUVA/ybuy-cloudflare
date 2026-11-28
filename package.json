@@ -31,6 +31,7 @@
     "q:e2e:file": "playwright test --reporter=dot --project=desktop-1280",
     "check": "node scripts/check.mjs",
     "check:e2e": "node scripts/check.mjs e2e",
+    "demo": "node scripts/demo.mjs",
     "test:guard": "node scripts/verify-dev-mock-guard.mjs",
     "test:db": "vitest run supabase",
     "db:seed": "node --env-file=.env.local scripts/seed/dev-seed.mjs",

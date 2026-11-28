@@ -663,7 +663,8 @@ function hostedCheckoutPage(s) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock Stripe Checkout</title></head>
 <body><main><h1>Mock Stripe Checkout</h1>
 <p data-testid="stripe-amount">Pay $${(s.amountTotal / 100).toFixed(2)}</p>
-<form method="post" action="/__mock/stripe/pay/${escapeHtml(s.id)}/complete"><button type="submit">Pay</button></form>
+<form method="post" action="/__mock/stripe/pay/${escapeHtml(s.id)}/complete"><button type="submit">Pay</button>
+<a href="${escapeHtml(s.cancelUrl)}" role="button" style="margin-left:1rem">Cancel</a></form>
 <p><a href="${escapeHtml(s.cancelUrl)}">Back</a></p></main></body></html>`;
 }
 
@@ -1061,6 +1062,9 @@ const server = createServer(async (req, res) => {
         provider: b.provider ?? "google",
         name: b.name ?? "Seed User",
       });
+      if (b.owner) {
+        Object.assign(state.profiles.get(u.id), { owner_enabled_at: now(), active_mode: "owning" });
+      }
       if (b.onboarded) {
         Object.assign(state.profiles.get(u.id), {
           city: "Omaha",
@@ -1072,6 +1076,22 @@ const server = createServer(async (req, res) => {
         });
       }
       return json(res, 200, { id: u.id });
+    }
+    // Demo mode only (scripts/demo): a real pending_payment booking the checkout API can pay.
+    if (p === "/__mock/demo/pending-booking") {
+      const b = body();
+      const row = {
+        id: randomUUID(), status: "pending_payment", expiresAt: iso(Date.now() + 7 * 86_400_000),
+        renter: b.renterId, paymentStatus: "unpaid", sessionId: null, slots: [],
+        args: {
+          target: b.listingId, start_date: b.startDate, end_date: b.endDate, quantity: 1,
+          handoff: "pickup", protection: false,
+          amounts: { rentalCents: 5000, discountCents: 0, serviceFeeCents: 500, deliveryCents: 0,
+            installationCents: 0, protectionCents: 0, taxCents: 390, totalCents: 5890, holdCents: MOCK_CONFIG.holdAmountCents },
+        },
+      };
+      state.bookings.push(row);
+      return json(res, 200, { id: row.id });
     }
     if (p === "/__mock/last-email") {
       const to = url.searchParams.get("to");
