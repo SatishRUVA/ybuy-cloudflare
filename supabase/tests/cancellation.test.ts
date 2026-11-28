@@ -67,6 +67,18 @@ it("refund parts per tier: service fee kept, 50% rental half-up in tier 2, tax o
   expect(full.parts.tax!).toBeLessThanOrEqual(AMOUNTS.taxCents);
 });
 
+it("tier 2 (24-48h): 50% of the rental back plus protection, service fee kept, tax only on refunded parts", async () => {
+  const id = await paid();
+  const full = await termsAt(id, "renter", 72);
+  const partial = await termsAt(id, "renter", 30);
+  const late = await termsAt(id, "renter", 1);
+  expect(partial.tier).toBe("partial");
+  expect(partial.parts).toMatchObject({ rental: 500, service_fee: 0, protection: 100 });
+  expect(partial.ownerCents).toBe(500);
+  expect(partial.parts.tax!).toBeGreaterThan(late.parts.tax!);
+  expect(partial.parts.tax!).toBeLessThan(full.parts.tax!);
+});
+
 it("late tier: outbound delivery is kept once the owner tapped On my way, refunded otherwise", async () => {
   const id = await paid();
   await t.as("superuser");
@@ -157,14 +169,16 @@ it("renter full cancel: no owner share; partial: owner keeps the rest as a sched
   await t.as("superuser");
   expect(await t.one<number>("select count(*)::int as r from public.owner_transfers where booking_id = $1", [a])).toBe(0);
 
+  // Pickup is 15-39h away depending on the time of day; widen the partial window so "now" is
+  // always the late tier (the test used to fail before 09:00 UTC, when it was really tier 2).
+  await t.db.query("update public.platform_config set cancel_partial_refund_hours = 47, cancel_full_refund_hours = 48");
   const b = await paid({ start: 1 });
-  const tier = (await termsAt(b, "renter", 0)).tier;
   await t.as("authenticated", RENTER);
   const q = await t.one<{ tier: string; ownerFeeCents?: number }>("select public.booking_cancel_quote($1) as r", [b]);
   expect(q.ownerFeeCents).toBeUndefined();
+  expect(q.tier).toBe("late");
   await cancel(b, RENTER, q.tier);
   await t.as("superuser");
-  expect(tier).toBe("late");
   expect(await t.one<number>("select gross_cents as r from public.owner_transfers where booking_id = $1", [b])).toBe(1000);
 });
 
