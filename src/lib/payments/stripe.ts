@@ -5,7 +5,7 @@ import { getPaymentsEnv } from "@/lib/env.server";
 let cached: { key: string; client: Stripe } | null = null;
 
 /**
- * Stripe client on the platform account, using fetch so it runs on Cloudflare Workers.
+ * Stripe client on the platform account, using fetch (no Node-only SDK).
  * Returns null when STRIPE_SECRET_KEY isn't set. STRIPE_API_BASE points it at the e2e mock.
  */
 export function getStripe(): Stripe | null {

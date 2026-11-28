@@ -16,8 +16,8 @@ import { formatDailyRate } from "@/lib/search/format";
 
 /**
  * Listing detail (screen 03), rendered with ISR: the first request renders the page, then
- * OpenNext serves it from the R2/regional cache for an hour (open-next.config.ts), so crawlers get
- * full HTML and most visits cost almost no Worker CPU. Prices in the booking card always come
+ * Vercel serves it from its ISR cache for an hour, so crawlers get
+ * full HTML and most visits cost almost no function time. Prices in the booking card always come
  * live from POST /api/quote, so a cached page never shows a stale total.
  */
 export const revalidate = 3600;

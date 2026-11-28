@@ -6,7 +6,8 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static assets and image files so the Worker isn't invoked for them.
+  // Node.js runtime on Vercel (the Supabase SSR client needs Node APIs). Skip static assets and images.
+  runtime: "nodejs",
   matcher: [
     "/((?!_next/static|_next/image|images/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|woff2)$).*)",
   ],

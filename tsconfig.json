@@ -31,9 +31,8 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    "cloudflare-env.d.ts",
     "next-env.d.ts",
     ".next-guard/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".open-next", ".wrangler", "design"]
+  "exclude": ["node_modules", "design"]
 }

@@ -1,7 +1,7 @@
 # YBuy: peer-to-peer rental marketplace (web)
 
 Next.js 15 (App Router) · TypeScript strict · Tailwind v4 · Radix/shadcn-style UI · TanStack Query ·
-Zod · React Hook Form · Supabase · Cloudflare Workers via OpenNext · Vitest · Playwright · pnpm.
+Zod · React Hook Form · Supabase · Vercel (Node runtime) · Vitest · Playwright · pnpm.
 
 Design source: `design/stitch/` (Google Stitch exports + `reference-390.png` / `reference-1280.png`
 renders). Treat them as visual reference only. Audit and decisions: `docs/phase-0-audit.md`.
@@ -53,7 +53,6 @@ Changing `handoff_pin_key` invalidates every PIN issued before; they expire with
 | `pnpm test`                                            | Vitest unit tests, incl. row-level-security tests on PGlite (`pnpm test:db` for just those)          |
 | `pnpm build:e2e && pnpm test:e2e`                      | Playwright at 390 px and 1280 px against the in-memory Supabase mock (`e2e/mock-supabase`, port **55321** by default so it never collides with a local `supabase start` on 54321; override with `MOCK_SUPABASE_PORT`, and rebuild with a matching URL), with axe |
 | `pnpm test:guard`                                      | Proves the dev-only mock session is compiled out of production builds                                |
-| `pnpm cf:preview` / `pnpm cf:deploy`                   | OpenNext build → Wrangler preview / deploy to Workers                                                |
 
 ## Build order (11 phases)
 
@@ -74,5 +73,4 @@ wizard · 7 dashboards · 8 handoff, messaging, notifications · 9 Stripe Connec
   toggles, labelled fields (`FormField`). axe runs in e2e.
 - **Auth.** Supabase via `@supabase/ssr`; the service-role key is server-only (`src/lib/env.server.ts`).
   Database changes go in `supabase/migrations` with RLS and tests in `supabase/tests`. Setup: `docs/auth-setup.md`.
-- **Workers Free CPU (10 ms).** Prefer static pages + client data; keep middleware Edge-compatible
-  (`src/middleware.ts`; don't migrate to Next 16 `proxy.ts`, which OpenNext doesn't support).
+- **Vercel Node runtime.** Middleware (`src/middleware.ts`) runs on Node.js (`runtime: "nodejs"`). Deploy steps: `docs/runbook.md`.

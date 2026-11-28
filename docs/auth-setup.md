@@ -1,4 +1,4 @@
-# Auth setup: Supabase, Google, Meta (Facebook, disabled), Apple (disabled), Cloudflare
+# Auth setup: Supabase, Google, Meta (Facebook, disabled), Apple (disabled), Vercel
 
 **Launch status:** Google and email are **active**. Facebook and Apple are **disabled** via the config
 flags `auth.providers` (`{ id: "facebook" | "apple", enabled: false }`). Their code paths, buttons and
@@ -9,8 +9,8 @@ Everything you need to configure outside the codebase for Phase 2. Replace the p
 | Placeholder | Example |
 |---|---|
 | `<project-ref>` | the Supabase project ref, e.g. `abcdefghijklmnopqrst` |
-| `<workers-subdomain>` | your account's workers.dev subdomain, e.g. `sam-dev` |
-| App URL (production) | `https://ybuy.<workers-subdomain>.workers.dev` |
+| `<vercel-project>` | your Vercel project name, e.g. `ybuy` |
+| App URL (production) | `https://<vercel-project>.vercel.app` |
 | App URL (local) | `http://localhost:3000` |
 
 > The OAuth providers redirect to **Supabase** (`https://<project-ref>.supabase.co/auth/v1/callback`),
@@ -77,16 +77,10 @@ See `.env.example`.
 | `NEXT_PUBLIC_DEV_MOCK_SESSION` | dev only | no. Compiled out of production builds; `pnpm test:guard` proves it. |
 
 `NEXT_PUBLIC_*` values are inlined at **build** time: set them where the build runs (local
-`.env.production`, or Workers Builds → Variables).
+`.env.production`, or Vercel → Project → Settings → Environment Variables).
 
-Cloudflare secret (runtime):
-```bash
-pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-```
-For `pnpm cf:preview` / `wrangler dev`, put it in `.dev.vars` (git-ignored):
-```
-SUPABASE_SERVICE_ROLE_KEY=...
-```
+Vercel secret (runtime): add `SUPABASE_SERVICE_ROLE_KEY` in Project → Settings → Environment Variables, mark it **Sensitive**.
+Locally put it in `.env.local` (git-ignored).
 
 ---
 
@@ -102,10 +96,10 @@ SUPABASE_SERVICE_ROLE_KEY=...
    This creates `public.profiles` with RLS, the auth trigger, `account_email_conflict()`, and the public
    `avatars` bucket (1 MB, WebP/JPEG) with per-user folder policies.
 3. **Authentication → URL Configuration**
-   - Site URL: `https://ybuy.<workers-subdomain>.workers.dev`
+   - Site URL: `https://<vercel-project>.vercel.app`
    - Redirect URLs (add all):
      - `http://localhost:3000/**`
-     - `https://ybuy.<workers-subdomain>.workers.dev/**`
+     - `https://<vercel-project>.vercel.app/**`
      - (optional, for `wrangler dev`) `http://localhost:8787/**`
 4. **Authentication → Sign In / Providers**
    - **Email**: enabled. *Confirm email*: on. *Secure email change*: on. Email OTP length: 6.
@@ -148,13 +142,13 @@ SUPABASE_SERVICE_ROLE_KEY=...
    - User type **External**; app name **YBuy**; support email; developer contact.
    - Scopes: `openid`, `email`, `profile` (non-sensitive: no Google verification review needed).
    - Authorized domains: `supabase.co` and, once you have one, your production custom domain.
-     (`workers.dev` belongs to Cloudflare and can't be verified as yours, so use a custom domain before
+     (`vercel.app` belongs to Vercel and can't be verified as yours, so use a custom domain before
      public launch if you want your own domain on the consent screen.)
    - While in **Testing**, only listed test users can sign in. **Publish** the app for launch.
 2. **Credentials → Create credentials → OAuth client ID → Web application**
    - Authorized JavaScript origins:
      - `http://localhost:3000`
-     - `https://ybuy.<workers-subdomain>.workers.dev`
+     - `https://<vercel-project>.vercel.app`
    - Authorized redirect URIs:
      - `https://<project-ref>.supabase.co/auth/v1/callback`
      - (only if using the local Supabase CLI stack) `http://127.0.0.1:54321/auth/v1/callback`
@@ -186,14 +180,12 @@ for launch. To enable later:
 Some Facebook accounts have no email (phone sign-ups) or an unverified one. The app handles both:
 no email → explained error; unverified → onboarding asks for an email and confirms it by link.
 
-## 6. Cloudflare
+## 6. Vercel
 
-- Worker name `ybuy` (see `wrangler.jsonc`) gives `https://ybuy.<workers-subdomain>.workers.dev`.
-- Build-time vars: `NEXT_PUBLIC_*` (above). Runtime secret: `SUPABASE_SERVICE_ROLE_KEY`.
+- The project gives `https://<vercel-project>.vercel.app`. Full variable list: `docs/launch-checklist.md` section 3.
 - After adding a custom domain, add it to: Supabase redirect URLs, Google JS origins and authorized
   domains, Meta app domains.
-- Local note: `wrangler dev` reports `localhost` as the host in middleware redirects even if you browse
-  `127.0.0.1`. Browse `http://localhost:8787` locally.
+- Preview deployments get a different URL each time; sign-in only works on URLs in the Supabase allow-list.
 
 ## 7. Sign in with Apple: disabled at launch
 

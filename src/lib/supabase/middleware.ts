@@ -11,9 +11,8 @@ import {
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 
 /**
- * Session refresh + route protection. Edge-compatible (OpenNext on Workers doesn't run Node.js
- * middleware). Only protected routes and /sign-in pay for a session lookup; everything else passes
- * straight through to keep Worker CPU low.
+ * Session refresh + route protection. Runs on the Node.js runtime (see src/middleware.ts). Only protected routes and /sign-in pay for a session lookup; everything else passes
+ * straight through to keep function time low.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;

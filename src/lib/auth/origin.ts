@@ -13,9 +13,7 @@ export function relativeRedirect(path: string, from?: NextResponse): NextRespons
 }
 
 /**
- * Absolute redirect for middleware. OpenNext's router requires an absolute Location from
- * middleware, so build it from the request URL (correct in production; `wrangler dev` reports
- * `localhost` because of its local proxy). Carries refreshed auth cookies from `from`.
+ * Absolute redirect for middleware. Middleware redirects use an absolute Location built from the request URL. Carries refreshed auth cookies from `from`.
  */
 export function middlewareRedirect(
   request: NextRequest,

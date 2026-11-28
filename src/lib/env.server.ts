@@ -2,8 +2,8 @@ import "server-only";
 
 /**
  * Server-only secrets. `server-only` makes any import from a Client Component a build error, so
- * the service-role key can never be bundled for the browser. On Cloudflare set it with
- * `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` (locally: `.dev.vars` / `.env.local`).
+ * the service-role key can never be bundled for the browser. On Vercel set it as a Sensitive
+ * environment variable (locally: `.env.local`).
  */
 export function getServiceRoleKey(): string | undefined {
   return read("SUPABASE_SERVICE_ROLE_KEY");

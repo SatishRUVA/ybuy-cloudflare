@@ -5,7 +5,7 @@ browser redirect never does. See [phase-4b-review.md](./phase-4b-review.md) for 
 
 ## Environment
 
-Server-only (never `NEXT_PUBLIC_`). Locally: `.env.local`. Cloudflare: `wrangler secret put <NAME>`.
+Server-only (never `NEXT_PUBLIC_`). Locally: `.env.local`. Vercel: Project → Settings → Environment Variables.
 
 | Name | Value |
 |---|---|
@@ -38,7 +38,7 @@ your domain is verified in Resend. Steps, in order:
 1. Resend → Domains → Add Domain (use a subdomain such as `mail.yourdomain.com`).
 2. Add the DNS records Resend lists at your DNS host (SPF and MX on `send.mail…`, DKIM, optional DMARC).
 3. Click Verify and wait for "Verified".
-4. Set `EMAIL_FROM="YBuy <bookings@mail.yourdomain.com>"` in each environment (`wrangler secret put` / `.dev.vars`) and redeploy.
+4. Set `EMAIL_FROM="YBuy <bookings@mail.yourdomain.com>"` in each environment (Vercel environment variables / `.env.local`) and redeploy.
 5. Send a test booking confirmation to a non-Resend address.
 
 Buy a domain if needed and add a sending subdomain such as `mail.yourdomain.com` in Resend →
