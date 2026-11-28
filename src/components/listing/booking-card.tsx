@@ -269,7 +269,7 @@ export function BookingCard(props: BookingCardProps) {
                 : undefined
             }
             disabled={!deliveryEnabled}
-            unavailableLabel="Not offered"
+            unavailableLabel="Not offered by this owner"
           />
         </RadioCardGroup>
       </div>
