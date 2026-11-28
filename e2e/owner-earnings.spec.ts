@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, clickUntilUrl, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
 
 // Owner earnings (Phase 9b) against the mock Supabase, which serves the seeded server buckets.
 // The real bucketing and netting are covered by supabase/tests/earnings.test.ts.
@@ -67,11 +67,12 @@ test("tiles, banners, per-booking breakdown, deductions and paging", async ({ pa
   await expect(rows).toHaveCount(10);
   await expect(rows.first()).toContainText("Refunded to renter");
   await expect(rows.first().getByTestId("earnings-net")).toHaveText("$40.00");
-  await expectNoA11yViolations(page);
 
-  await page.getByRole("link", { name: /Next/ }).click();
+  await clickUntilUrl(page, page.getByRole("link", { name: /Next/ }), /tab=scheduled&page=2/);
   await expect(page).toHaveURL(/tab=scheduled&page=2/);
   await expect(page.getByTestId("earnings-row")).toHaveCount(1);
+  // Last: running axe before the click made the client navigation lose the click (see api-gaps).
+  await expectNoA11yViolations(page);
 });
 
 test("empty tab", async ({ page, request }) => {

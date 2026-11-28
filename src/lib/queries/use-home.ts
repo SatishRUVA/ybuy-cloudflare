@@ -11,6 +11,7 @@ import {
   type HomeSectionId,
 } from "@/lib/home/sections";
 import { toSearchString } from "@/lib/search/filters";
+import type { SearchResponse } from "@/lib/search/service";
 import { queryKeys } from "./keys";
 import { useViewer } from "./use-viewer";
 
@@ -64,12 +65,24 @@ export function useHomeLocation() {
   return { location, ready, locating, denied, shareLocation };
 }
 
-export function useHomeSection(id: HomeSectionId, location: HomeLocation, enabled: boolean) {
+/**
+ * `initial` is the server-rendered first page for the default location (see app/(site)/page.tsx).
+ * It only applies to that location; a profile ZIP or shared location loads its own results.
+ */
+export function useHomeSection(
+  id: HomeSectionId,
+  location: HomeLocation,
+  enabled: boolean,
+  initial?: SearchResponse,
+) {
   const filters = sectionFilters(id, location);
   return useQuery({
     queryKey: queryKeys.search(toSearchString(filters)),
     queryFn: ({ signal }) => fetchSearch(filters, signal),
     staleTime: 30_000,
     enabled,
+    ...(initial && location.source === "default"
+      ? { initialData: initial, initialDataUpdatedAt: () => Date.now() }
+      : {}),
   });
 }

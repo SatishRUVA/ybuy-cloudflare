@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/layout/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { HomeSectionId } from "@/lib/home/sections";
 import { useHomeLocation } from "@/lib/queries/use-home";
+import type { SearchResponse } from "@/lib/search/service";
 import { useSearchOptions } from "@/lib/queries/use-search";
 import { HeroSearch } from "./hero-search";
 import { ListingSection } from "./listing-section";
@@ -34,7 +36,7 @@ function CategoryChips() {
   );
 }
 
-export function HomeView() {
+export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, SearchResponse>> }) {
   const options = useSearchOptions();
   const { location, ready, locating, denied, shareLocation } = useHomeLocation();
   const place =
@@ -77,6 +79,7 @@ export function HomeView() {
 
       <ListingSection
         id="near"
+        initial={initial?.near}
         title="Near you"
         location={location}
         ready={ready}
@@ -84,14 +87,16 @@ export function HomeView() {
       />
       <ListingSection
         id="popular"
+        initial={initial?.popular}
         title="Popular"
-        description="Best matches for your area"
+        description="Most booked, saved and reviewed near you"
         location={location}
         ready={ready}
         emptyText="No popular rentals yet"
       />
       <ListingSection
         id="bidding"
+        initial={initial?.bidding}
         title="Live bidding"
         description="Rentals open to bids"
         location={location}

@@ -191,8 +191,8 @@ export async function deliverPendingEmails(
       console.warn("[email] send failed", { id: e.id, kind: e.kind, error: result.error });
     }
   }
-  // Customer emails go first: ops alerts and support mail wait until the customer queue is drained.
-  if (queued.length >= CUSTOMER_BATCH) return { sent, failed };
+  // Ops alerts and support mail only use the quota left after the queued customer emails
+  // (email_slack() in the database), so they can never push a customer email out.
   const ops = await deliverOpsAlerts(db, env.resendApiKey, env.emailFrom, opts);
   const support = await deliverSupportEmails(db, env.resendApiKey, env.emailFrom, opts);
   return { sent: sent + ops.sent + support.sent, failed: failed + ops.failed + support.failed };

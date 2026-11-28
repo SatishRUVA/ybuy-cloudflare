@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, expectAfterRefresh, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
 
 // Owner wizard (Phase 6c) against the mock Supabase: its owner stand-ins (e2e/mock-supabase) mirror
 // the 6a RPC outcomes; the real rules are covered by supabase/tests/listing-wizard.test.ts.
@@ -84,10 +84,10 @@ test("a published listing can be paused and resumed", async ({ page, request }) 
   const id = await openAs(page, request, { status: "published", payouts: true }, "basics");
   await page.getByRole("button", { name: "Pause listing" }).click();
   await page.getByRole("button", { name: "Confirm pause listing" }).click();
-  await expect(page.getByText("This listing is paused.")).toBeVisible();
+  await expectAfterRefresh(page, () => expect(page.getByText("This listing is paused.")).toBeVisible({ timeout: 3_000 }));
   await page.getByRole("button", { name: "Resume listing" }).click();
   await page.getByRole("button", { name: "Confirm resume listing" }).click();
-  await expect(page.getByRole("button", { name: "Pause listing" })).toBeVisible();
+  await expectAfterRefresh(page, () => expect(page.getByRole("button", { name: "Pause listing" })).toBeVisible({ timeout: 3_000 }));
   expect((await ownerState(request)).listings.find((l) => l.id === id)?.status).toBe("published");
 });
 

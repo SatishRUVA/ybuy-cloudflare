@@ -1,8 +1,8 @@
 import { AppConfigSchema, type AppConfig } from "./schemas/config";
-import { appConfigFixture } from "@/lib/fixtures/config";
 
-/** Platform configuration (auth providers, legal versions, feature flags, upload limits). */
+/** Platform configuration (auth providers, legal version, feature flags, upload limits) from `GET /api/config`. */
 export async function getAppConfig(): Promise<AppConfig> {
-  // TODO(api-gaps#config): fetch from the backend once the endpoint exists.
-  return AppConfigSchema.parse(appConfigFixture);
+  const res = await fetch("/api/config");
+  if (!res.ok) throw new Error(`config ${res.status}`);
+  return AppConfigSchema.parse(await res.json());
 }

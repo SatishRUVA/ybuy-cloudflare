@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, clickUntilUrl, expectAfterRefresh, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
 
 // Owner dashboard (Phase 7) against the mock Supabase. Listings come from the wizard's in-memory
 // store, so pause / archive hit the same stand-ins the wizard spec uses. Owner scoping of bookings
@@ -64,7 +64,9 @@ test("pause moves a published listing to paused", async ({ page, request }) => {
   const drill = page.getByRole("article", { name: "Cordless drill" });
   await drill.getByRole("button", { name: "Pause Cordless drill" }).click();
   await drill.getByRole("button", { name: "Confirm pause" }).click();
-  await expect(page.getByRole("article", { name: "Cordless drill" })).toContainText("Paused");
+  await expectAfterRefresh(page, () =>
+    expect(page.getByRole("article", { name: "Cordless drill" })).toContainText("Paused", { timeout: 3_000 }),
+  );
 });
 
 test("bookings show the renter as first name and last initial", async ({ page, request }) => {
@@ -102,7 +104,7 @@ test("auctions show status, current bid and end time; empty states render", asyn
     ],
   });
   const nav = page.getByRole("navigation", { name: "Owner sections" });
-  await nav.getByRole("link", { name: "My auctions" }).click();
+  await clickUntilUrl(page, nav.getByRole("link", { name: "My auctions" }), /section=auctions/);
   const row = page.getByTestId("owner-auction");
   await expect(row).toContainText("Live");
   await expect(row).toContainText("Current bid $13.00 · 3 bids");

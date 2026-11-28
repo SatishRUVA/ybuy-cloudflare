@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, clickUntilUrl, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
 
 // Renter dashboard (Phase 7) against the mock Supabase. The mock serves only what a test seeded for
 // the signed-in user; the real scoping and address rules are in supabase/tests/dashboards.test.ts.
@@ -156,8 +156,7 @@ test("empty tab and pagination", async ({ page, request }) => {
   await openAs(page, request, { bookings: Array.from({ length: 12 }, (_, i) => booking(i + 1)) });
   await expect(page.getByTestId("booking-card")).toHaveCount(10);
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
-  await page.getByRole("link", { name: "Next" }).click();
-  await expect(page).toHaveURL(/page=2/);
+  await clickUntilUrl(page, page.getByRole("link", { name: "Next" }), /page=2/);
   await expect(page.getByText("Page 2 of 2")).toBeVisible();
   await expect(page.getByTestId("booking-card")).toHaveCount(2);
   await page.goto("/activity?tab=active");

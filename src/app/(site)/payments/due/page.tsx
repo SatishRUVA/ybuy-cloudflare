@@ -8,7 +8,7 @@ import { BalanceActions } from "@/components/payments/balance-actions";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
-import { formatDateTime } from "@/lib/dashboard/format";
+import { LocalTime } from "@/components/ui/local-time";
 import { listBalances } from "@/lib/payments/balances";
 import { PAY_NOW_URL } from "@/lib/payments/pay-now";
 import { formatCents } from "@/lib/search/format";
@@ -61,8 +61,8 @@ export default async function PaymentsDuePage({ searchParams }: { searchParams: 
                   </h2>
                   <p className="text-label-lg text-foreground tabular-nums">{formatCents(b.remainingCents)}</p>
                   <p className="text-body-sm text-muted-foreground">
-                    Due since {formatDateTime(b.createdAt)} ·{" "}
-                    <Link href={`/bookings/${b.bookingId}`} className="text-primary hover:underline">
+                    <LocalTime iso={b.createdAt} prefix="Due since " /> ·{" "}
+                    <Link href={`/bookings/${b.bookingId}`} className="text-primary underline underline-offset-4">
                       View booking
                     </Link>
                   </p>

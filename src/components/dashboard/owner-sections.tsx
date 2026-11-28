@@ -2,12 +2,12 @@ import { Banknote, CalendarCheck, CalendarClock, Gavel, LayoutList } from "lucid
 import Link from "next/link";
 import { formatDateSpan } from "@/components/booking/format";
 import { Button } from "@/components/ui/button";
+import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   AUCTION_PHASE,
   BOOKING_STATUS,
   LISTING_STATUS,
-  formatDateTime,
   handoffSummary,
 } from "@/lib/dashboard/format";
 import type {
@@ -176,7 +176,7 @@ export function OwnerAuctionRow({ a }: { a: OwnerAuction }) {
             : `Current bid ${formatCents(a.currentBidCents)} · ${a.bidCount} ${a.bidCount === 1 ? "bid" : "bids"}`}
         </p>
         <p className="text-body-md text-muted-foreground">
-          {a.phase === "scheduled" ? "Starts" : "Ends"} {formatDateTime(a.phase === "scheduled" ? a.startsAt : a.endsAt)}
+          <LocalTime iso={a.phase === "scheduled" ? a.startsAt : a.endsAt} prefix={a.phase === "scheduled" ? "Starts " : "Ends "} />
         </p>
         <Link
           href={`/listings/${a.listingId}/bid`}
