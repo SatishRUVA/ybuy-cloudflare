@@ -108,9 +108,12 @@ export function ListingCard({
               <span>{formatDistance(listing.distanceMeters)}</span>
             ) : null}
             <span aria-hidden="true">·</span>
-            {/* Placeholder until reviews exist (Phase 10). */}
             <Star aria-hidden="true" className="size-4" />
-            <span>No reviews yet</span>
+            <span>
+              {listing.ratingAvg != null && listing.ratingCount
+                ? `${listing.ratingAvg.toFixed(1)} (${listing.ratingCount})`
+                : "No reviews yet"}
+            </span>
           </p>
           <p className="text-price-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
         </div>

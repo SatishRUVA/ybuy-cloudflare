@@ -10,7 +10,9 @@ import { OwnerCard } from "@/components/listing/owner-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { absolutePhotoUrl, getListingDetail, type ListingDetail } from "@/lib/listing/detail";
+import { getListingReviews } from "@/lib/reviews/service";
 import { formatDailyRate } from "@/lib/search/format";
+
 
 /**
  * Listing detail (screen 03), rendered with ISR: the first request renders the page, then
@@ -101,6 +103,7 @@ export default async function ListingPage({ params }: Props) {
   const { id } = await params;
   const listing = await getListingDetail(id);
   if (!listing) notFound();
+  const reviews = await getListingReviews(id);
 
   // `<` is escaped so listing text can never close the script tag.
   const jsonLd = JSON.stringify(structuredData(listing)).replace(/</g, "\\u003c");
@@ -156,8 +159,8 @@ export default async function ListingPage({ params }: Props) {
               </Button>
             ) : null}
           </header>
-          {listing.owner ? <OwnerCard owner={listing.owner} /> : null}
-          <ListingTabs listing={listing} />
+          {listing.owner ? <OwnerCard owner={listing.owner} ownerId={reviews.ownerId} rating={reviews.owner} /> : null}
+          <ListingTabs listing={listing} reviews={reviews} />
         </div>
         <aside aria-label="Booking" className="lg:sticky lg:top-24 lg:self-start">
           <BookingCard

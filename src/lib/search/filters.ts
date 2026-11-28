@@ -6,7 +6,7 @@ import { z } from "zod";
  *
  *   q, lat, lng, from, to, min, max, dist, cat, delivery, bidding, sort, page, view
  */
-export const SORTS = ["relevance", "price_asc", "price_desc", "distance", "newest"] as const;
+export const SORTS = ["relevance", "price_asc", "price_desc", "distance", "newest", "popular"] as const;
 export type SearchSort = (typeof SORTS)[number];
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

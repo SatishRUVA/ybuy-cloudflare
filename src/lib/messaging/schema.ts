@@ -47,6 +47,7 @@ export const NotificationSchema = z.object({
   title: z.string(),
   body: z.string(),
   listingTitle: z.string().nullable(),
+  href: z.string().nullable().optional(),
   readAt: z.string().nullable(),
   createdAt: z.string(),
 });

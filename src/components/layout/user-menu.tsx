@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   CircleCheck,
+  Heart,
   LifeBuoy,
   LogOut,
   Menu,
@@ -98,6 +99,12 @@ export function UserMenu({ viewer }: { viewer: SignedInViewer }) {
           <Link href="/messages">
             <MessageCircle aria-hidden="true" />
             Messages
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/wishlist">
+            <Heart aria-hidden="true" />
+            Wishlist
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
