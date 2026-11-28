@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PayNowLink } from "@/components/payments/pay-now-link";
 import { formatCents } from "@/lib/search/format";
 
 type Info = { status: string | null; amountCents: number | null; needsAction: boolean; label: string };
@@ -97,7 +98,14 @@ export function BankConfirmView({
           Your bank wants you to confirm the {formatCents(info.amountCents)} {info.label}.
         </p>
       ) : null}
-      {done ? (
+      {done && info.status === "moved_to_balance" ? (
+        <Banner
+          tone="warning"
+          title="The time to confirm has passed"
+          description="This charge is now an unpaid balance. Pay it to keep booking and bidding."
+          action={<PayNowLink />}
+        />
+      ) : done ? (
         <Banner tone="success" title="Nothing to confirm" description="This payment doesn't need anything from you now." />
       ) : null}
       {error ? <Banner tone="error" title={error} /> : null}

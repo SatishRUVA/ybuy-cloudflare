@@ -211,7 +211,7 @@ export function DamageClaimCard({ state, offsetMs }: { state: HandoffState; offs
         Damage claim · {STATUS_TEXT[claim.status]}
       </h3>
       <p className="text-body-md text-foreground">{claim.description}</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md">
+      <dl className="grid grid-cols-label-value gap-x-4 gap-y-1 text-body-md">
         <dt className="text-muted-foreground">Claimed</dt>
         <dd data-testid="claim-amount">{formatCents(claim.amountCents)}</dd>
         <dt className="text-muted-foreground">{renter ? "You pay" : "Renter pays"}</dt>

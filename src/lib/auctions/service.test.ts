@@ -254,6 +254,10 @@ describe("bid errors", () => {
       body: { error: "too_low", minBidCents: 400 },
     });
     expect(mapBidDbError({ message: "own_auction" })?.status).toBe(403);
+    expect(mapBidDbError({ message: "unpaid_balance" })).toMatchObject({
+      status: 409,
+      body: { error: "unpaid_balance", payNowUrl: "/payments/due" },
+    });
     expect(mapBidDbError({ message: "something else" })).toBeNull();
   });
 });

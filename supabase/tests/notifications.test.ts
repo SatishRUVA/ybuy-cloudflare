@@ -48,12 +48,14 @@ it("critical events email the right people once each", async () => {
   const id = await book(t);
   await confirm(t, id);
   await log(id, "hold_requires_action");
-  await log(id, "condition:damage", OWNER);
+  await log(id, "condition:damage", OWNER); // Phase 9d: no longer mapped (damage_claim_filed is)
+  await log(id, "damage_claim_filed", OWNER);
   await log(id, "status:cancelled", RENTER);
   const mail = await emails();
   expect(mail.filter((e) => e.recipient_id === RENTER)).toHaveLength(2); // hold + damage
   expect(mail.filter((e) => e.recipient_id === OWNER)).toHaveLength(1); // cancelled by the renter
-  expect((await notes("damage_reported")).map((x) => x.user_id)).toEqual([RENTER]);
+  expect(await notes("damage_reported")).toEqual([]);
+  expect((await notes("damage_claim")).map((x) => x.user_id)).toEqual([RENTER]);
 });
 
 it("non-critical in-app preferences are honoured; critical ones are locked", async () => {

@@ -38,10 +38,11 @@ export const NotificationEmailSchema = z.object({
   recipientRole: z.enum(["renter", "owner"]),
   to: z.string().nullable(),
   firstName: z.string().nullable(),
-  bookingId: z.uuid(),
-  listingTitle: z.string(),
-  startDate: z.string(),
-  endDate: z.string(),
+  /** Null for owner-level notices (e.g. listings paused for review). */
+  bookingId: z.uuid().nullable(),
+  listingTitle: z.string().nullable(),
+  startDate: z.string().nullable(),
+  endDate: z.string().nullable(),
   title: z.string(),
   body: z.string(),
   notificationType: z.string(),
@@ -67,11 +68,12 @@ const longDate = (iso: string) =>
 export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
   const hello = e.firstName ? `Hi ${e.firstName},` : "Hi,";
   if (e.kind === "notification") {
+    const site = siteUrl.replace(/\/$/, "");
     const lines = [
       hello,
-      `${e.title}: ${e.listingTitle}.`,
+      e.listingTitle ? `${e.title}: ${e.listingTitle}.` : `${e.title}.`,
       e.body,
-      `Details: ${siteUrl.replace(/\/$/, "")}/bookings/${e.bookingId}`,
+      `Details: ${site}${e.bookingId ? `/bookings/${e.bookingId}` : "/notifications"}`,
     ];
     return {
       subject: e.title,
@@ -186,6 +188,66 @@ export async function deliverPendingEmails(
     else {
       failed += 1;
       console.warn("[email] send failed", { id: e.id, kind: e.kind, error: result.error });
+    }
+  }
+  const ops = await deliverOpsAlerts(db, env.resendApiKey, env.emailFrom, opts);
+  return { sent: sent + ops.sent, failed: failed + ops.failed };
+}
+
+/** Phase 9d: ops alerts (payout failures, disputes, manual reviews, ...) to ops_alert_email. */
+export const OpsAlertSchema = z.object({
+  id: z.uuid(),
+  kind: z.string(),
+  ref: z.string(),
+  bookingId: z.uuid().nullable(),
+  detail: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+  to: z.string(),
+});
+export type OpsAlert = z.infer<typeof OpsAlertSchema>;
+
+export function renderOpsAlert(a: OpsAlert): RenderedEmail {
+  const lines = [
+    `Alert: ${a.kind}`,
+    `Reference: ${a.ref}`,
+    ...(a.bookingId ? [`Booking: ${a.bookingId}`] : []),
+    `Raised: ${a.createdAt}`,
+    `Detail: ${JSON.stringify(a.detail)}`,
+    "See docs/api-gaps.md for the steps for this alert.",
+  ];
+  return {
+    subject: `[YBuy ops] ${a.kind} ${a.ref}`,
+    text: lines.join("\n"),
+    html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
+  };
+}
+
+/**
+ * claim_ops_alert_emails returns nothing unless platform_config.ops_alert_email is set; a failed
+ * send is released for the next run (up to 5 tries).
+ */
+export async function deliverOpsAlerts(
+  db: RpcClient,
+  apiKey: string,
+  from: string,
+  opts: { fetchFn?: typeof fetch } = {},
+): Promise<{ sent: number; failed: number }> {
+  const { data, error } = await db.rpc("claim_ops_alert_emails", {});
+  if (error) throw new Error(`claim_ops_alert_emails: ${error.message}`);
+  const alerts = z.array(OpsAlertSchema).parse(data ?? []);
+  let sent = 0;
+  let failed = 0;
+  for (const a of alerts) {
+    const result = await sendWithResend(
+      apiKey,
+      { ...renderOpsAlert(a), from, to: a.to, idempotencyKey: `ops-${a.id}` },
+      opts.fetchFn,
+    ).catch((err: unknown) => ({ ok: false as const, error: String(err) }));
+    await db.rpc("mark_ops_alert_email", { p_id: a.id, p_sent: result.ok });
+    if (result.ok) sent += 1;
+    else {
+      failed += 1;
+      console.warn("[email] ops alert failed", { id: a.id, kind: a.kind });
     }
   }
   return { sent, failed };

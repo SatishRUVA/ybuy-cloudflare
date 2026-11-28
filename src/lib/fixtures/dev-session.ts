@@ -10,4 +10,5 @@ export const devMockViewer: SignedInViewer = {
   mode: "renting",
   onboardingComplete: true,
   unread: { messages: 2, notifications: 5 },
+  unpaidBalanceCents: 0,
 };

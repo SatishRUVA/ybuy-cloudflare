@@ -12,6 +12,7 @@ import { useAuctionQuote, usePayAuction } from "@/lib/queries/use-auction";
 import { usePickupSlots } from "@/lib/queries/use-handoff";
 import { LiabilityNote } from "@/components/booking/liability-note";
 import { formatCents } from "@/lib/search/format";
+import { PayNowLink } from "@/components/payments/pay-now-link";
 
 /**
  * "Pay now" for the winner (or the bidder the offer passed to). Extras are chosen here, before a
@@ -159,7 +160,15 @@ export function PayDialog({
               Getting your price…
             </p>
           )}
-          {quoteError || payError ? <Banner tone="error" title={payError ?? quoteError} /> : null}
+          {quoteError || payError ? (
+            <Banner
+              tone="error"
+              title={payError ?? quoteError}
+              action={
+                pay.error instanceof AuctionRejected && pay.error.code === "unpaid_balance" ? <PayNowLink /> : undefined
+              }
+            />
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

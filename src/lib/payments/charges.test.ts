@@ -38,6 +38,7 @@ function deps(stripeOver: Record<string, unknown> = {}, rpcData: (fn: string) =>
       create: vi.fn(async () => ({ id: "pi_off", status: "succeeded", latest_charge: charge })),
       retrieve: vi.fn(async () => ({ payment_method: "pm_saved", status: "succeeded" })),
       confirm: vi.fn(),
+      cancel: vi.fn(async () => ({ id: "pi_wait", status: "canceled" })),
       ...stripeOver,
     },
   } as unknown as Stripe;
@@ -133,19 +134,25 @@ describe("chargeOffSession", () => {
   });
 });
 
-it("runCharges expires claims, captures, then charges", async () => {
+it("runCharges expires claims and bank waits, captures, then charges", async () => {
   const d = deps({}, (fn) =>
     fn === "expire_damage_claims"
       ? 2
+      : fn === "expire_fee_actions"
+        ? [{ chargeId: CHARGE, bookingId: BOOKING, paymentIntentId: "pi_wait" }, { chargeId: HOLD, bookingId: BOOKING, paymentIntentId: null }]
       : fn === "claim_hold_captures"
         ? [capture]
         : fn === "claim_offsession_charges"
           ? [offSession]
           : { outcome: fn === "record_hold_capture_result" ? "captured" : "succeeded" },
   );
-  expect(await runCharges(d)).toEqual({ claimsExpired: 2, captured: 1, charged: 1, needsAction: 0, errors: 0 });
+  expect(await runCharges(d)).toEqual({ claimsExpired: 2, captured: 1, charged: 1, needsAction: 0, movedToBalance: 2, errors: 0 });
+  // The expired bank wait's PaymentIntent is cancelled once (stable key) so it can't charge later.
+  expect(d.stripe.paymentIntents.cancel).toHaveBeenCalledTimes(1);
+  expect(d.stripe.paymentIntents.cancel).toHaveBeenCalledWith("pi_wait", undefined, { idempotencyKey: `fee-cancel:${CHARGE}` });
   expect(d.rpc.mock.calls.map((c) => c[0])).toEqual([
     "expire_damage_claims",
+    "expire_fee_actions",
     "claim_hold_captures",
     "record_hold_capture_result",
     "claim_offsession_charges",

@@ -103,12 +103,75 @@ const MONEY_EVENTS = new Set([
   "refund.created",
   "refund.updated",
   "refund.failed",
+  // Phase 9d: chargebacks.
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
 ]);
+
+/** Phase 9d: a renter paying an unpaid balance (Checkout metadata kind=balance). */
+export const isBalanceCheckout = (event: Stripe.Event) =>
+  (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+  (event.data.object as Stripe.Checkout.Session).metadata?.kind === "balance";
+
+/** Cumulative money the bank took and gave back for a dispute (its balance transactions). */
+export function disputeFunds(d: Pick<Stripe.Dispute, "balance_transactions">): { withdrawn: number; reinstated: number } {
+  let withdrawn = 0;
+  let reinstated = 0;
+  for (const bt of d.balance_transactions ?? []) {
+    if (bt.net < 0) withdrawn += -bt.net;
+    else reinstated += bt.net;
+  }
+  return { withdrawn, reinstated };
+}
 
 const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
 
 /** The fields apply_stripe_money_event reads (charges get their fee from the balance transaction). */
 export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Promise<Record<string, unknown>> {
+  if (event.type.startsWith("charge.dispute.")) {
+    const d = event.data.object as Stripe.Dispute;
+    const funds = disputeFunds(d);
+    const due = d.evidence_details?.due_by;
+    return {
+      id: d.id,
+      charge: idOf(d.charge),
+      payment_intent: idOf(d.payment_intent),
+      amount: d.amount,
+      reason: d.reason,
+      status: d.status,
+      evidence_due_by: due ? new Date(due * 1000).toISOString() : null,
+      withdrawn_cents: funds.withdrawn,
+      reinstated_cents: funds.reinstated,
+    };
+  }
+  if (event.type.startsWith("checkout.session.")) {
+    const s = event.data.object as Stripe.Checkout.Session;
+    const piId = paymentIntentId(s);
+    let chargeId: string | null = null;
+    let fee: number | null = null;
+    if (piId) {
+      try {
+        const pi = await stripe.paymentIntents.retrieve(piId, { expand: ["latest_charge.balance_transaction"] });
+        const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+        chargeId = idOf(pi.latest_charge);
+        if (charge?.balance_transaction) fee = (await feeOfCharge(stripe, charge)).feeCents;
+      } catch {
+        // charge.succeeded fills in the charge and fee later
+      }
+    }
+    return {
+      id: s.id,
+      metadata: s.metadata ?? {},
+      payment_intent: piId,
+      amount_total: s.amount_total,
+      payment_status: s.payment_status,
+      charge_id: chargeId,
+      fee_cents: fee,
+    };
+  }
   if (event.type.startsWith("transfer.")) {
     const tr = event.data.object as Stripe.Transfer;
     return { id: tr.id, amount: tr.amount, amount_reversed: tr.amount_reversed, metadata: tr.metadata ?? {} };
@@ -170,7 +233,8 @@ export async function handleStripeEvent(
   event: Stripe.Event,
   deps: PaymentDeps,
 ): Promise<PaymentOutcome | MoneyEventOutcome> {
-  if (MONEY_EVENTS.has(event.type)) return handleMoneyEvent(event, deps);
+  // Queued notification emails from these go out with the next reconciliation run.
+  if (MONEY_EVENTS.has(event.type) || isBalanceCheckout(event)) return handleMoneyEvent(event, deps);
   const args = stripeEventArgs(event);
   if (!args) return { outcome: "ignored" };
   const result = await rpcOutcome(deps.db, "apply_stripe_event", args);

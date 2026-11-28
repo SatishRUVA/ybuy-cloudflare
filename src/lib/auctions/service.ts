@@ -1,3 +1,4 @@
+import { payNowExtra } from "@/lib/payments/pay-now";
 import "server-only";
 import type Stripe from "stripe";
 import { mapBookingDbError } from "@/lib/booking/service";
@@ -43,7 +44,7 @@ function payFailure(code: PayAuctionErrorCode): AuctionFailure {
   return {
     ok: false,
     status: PAY_AUCTION_ERROR_STATUS[code],
-    body: { error: code, message: PAY_AUCTION_ERROR_MESSAGE[code] },
+    body: { error: code, message: PAY_AUCTION_ERROR_MESSAGE[code], ...payNowExtra(code) },
   };
 }
 
@@ -87,6 +88,7 @@ export function mapBidDbError(error: DbError): AuctionFailure | null {
       error: code,
       message: BID_ERROR_MESSAGE[code],
       ...(minBidCents !== undefined ? { minBidCents } : {}),
+      ...payNowExtra(code),
     },
   };
 }
@@ -283,5 +285,6 @@ export async function payAuction(
     paymentMethodConfig: opts.paymentMethodConfig,
   });
   if (!result.ok && result.body.error === "hold_expired") return payFailure("offer_expired");
+  if (!result.ok && result.body.error === "unpaid_balance") return payFailure("unpaid_balance");
   return result;
 }

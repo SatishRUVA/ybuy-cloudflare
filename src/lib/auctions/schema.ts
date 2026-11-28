@@ -1,3 +1,4 @@
+import { UNPAID_BALANCE_MESSAGE } from "@/lib/payments/pay-now";
 import { z } from "zod";
 import { CreateBookingRequestSchema } from "@/lib/booking/schema";
 import { IsoDate } from "@/lib/quote/schema";
@@ -110,6 +111,7 @@ export const BID_ERROR_STATUS = {
   too_low: 409,
   below_floor: 422,
   above_cap: 422,
+  unpaid_balance: 409,
 } as const;
 export type BidErrorCode = keyof typeof BID_ERROR_STATUS;
 
@@ -123,6 +125,7 @@ export const BID_ERROR_MESSAGE: Record<BidErrorCode, string> = {
   too_low: "Your bid is below the minimum. Raise it and try again.",
   below_floor: "Your bid is below the lowest allowed rate.",
   above_cap: "Your bid is above the highest allowed rate.",
+  unpaid_balance: UNPAID_BALANCE_MESSAGE,
 };
 
 /** POST /api/auctions/:id/pay. Optional extras, priced by the server at the winning rate. */
@@ -161,6 +164,7 @@ export const PAY_AUCTION_ERROR_STATUS = {
   already_paid: 409,
   extras_locked: 409,
   pickup_only: 422,
+  unpaid_balance: 409,
 } as const;
 export type PayAuctionErrorCode = keyof typeof PAY_AUCTION_ERROR_STATUS;
 
@@ -171,4 +175,5 @@ export const PAY_AUCTION_ERROR_MESSAGE: Record<PayAuctionErrorCode, string> = {
   already_paid: "You've already paid for this auction.",
   extras_locked: "Payment has started, so extras can't change. Continue to payment.",
   pickup_only: "Auction rentals are pickup only for now.",
+  unpaid_balance: UNPAID_BALANCE_MESSAGE,
 };

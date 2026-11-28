@@ -5,6 +5,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { BID_STATE, BOOKING_STATUS, NEXT_ACTION, formatDateTime, handoffSummary } from "@/lib/dashboard/format";
 import type { RenterBid, RenterBooking, SavedItem } from "@/lib/dashboard/schema";
 import { formatCents, formatDailyRate } from "@/lib/search/format";
+import { MoneyFlagPills } from "./money-flags";
 import { PendingActions } from "./pending-actions";
 import { Thumb, cardClass } from "./dash-ui";
 
@@ -30,6 +31,7 @@ export function BookingCard({ b }: { b: RenterBooking }) {
               Needs windows
             </StatusPill>
           ) : null}
+          <MoneyFlagPills flags={b.moneyFlags} role="renter" />
         </div>
         <p className="text-body-md text-muted-foreground">
           {formatDateSpan(b.startDate, b.endDate)} · {units}

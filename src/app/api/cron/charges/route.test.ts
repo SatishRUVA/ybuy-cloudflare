@@ -30,7 +30,7 @@ it("401 without the cron secret", async () => {
 it("runs the charges and returns the summary", async () => {
   const res = await call("Bearer cron_secret_value");
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ claimsExpired: 1, captured: 0, charged: 0, needsAction: 0, errors: 0 });
+  expect(await res.json()).toEqual({ claimsExpired: 1, captured: 0, charged: 0, needsAction: 0, movedToBalance: 0, errors: 0 });
 });
 
 it("500 when the database fails", async () => {

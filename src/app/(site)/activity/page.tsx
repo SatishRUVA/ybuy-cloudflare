@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
 import { getRenterCounts, getRenterTab } from "@/lib/dashboard/service";
 import { RENTER_TABS, type RenterTab } from "@/lib/dashboard/schema";
+import { PAY_NOW_URL } from "@/lib/payments/pay-now";
+import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import Link from "next/link";
 
@@ -49,13 +51,30 @@ export default async function RenterActivityPage({
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/activity"));
 
-  const [counts, data] = await Promise.all([getRenterCounts(db), getRenterTab(db, tab, page)]);
+  const [counts, data, due] = await Promise.all([
+    getRenterCounts(db),
+    getRenterTab(db, tab, page),
+    // A failed lookup only hides the banner; the booking routes still enforce the block.
+    db.rpc("my_unpaid_balance_cents", {}).then(({ data: cents }) => (typeof cents === "number" ? cents : 0)),
+  ]);
   const href = (t: RenterTab, p = 1) => `/activity?tab=${t}${p > 1 ? `&page=${p}` : ""}`;
   const empty = EMPTY[tab];
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <DashHeader title="Your activity" intro="Bookings, saved listings and bids." />
+      {due > 0 ? (
+        <Banner
+          tone="warning"
+          title={`You have an unpaid balance of ${formatCents(due)}`}
+          description="A charge on a past rental couldn't be collected. Pay it to book, bid or pay for an auction."
+          action={
+            <Button asChild size="sm">
+              <Link href={PAY_NOW_URL}>Pay now</Link>
+            </Button>
+          }
+        />
+      ) : null}
       {counts.needsWindows > 0 ? (
         <Banner
           tone="warning"
