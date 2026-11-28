@@ -80,46 +80,51 @@ export function RadioCard({
           if (e.currentTarget.getAttribute("aria-checked") !== "true") e.currentTarget.click();
         }
       }}
+      aria-disabled={disabled || undefined}
       className={cn(
         // ring (box-shadow) instead of border so the 1px → 2px selected edge causes no layout shift
-        "group flex min-h-11 w-full items-start gap-3 rounded-lg bg-card p-4 text-left ring-1 ring-border transition-colors ring-inset hover:ring-primary",
+        "group flex h-full min-h-11 w-full flex-col gap-1 rounded-lg bg-card p-4 text-left ring-1 ring-border transition-colors ring-inset hover:ring-primary",
         "data-[state=checked]:bg-selected data-[state=checked]:ring-2 data-[state=checked]:ring-primary",
         "disabled:cursor-not-allowed disabled:bg-surface-low disabled:hover:ring-border",
         className,
       )}
       {...props}
     >
-      {icon ? (
-        <span
-          aria-hidden="true"
-          className="mt-0.5 text-primary group-disabled:text-muted-foreground [&_svg]:size-6"
-        >
-          {icon}
-        </span>
-      ) : null}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-title-md text-foreground group-disabled:text-muted-foreground">
+      <span className="flex w-full items-center gap-3">
+        {icon ? (
+          <span
+            aria-hidden="true"
+            className="text-primary group-disabled:text-muted-foreground [&_svg]:size-6"
+          >
+            {icon}
+          </span>
+        ) : null}
+        <span className="min-w-0 flex-1 text-title-md text-foreground group-disabled:text-muted-foreground">
           {title}
         </span>
-        {description ? (
-          <span className="text-body-md text-muted-foreground">{description}</span>
-        ) : null}
-      </span>
-      <span className="flex shrink-0 items-center gap-2">
-        {disabled && unavailableLabel ? (
-          <span className="text-label-md text-muted-foreground">{unavailableLabel}</span>
-        ) : meta ? (
-          <span className="text-price-md text-foreground tabular-nums">{meta}</span>
-        ) : null}
-        <span
-          aria-hidden="true"
-          className="flex size-6 items-center justify-center rounded-full border-2 border-input group-data-[state=checked]:border-0"
-        >
-          <RadioGroupPrimitive.Indicator>
-            <CircleCheck className="size-6 fill-primary text-primary-foreground" />
-          </RadioGroupPrimitive.Indicator>
+        <span className="flex shrink-0 items-center gap-2">
+          {meta && !disabled ? (
+            <span className="text-price-md text-foreground tabular-nums">{meta}</span>
+          ) : null}
+          <span
+            aria-hidden="true"
+            className="flex size-6 items-center justify-center rounded-full border-2 border-input group-data-[state=checked]:border-0 group-disabled:border-border"
+          >
+            <RadioGroupPrimitive.Indicator>
+              <CircleCheck className="size-6 fill-primary text-primary-foreground" />
+            </RadioGroupPrimitive.Indicator>
+          </span>
         </span>
       </span>
+      {disabled && unavailableLabel ? (
+        <span className={cn("text-body-md text-pretty text-muted-foreground", icon && "pl-9")}>
+          {unavailableLabel}
+        </span>
+      ) : description ? (
+        <span className={cn("text-body-md text-pretty text-muted-foreground", icon && "pl-9")}>
+          {description}
+        </span>
+      ) : null}
     </RadioGroupPrimitive.Item>
   );
 }

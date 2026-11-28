@@ -500,7 +500,7 @@ export function ReviewBookingView({
                 deliveryOffer ? `From ${formatCents(deliveryOffer.tripFeeCents)} a trip` : undefined
               }
               disabled={!listing.deliveryEnabled}
-              unavailableLabel="Not offered"
+              unavailableLabel="Not offered by this owner"
             />
           </RadioCardGroup>
         </section>
