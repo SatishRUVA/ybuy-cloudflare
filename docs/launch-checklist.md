@@ -79,10 +79,11 @@ done; this is what stands between it and real customers. Details live in
       | `RESEND_API_KEY` | **secret** | |
       | `EMAIL_FROM` | server config | verified Resend domain, not secret |
       | `OPENROUTER_API_KEY` | **secret** | AI listing drafts; optional (owners type the text without it). Model and limits: `platform_config.ai_draft_*` |
+      | `GOOGLE_MAPS_API_KEY` | **secret** | address autocomplete (Places API New); optional, fields are plain inputs without it. Limits: `platform_config.places_*` |
       | `CRON_SECRET` | **secret** | same value as Vault `cron_secret` |
 
       Never set in production: `NEXT_PUBLIC_DEV_MOCK_SESSION`, `ENABLE_DEV_UI`, `ENABLE_DEV_SWITCHER`,
-      `STRIPE_API_BASE`, `OPENROUTER_API_BASE`, `DATABASE_URL`, `NEXT_PUBLIC_DEMO_MODE`.
+      `STRIPE_API_BASE`, `OPENROUTER_API_BASE`, `GOOGLE_PLACES_API_BASE`, `DATABASE_URL`, `NEXT_PUBLIC_DEMO_MODE`.
 - [ ] Deploy; open `/api/config`. Then check `curl -X POST https://<site>/api/cron/handoffs -H "authorization: Bearer <CRON_SECRET>"`
       returns 200 (pg_cron uses the same route; do **not** add Vercel Cron, Hobby only allows daily jobs).
 - [ ] Custom domain (Project → Settings → Domains), HTTPS is automatic; set `NEXT_PUBLIC_SITE_URL` to it
@@ -90,6 +91,22 @@ done; this is what stands between it and real customers. Details live in
 - [ ] Firewall (Pro): rate-limit rule for `/api/*` (for example 100 requests per minute per IP) and
       `/sign-in`; bot protection on. Do not rate-limit `/api/stripe/*` or `/api/cron/*`.
 - [ ] Observability: Vercel Logs; add an alert on error rate (Pro: Observability / log drains).
+
+### Google Places (address autocomplete)
+
+- [ ] Google Cloud Console: create or pick a project and **link a billing account** (Places API (New) needs billing).
+- [ ] APIs & Services, Library: enable **Places API (New)** only.
+- [ ] Credentials, Create API key. Restrict it: **API restrictions** = Places API (New) only. Calls are made by our
+      server, so use **IP address** restrictions if your host has stable egress IPs; otherwise keep the API restriction
+      and rely on the budget alert. Never use an HTTP-referrer restriction and never put the key in a `NEXT_PUBLIC_` variable.
+- [ ] Billing, Budgets & alerts: monthly budget with alerts at 50%, 90% and 100%. Optionally cap the Places API (New)
+      quota (APIs & Services, Places API (New), Quotas).
+- [ ] Set `GOOGLE_MAPS_API_KEY` in the host as a secret and redeploy. Check: type 3+ characters in a pickup address
+      field; suggestions appear with "Powered by Google".
+- [ ] Attribution: suggestions show "Powered by Google". Confirm it meets Google's current attribution rules for
+      Places Autocomplete without a Google map (switch to their logo asset if required).
+- [ ] Review `platform_config.places_*` (countries, minimum characters, debounce, requests per minute) and
+      api-gaps `google-data-storage` with counsel.
 
 ## 4. Resend
 

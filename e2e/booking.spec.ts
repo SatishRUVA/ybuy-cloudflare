@@ -45,6 +45,27 @@ test.beforeEach(async ({ request }) => {
   await resetMock(request);
 });
 
+test("delivery address suggestions fill street and ZIP; typing still works when Google is down", async ({ page, request }) => {
+  await signInTo(page, request, DELIVERY_URL, "delivery@example.com");
+  const street = page.getByRole("combobox", { name: "Street address" });
+  await street.fill("4812 Dodge");
+  await expect(page.getByText("Powered by Google")).toBeVisible();
+  await expectNoA11yViolations(page);
+  await street.press("ArrowDown");
+  await street.press("Enter");
+  await expect(street).toHaveValue("4812 Dodge St");
+  await expect(page.getByLabel("ZIP code")).toHaveValue("68132");
+  await expect(page.getByText("Inside the delivery area")).toBeVisible();
+  await expect(page.getByText("Powered by Google")).toBeHidden();
+
+  // Google outage: no suggestions, the typed address and ZIP are still accepted.
+  await request.post(`${MOCK}/__mock/google`, { data: { mode: "fail" } });
+  await street.fill("9 Elm Street");
+  await page.getByLabel("ZIP code").fill("68132");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(page.getByText("Inside the delivery area")).toBeVisible();
+});
+
 test("pickup: server quote, protection off by default, hold shown separately", async ({
   page,
   request,

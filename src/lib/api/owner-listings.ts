@@ -127,7 +127,7 @@ export async function saveAvailability(db: SupabaseClient, id: string, i: Availa
 
 export async function saveHandoff(db: SupabaseClient, id: string, i: HandoffInput) {
   const delivery = i.deliveryEnabled;
-  return stamp(
+  const saved = stamp(
     await rpc(db, "listing_save_handoff", {
       target: id,
       p_area: i.area,
@@ -146,6 +146,19 @@ export async function saveHandoff(db: SupabaseClient, id: string, i: HandoffInpu
       p_expected_updated_at: i.expectedUpdatedAt ?? null,
     }),
   );
+  // The exact pickup address (private) is saved after the handoff and does not move the update token.
+  if (i.street) {
+    await rpc(db, "listing_save_pickup_address", {
+      target: id,
+      p_street: i.street,
+      p_unit: i.unit ?? null,
+      p_city: i.city ?? "",
+      p_region: (i.state ?? "").toUpperCase(),
+      p_zip: i.zip,
+      p_place_id: i.placeId || null,
+    });
+  }
+  return saved;
 }
 
 export async function saveBidding(db: SupabaseClient, id: string, i: BiddingInput) {
@@ -281,7 +294,7 @@ export async function loadWizard(
     .maybeSingle();
   if (!l) return null;
   const listing = l as Row;
-  const [photos, pricing, tiers, blocked, handoff, auction, locksRes] = await Promise.all([
+  const [photos, pricing, tiers, blocked, handoff, auction, locksRes, address] = await Promise.all([
     db.from("listing_photos").select("storage_path, position").eq("listing_id", id).order("position"),
     db.from("listing_pricing").select("daily_rate_cents, quantity").eq("listing_id", id).maybeSingle(),
     db.from("listing_discount_tiers").select("min_days, percent_off_bps").eq("listing_id", id).order("min_days"),
@@ -294,7 +307,13 @@ export async function loadWizard(
     db.from("listing_handoff").select("*").eq("listing_id", id).maybeSingle(),
     db.from("listing_auction_drafts").select("*").eq("listing_id", id).maybeSingle(),
     db.rpc("listing_edit_locks", { target: id }),
+    db
+      .from("listing_private_address")
+      .select("street_address, unit, city, region, google_place_id")
+      .eq("listing_id", id)
+      .maybeSingle(),
   ]);
+  const addr = address.data as Row | null;
   const paths = ((photos.data ?? []) as Row[]).map((p) => String(p.storage_path));
   const signed = paths.length
     ? await db.storage.from("listing-photos").createSignedUrls(
@@ -337,6 +356,11 @@ export async function loadWizard(
           area: String(listing.approx_area ?? ""),
           pickupArea: String(h.pickup_area ?? ""),
           zip: String(h.pickup_zip ?? ""),
+          street: String(addr?.street_address ?? ""),
+          unit: String(addr?.unit ?? ""),
+          city: String(addr?.city ?? ""),
+          state: String(addr?.region ?? ""),
+          placeId: String(addr?.google_place_id ?? ""),
           deliveryEnabled: Boolean(h.delivery_enabled),
           tripFeeCents: (h.trip_fee_cents as number | null) ?? null,
           roundTripDiscountBps: (h.round_trip_discount_bps as number | null) ?? null,

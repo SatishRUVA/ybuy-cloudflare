@@ -138,10 +138,20 @@ test("typing in the search box replaces history; applying filters pushes it", as
   await expect(page.getByRole("searchbox", { name: "Search items" })).toHaveValue("kayak");
 });
 
+test("a city suggestion sets the search centre (nearest ZIP from our own centroids)", async ({ page }) => {
+  await gotoHydrated(page, "/search");
+  await withFilters(page, async (scope) => {
+    await scope.getByLabel("Or search near a city or ZIP code").fill("Omaha");
+    await page.getByRole("option", { name: /Omaha/ }).click();
+    await expect(scope.getByRole("button", { name: /Near ZIP 68132/ })).toBeVisible();
+  });
+  await expect(page).toHaveURL(/zip=68132/);
+});
+
 test("ZIP code sets the search centre; unknown ZIPs are explained", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
-    const zip = scope.getByLabel("Or search near a ZIP code");
+    const zip = scope.getByLabel("Or search near a city or ZIP code");
     await zip.fill("00000");
     await scope.getByRole("button", { name: "Set", exact: true }).click();
     await expect(scope.getByText("We don't have that ZIP code.")).toBeVisible();

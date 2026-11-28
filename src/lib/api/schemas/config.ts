@@ -30,6 +30,12 @@ export const AppConfigSchema = z.object({
     outputPx: z.number().int().positive(),
     acceptedTypes: z.array(z.string()),
   }),
+  /** Address autocomplete: typing thresholds and the country restriction (platform_config). */
+  places: z.object({
+    minChars: z.number().int().positive(),
+    debounceMs: z.number().int().positive(),
+    countries: z.array(z.string()).min(1),
+  }),
   listing: z.object({
     photos: z.object({
       min: z.number().int().positive(),

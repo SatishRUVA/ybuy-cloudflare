@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,11 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
   const [area, setArea] = useState(h?.area ?? "");
   const [pickupArea, setPickupArea] = useState(h?.pickupArea ?? "");
   const [zip, setZip] = useState(h?.zip ?? "");
+  const [street, setStreet] = useState(h?.street ?? "");
+  const [unit, setUnit] = useState(h?.unit ?? "");
+  const [city, setCity] = useState(h?.city ?? "");
+  const [state, setState] = useState(h?.state ?? "");
+  const [placeId, setPlaceId] = useState(h?.placeId ?? "");
   const [delivery, setDelivery] = useState(h?.deliveryEnabled ?? false);
   const [fee, setFee] = useState(centsToDollars(h?.tripFeeCents));
   const [roundTrip, setRoundTrip] = useState(bpsToPercent(h?.roundTripDiscountBps));
@@ -42,6 +48,9 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
     if (area.trim().length < 2) next.area = "Enter your neighborhood.";
     if (pickupArea.trim().length < 2) next.pickupArea = "Describe the pickup area.";
     if (!/^\d{5}$/.test(zip.trim())) next.zip = "Enter a 5-digit ZIP code.";
+    if (street.trim().length < 3) next.street = "Enter the street address.";
+    if (city.trim().length < 2) next.city = "Enter the city.";
+    if (!/^[A-Za-z]{2}$/.test(state.trim())) next.state = "Enter the 2-letter state.";
     const tripFee = dollarsToCents(fee);
     const radiusMiles = Number(radius);
     const cap = /^\d+$/.test(capacity) ? Number(capacity) : null;
@@ -63,6 +72,11 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
       area,
       pickupArea,
       zip: zip.trim(),
+      street: street.trim(),
+      unit: unit.trim(),
+      city: city.trim(),
+      state: state.trim().toUpperCase(),
+      placeId,
       deliveryEnabled: delivery,
       tripFeeCents: delivery ? tripFee : null,
       roundTripDiscountBps: delivery ? (percentToBps(roundTrip) ?? 0) : null,
@@ -86,30 +100,81 @@ export function StepHandoff({ data, config, error, saving, save, back }: StepPro
       onBack={back}
       onSubmit={() => void submit()}
     >
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+        <h3 className="text-title-md text-foreground">Exact pickup address</h3>
+        <p className="text-body-md text-muted-foreground">
+          Private. Shared with the renter only after booking. Pick a suggestion to fill the rest.
+        </p>
+        <FormField label="Street address" required error={local.street ?? fieldError(error, ["invalid_address"])}>
+          {(c) => (
+            <AddressAutocomplete
+              {...c}
+              kind="address"
+              value={street}
+              maxLength={200}
+              onValueChange={(text) => {
+                setStreet(text);
+                setPlaceId("");
+              }}
+              onSelect={(p) => {
+                setStreet(p.street || street);
+                setCity(p.city);
+                setState(p.state);
+                setZip(p.zip);
+                setPlaceId(p.placeId);
+                if (!area.trim() && p.neighborhood) setArea(p.neighborhood);
+              }}
+            />
+          )}
+        </FormField>
+        <div className="grid gap-4 sm:grid-cols-4">
+          <FormField label="Apt / Suite" optional>
+            {(c) => <Input {...c} value={unit} maxLength={40} onChange={(e) => setUnit(e.target.value)} />}
+          </FormField>
+          <FormField label="City" required error={local.city}>
+            {(c) => <Input {...c} value={city} maxLength={60} onChange={(e) => setCity(e.target.value)} />}
+          </FormField>
+          <FormField label="State" required error={local.state}>
+            {(c) => <Input {...c} value={state} maxLength={2} onChange={(e) => setState(e.target.value)} />}
+          </FormField>
+          <FormField
+            label="Pickup ZIP code"
+            required
+            error={local.zip ?? fieldError(error, ["unknown_zip"])}
+          >
+            {(c) => (
+              <Input {...c} inputMode="numeric" value={zip} maxLength={5} onChange={(e) => setZip(e.target.value)} />
+            )}
+          </FormField>
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Neighborhood" required error={local.area ?? fieldError(error, ["invalid_area"])}>
-          {(c) => <Input {...c} value={area} maxLength={80} onChange={(e) => setArea(e.target.value)} />}
+        <FormField label="Neighborhood" required hint="Public." error={local.area ?? fieldError(error, ["invalid_area"])}>
+          {(c) => (
+            <AddressAutocomplete
+              {...c}
+              kind="place"
+              value={area}
+              maxLength={80}
+              onValueChange={setArea}
+              onSelect={(p) => {
+                setArea(p.neighborhood || p.city || area);
+                if (!pickupArea.trim()) setPickupArea(`Near ${p.neighborhood || p.city}`);
+              }}
+            />
+          )}
         </FormField>
         <FormField
-          label="Pickup ZIP code"
+          label="Pickup area"
           required
-          error={local.zip ?? fieldError(error, ["unknown_zip"])}
+          hint='A short public description, like "Near Memorial Park".'
+          error={local.pickupArea ?? fieldError(error, ["invalid_pickup_area"])}
         >
           {(c) => (
-            <Input {...c} inputMode="numeric" value={zip} maxLength={5} onChange={(e) => setZip(e.target.value)} />
+            <Input {...c} value={pickupArea} maxLength={120} onChange={(e) => setPickupArea(e.target.value)} />
           )}
         </FormField>
       </div>
-      <FormField
-        label="Pickup area"
-        required
-        hint='A short public description, like "Near Memorial Park".'
-        error={local.pickupArea ?? fieldError(error, ["invalid_pickup_area"])}
-      >
-        {(c) => (
-          <Input {...c} value={pickupArea} maxLength={120} onChange={(e) => setPickupArea(e.target.value)} />
-        )}
-      </FormField>
 
       <PickupHoursFields hours={hours} />
 

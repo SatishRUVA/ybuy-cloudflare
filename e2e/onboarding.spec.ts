@@ -21,6 +21,15 @@ async function fillProfile(page: Page) {
   await page.getByLabel("ZIP code").fill("68132");
 }
 
+test("picking a city suggestion fills the city and ZIP", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "city@example.com");
+  await expect(page).toHaveURL(/\/onboarding/);
+  await page.getByLabel("City").fill("Omaha");
+  await page.getByRole("option", { name: /Omaha/ }).click();
+  await expect(page.getByLabel("City")).toHaveValue("Omaha");
+  await expect(page.getByLabel("ZIP code")).toHaveValue("68132");
+});
+
 function saveButton(page: Page) {
   // Desktop renders it in the side panel, mobile in the sticky bar; exactly one is visible.
   return page.getByRole("button", { name: "Save & enter YBuy" }).locator("visible=true");

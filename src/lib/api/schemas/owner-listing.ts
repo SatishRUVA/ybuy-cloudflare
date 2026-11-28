@@ -60,6 +60,11 @@ export const HandoffInputSchema = z.object({
   area: z.string().max(200),
   pickupArea: z.string().max(300),
   zip: z.string().max(10),
+  street: z.string().max(200).optional(),
+  unit: z.string().max(40).optional(),
+  city: z.string().max(60).optional(),
+  state: z.string().max(2).optional(),
+  placeId: z.string().max(300).optional(),
   deliveryEnabled: z.boolean(),
   tripFeeCents: cents.nullable(),
   roundTripDiscountBps: z.number().int().min(0).max(100_000).nullable(),
@@ -127,6 +132,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invalid_area: "Enter your neighborhood (2–80 characters).",
   invalid_pickup_area: "Describe the pickup area (2–120 characters).",
   unknown_zip: "We don't recognize that ZIP code.",
+  invalid_address: "Enter the street address, city and state of your pickup spot.",
   invalid_fee: "Enter a fee of $0 or more.",
   fee_over_max: "That delivery fee is above the maximum.",
   radius_over_max: "That delivery radius is above the maximum.",
@@ -215,6 +221,11 @@ export type WizardData = {
     area: string;
     pickupArea: string;
     zip: string;
+    street: string;
+    unit: string;
+    city: string;
+    state: string;
+    placeId: string;
     deliveryEnabled: boolean;
     tripFeeCents: number | null;
     roundTripDiscountBps: number | null;

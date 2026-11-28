@@ -40,3 +40,12 @@ export function getAiEnv() {
     openrouterApiBase: read('OPENROUTER_API_BASE') ?? 'https://openrouter.ai/api/v1',
   };
 }
+
+/** Google Places API (New) for address autocomplete (server-only). Without a key, fields stay plain text inputs. */
+export function getPlacesEnv() {
+  return {
+    googleMapsApiKey: read("GOOGLE_MAPS_API_KEY"),
+    // Test-only override (e2e Google mock), e.g. http://127.0.0.1:55321/google
+    googlePlacesApiBase: read("GOOGLE_PLACES_API_BASE") ?? "https://places.googleapis.com",
+  };
+}

@@ -3,9 +3,9 @@
 import { LocateFixed, X } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { fieldClasses } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SwitchField } from "@/components/ui/switch";
 import { zipExists } from "@/lib/api/search";
@@ -33,7 +33,7 @@ function ZipField({
   async function submit() {
     const candidate = text.trim();
     if (!/^\d{5}$/.test(candidate)) {
-      setError("Enter a 5-digit ZIP code.");
+      setError("Pick a suggestion or enter a 5-digit ZIP code.");
       return;
     }
     setChecking(true);
@@ -62,27 +62,33 @@ function ZipField({
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={`${uid}-zip`} className="text-label-md text-muted-foreground">
-        Or search near a ZIP code
+        Or search near a city or ZIP code
       </label>
       <div className="flex gap-2">
-        <input
-          id={`${uid}-zip`}
-          inputMode="numeric"
-          autoComplete="postal-code"
-          maxLength={5}
-          value={text}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${uid}-zip-error` : undefined}
-          onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-          className={cn(fieldClasses, "min-h-12 min-w-0 flex-1")}
-          placeholder="68132"
-        />
+        <div className="min-w-0 flex-1">
+          <AddressAutocomplete
+            id={`${uid}-zip`}
+            kind="place"
+            maxLength={80}
+            value={text}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${uid}-zip-error` : undefined}
+            placeholder="Omaha or 68132"
+            onValueChange={setText}
+            onSelect={(place) => {
+              setText("");
+              setError(null);
+              if (place.zip) onZip(place.zip);
+              else setError("We couldn't find a ZIP code for that place.");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && e.defaultPrevented === false) {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+        </div>
         <Button variant="secondary" size="md" onClick={() => void submit()} loading={checking}>
           Set
         </Button>
