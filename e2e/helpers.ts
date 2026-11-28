@@ -122,6 +122,15 @@ export function solidPng(width: number, height: number): Buffer {
 }
 
 /**
+ * Waits for an interactive island to hydrate (it carries data-ready="true") before clicking, so a
+ * click is never lost to a pre-hydration race. Does not cure docs/api-gaps.md#flaky-click on its own.
+ */
+export async function clickReady(locator: Locator) {
+  await expect(locator).toHaveAttribute("data-ready", "true");
+  await locator.click();
+}
+
+/**
  * Clicks a client-side link and waits for the URL, clicking again if the first click is lost.
  * In the production build a Next.js link click right after load is sometimes dropped by the client
  * router (the RSC request returns 200 but the navigation never commits; docs/api-gaps.md#flaky-click).
@@ -129,7 +138,10 @@ export function solidPng(width: number, height: number): Buffer {
  */
 export async function clickUntilUrl(page: Page, link: Locator, url: RegExp) {
   await expect(async () => {
-    if (!url.test(page.url())) await link.click({ timeout: 3_000 });
+    if (!url.test(page.url())) {
+      await expect(link).toHaveAttribute("data-ready", "true", { timeout: 3_000 });
+      await link.click({ timeout: 3_000 });
+    }
     await expect(page).toHaveURL(url, { timeout: 3_000 });
   }).toPass({ timeout: 20_000 });
 }

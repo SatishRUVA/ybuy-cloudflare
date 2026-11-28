@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Banner } from "@/components/ui/banner";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { errorMessage, type WizardData } from "@/lib/api/schemas/owner-listing";
 
@@ -23,6 +24,7 @@ const REQUESTS: Record<Action, { url: (id: string) => string; method: string; bo
 export function ListingActions({ data }: { data: WizardData }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState<Action | null>(null);
+  const ready = useHydrated();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +74,7 @@ export function ListingActions({ data }: { data: WizardData }) {
         key={action}
         type="button"
         variant="secondary"
+        data-ready={ready ? "true" : undefined}
         disabled={busy || (action === "archive" && archiveBlock !== null)}
         onClick={() => {
           setError(null);

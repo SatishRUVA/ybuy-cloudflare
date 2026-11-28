@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { errorMessage } from "@/lib/api/schemas/owner-listing";
 import type { DashboardListingStatus } from "@/lib/dashboard/schema";
 
@@ -36,6 +37,7 @@ function actionsFor(status: DashboardListingStatus): Action[] {
 export function OwnerRowActions({ id, title, status }: { id: string; title: string; status: DashboardListingStatus }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState<Action | null>(null);
+  const ready = useHydrated();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const actions = actionsFor(status);
@@ -86,6 +88,7 @@ export function OwnerRowActions({ id, title, status }: { id: string; title: stri
               key={a}
               size="sm"
               variant="secondary"
+              data-ready={ready ? "true" : undefined}
               disabled={busy}
               aria-label={`${LABEL[a]} ${title}`}
               onClick={() => {

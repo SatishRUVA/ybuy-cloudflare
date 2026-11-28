@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, clickReady, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
 
 // Paid cancellations (Phase 9b) against the mock Supabase. The mock serves the seeded server quote;
 // the real tiers, fees and side effects are covered by supabase/tests/cancellation and owner-cancel.
@@ -60,7 +60,7 @@ test("renter cancels in tier 2 and sees the server's partial refund", async ({ p
     },
   });
   await open(page, request, "renter@example.com", { details: { [BOOKING]: detail } });
-  await page.getByTestId("cancel-open").click();
+  await clickReady(page.getByTestId("cancel-open"));
   const dialog = page.getByRole("dialog", { name: "Cancel this booking?" });
   await expect(dialog.getByTestId("cancel-tier")).toHaveText("Partial refund");
   await expect(dialog.getByTestId("cancel-refund")).toHaveText("$26.95");
@@ -83,7 +83,7 @@ test("a tier that moved on is refused and the new amount is shown", async ({ pag
     },
   });
   await open(page, request, "renter@example.com", { details: { [BOOKING]: detail } });
-  await page.getByTestId("cancel-open").click();
+  await clickReady(page.getByTestId("cancel-open"));
   const dialog = page.getByRole("dialog", { name: "Cancel this booking?" });
   await expect(dialog.getByTestId("cancel-tier")).toHaveText("Partial refund");
   await request.post(`${MOCK}/__mock/cancel/advance`, { data: { bookingId: BOOKING } });
@@ -109,7 +109,7 @@ test("owner cancel shows the fee and cancellations left, and needs a reason", as
     },
   });
   await open(page, request, "owner@example.com", {});
-  await page.getByTestId("cancel-open").click();
+  await clickReady(page.getByTestId("cancel-open"));
   const dialog = page.getByRole("dialog", { name: "Cancel this booking?" });
   await expect(dialog.getByTestId("cancel-refund")).toHaveText("$58.90");
   await expect(dialog).toContainText("$2.01 cancellation fee, taken from your next payout");
