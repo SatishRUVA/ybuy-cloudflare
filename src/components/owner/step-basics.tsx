@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Combobox } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,19 +78,14 @@ export function StepBasics({ data, config, error, saving, save }: StepProps) {
         error={local.category ?? fieldError(error, ["invalid_category"])}
       >
         {(c) => (
-          <select
+          <Combobox
             {...c}
             value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="min-h-12 w-full rounded-md border border-input bg-card px-3.5 text-body-lg text-foreground"
-          >
-            <option value="">Choose a category</option>
-            {config.categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={setCategoryId}
+            placeholder="Choose a category"
+            searchPlaceholder="Search categories"
+            options={config.categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+          />
         )}
       </FormField>
       <FormField

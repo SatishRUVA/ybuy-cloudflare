@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { fieldClasses } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { SwitchField } from "@/components/ui/switch";
 import { zipExists } from "@/lib/api/search";
 import type { SearchFilters } from "@/lib/search/filters";
@@ -205,18 +206,15 @@ export function FiltersPanel({
         <label htmlFor={`${uid}-dist`} className="text-label-lg text-foreground">
           Distance
         </label>
-        <select
+        <Select
           id={`${uid}-dist`}
-          className={cn(fieldClasses, "min-h-12")}
-          value={currentRadius}
-          onChange={(e) => set({ dist: Number(e.target.value) })}
-        >
-          {radii.map((r) => (
-            <option key={r} value={r}>
-              Within {r} {r === 1 ? "mile" : "miles"}
-            </option>
-          ))}
-        </select>
+          value={String(currentRadius)}
+          onValueChange={(v) => set({ dist: Number(v) })}
+          options={radii.map((r) => ({
+            value: String(r),
+            label: `Within ${r} ${r === 1 ? "mile" : "miles"}`,
+          }))}
+        />
         <ZipField
           zip={value.zip}
           onZip={(zip) => set({ zip, lat: undefined, lng: undefined })}

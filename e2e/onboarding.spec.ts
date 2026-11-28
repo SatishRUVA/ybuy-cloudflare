@@ -95,7 +95,8 @@ test("completes onboarding, returns to the destination and wires the mode switch
   await expect(page).toHaveURL(/\/onboarding\?next=%2Factivity$/);
 
   await fillProfile(page);
-  await page.getByLabel("I plan to use YBuy for").selectOption("both");
+  await page.getByRole("combobox", { name: "I plan to use YBuy for" }).click();
+  await page.getByRole("option", { name: "Both renting and listing" }).click();
   await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
   await saveButton(page).click();
   await expect(page).toHaveURL(/\/activity$/);

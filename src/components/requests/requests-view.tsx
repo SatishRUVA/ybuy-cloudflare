@@ -7,7 +7,9 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
-import { Input, fieldClasses } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { apiCall, errorText } from "@/lib/api/call";
@@ -73,14 +75,17 @@ function PostForm({ onPosted }: { onPosted: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Category" optional>
           {(c) => (
-            <select {...c} className={fieldClasses} value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Any</option>
-              {options.data?.categories.map((cat) => (
-                <option key={cat.slug} value={cat.slug}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+            <Combobox
+              {...c}
+              value={category}
+              onValueChange={setCategory}
+              placeholder="Any"
+              searchPlaceholder="Search categories"
+              options={[
+                { value: "", label: "Any" },
+                ...(options.data?.categories.map((cat) => ({ value: cat.slug, label: cat.name })) ?? []),
+              ]}
+            />
           )}
         </FormField>
         <FormField label="ZIP code" optional hint="Defaults to your profile ZIP.">
@@ -131,13 +136,12 @@ function ReplyForm({
       {error ? <Banner tone="error" title={error} /> : null}
       <FormField label="Your listing">
         {(c) => (
-          <select {...c} className={fieldClasses} value={listingId} onChange={(e) => setListingId(e.target.value)}>
-            {listings.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.title}
-              </option>
-            ))}
-          </select>
+          <Select
+            {...c}
+            value={listingId}
+            onValueChange={setListingId}
+            options={listings.map((l) => ({ value: l.id, label: l.title }))}
+          />
         )}
       </FormField>
       <FormField label="Message" optional>
