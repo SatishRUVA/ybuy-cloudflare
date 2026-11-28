@@ -6,6 +6,8 @@ const rpc = vi.fn();
 const getUser = vi.fn();
 const signOut = vi.fn();
 const updateUserById = vi.fn();
+const anonRpc = vi.fn();
+vi.mock("@/lib/supabase/anon", () => ({ getSupabaseAnonClient: () => ({ rpc: anonRpc }) }));
 vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: async () => ({ rpc, auth: { getUser, signOut } }),
 }));
@@ -24,13 +26,23 @@ beforeEach(() => {
   getUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
   rpc.mockResolvedValue({ data: { id: "x" }, error: null });
   updateUserById.mockResolvedValue({ error: null });
+  anonRpc.mockResolvedValue({ data: { id: "x" }, error: null });
 });
 afterEach(() => vi.clearAllMocks());
 
 describe("POST /api/support", () => {
-  it("requires a session and a valid body", async () => {
-    getUser.mockResolvedValueOnce({ data: { user: null } });
-    expect((await POST(post({ kind: "contact", topic: "a", message: "b" }))).status).toBe(401);
+  it("signed out: needs a reply email and only allows contact; rate limit maps to 429", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    expect((await POST(post({ kind: "contact", topic: "a", message: "b" }))).status).toBe(422);
+    expect((await POST(post({ kind: "problem", topic: "a", message: "b", email: "a@b.co" }))).status).toBe(422);
+    expect(anonRpc).not.toHaveBeenCalled();
+    expect((await POST(post({ kind: "contact", topic: "a", message: "b", email: "a@b.co" }))).status).toBe(200);
+    expect(anonRpc).toHaveBeenCalledWith("submit_public_support_request", expect.objectContaining({ p_email: "a@b.co" }));
+    anonRpc.mockResolvedValueOnce({ data: null, error: { message: "rate_limited" } });
+    expect((await POST(post({ kind: "contact", topic: "a", message: "b", email: "a@b.co" }))).status).toBe(429);
+  });
+
+  it("requires a valid body when signed in", async () => {
     for (const body of [{}, { kind: "x", topic: "a", message: "b" }, { kind: "contact", topic: "a", message: "" }]) {
       expect((await POST(post(body))).status).toBe(422);
     }
@@ -64,13 +76,10 @@ describe("POST /api/me/delete", () => {
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("anonymizes, then bans and renames the auth user", async () => {
+  it("anonymizes in the database without banning or calling the auth admin API", async () => {
     expect((await del(post({ confirm: "DELETE" }))).status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("delete_my_account", {});
-    expect(updateUserById).toHaveBeenCalledWith(
-      "user-1",
-      expect.objectContaining({ email: "deleted-user-1@deleted.invalid", ban_duration: "876000h" }),
-    );
+    expect(updateUserById).not.toHaveBeenCalled();
     expect(signOut).toHaveBeenCalled();
   });
 });
