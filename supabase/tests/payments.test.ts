@@ -47,8 +47,8 @@ beforeEach(async () => {
       ('${OWNER}', 'owner@example.com', now()), ('${RENTER}', 'renter@example.com', now()),
       ('${OTHER}', 'other@example.com', now());
     update public.profiles set first_name = 'Rae' where id = '${RENTER}';
-    insert into public.listings (id, owner_id, title, status, approx_area)
-      values ('${LISTING}', '${OWNER}', 'Folding tables', 'published', 'Dundee');
+    insert into public.listings (id, owner_id, title, status, approx_area, item_value_cents)
+      values ('${LISTING}', '${OWNER}', 'Folding tables', 'published', 'Dundee', 20000);
     insert into public.listing_pricing (listing_id, daily_rate_cents, quantity) values ('${LISTING}', 500, 1);
     insert into public.listing_handoff (listing_id, pickup_area, delivery_enabled)
       values ('${LISTING}', 'Near Memorial Park', false);

@@ -53,7 +53,7 @@ export function useHandoffState(bookingId: string, pollMs = 8_000) {
   });
 }
 
-type ActionArgs = { scope: "legs" | "handoff"; target: string; action: string; body?: Record<string, unknown> };
+type ActionArgs = { scope: "legs" | "handoff" | "claim"; target: string; action: string; body?: Record<string, unknown> };
 
 /** POSTs one handoff action and refreshes the state. Booking ids go through `target` for legs routes. */
 export function useHandoffAction(bookingId: string) {
@@ -63,7 +63,9 @@ export function useHandoffAction(bookingId: string) {
       const url =
         scope === "legs"
           ? `/api/bookings/${encodeURIComponent(bookingId)}/legs/${encodeURIComponent(target)}/${action}`
-          : `/api/bookings/${encodeURIComponent(bookingId)}/handoff/${action}`;
+          : scope === "claim"
+            ? `/api/bookings/${encodeURIComponent(bookingId)}/damage-claim${action === "file" ? "" : `/${action}`}`
+            : `/api/bookings/${encodeURIComponent(bookingId)}/handoff/${action}`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },

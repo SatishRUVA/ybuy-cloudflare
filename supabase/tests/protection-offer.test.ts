@@ -62,3 +62,28 @@ it("an unprotected booking has no protection terms", async () => {
   await t.as("superuser");
   expect(await t.one("select protection_terms as r from public.bookings where id = $1", [r.id])).toBeNull();
 });
+
+describe("the database refuses protection the quote wouldn't offer (9c fix)", () => {
+  it("item value at the deductible: create_booking raises protection_unavailable; one cent above books", async () => {
+    await t.db.query("update public.listings set item_value_cents = 5000 where id = $1", [LISTING]);
+    await expect(book(t)).rejects.toThrow(/protection_unavailable/);
+    await t.as("superuser");
+    await t.db.query("update public.listings set item_value_cents = 5001 where id = $1", [LISTING]);
+    expect(await book(t)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("kill switch off: refused with protection, allowed without", async () => {
+    await t.db.query("update public.platform_config set protection_offered = false");
+    await expect(book(t)).rejects.toThrow(/protection_unavailable/);
+    await t.as("superuser");
+    expect(await book(t, { amounts: { protectionCents: 0, totalCents: 1177 } })).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("existing protected bookings are untouched when the switch is flipped later", async () => {
+    const id = await book(t);
+    await t.as("superuser");
+    await t.db.query("update public.platform_config set protection_offered = false");
+    await t.db.query("update public.bookings set status = 'cancelled' where id = $1", [id]);
+    expect(await t.one("select protection_cents as r from public.bookings where id = $1", [id])).toBe(100);
+  });
+});

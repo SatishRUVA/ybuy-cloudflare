@@ -24,7 +24,7 @@ export function PhotoField({
   busy: boolean;
   problem: string | null;
   max: number;
-  onAdd: (files: FileList | null) => void;
+  onAdd: (files: File[] | null) => void;
   onRemove: (path: string) => void;
   className?: string;
 }) {
@@ -65,7 +65,8 @@ export function PhotoField({
             aria-labelledby={id}
             disabled={busy}
             onChange={(e) => {
-              onAdd(e.target.files);
+              // Copy first: a FileList is live and is emptied by the value reset below.
+              onAdd(e.target.files ? Array.from(e.target.files) : null);
               e.target.value = "";
             }}
           />

@@ -108,3 +108,32 @@ it("owner missed the return: never overdue, renter picks a later window, days st
     true,
   );
 });
+
+describe("early return refund hook (9c)", () => {
+  const returnOnDay = async (enabled: boolean) => {
+    const id = await book(t);
+    await confirm(t, id);
+    await t.as("superuser");
+    await t.db.query("update public.platform_config set early_return_refund_enabled = $1", [enabled]);
+    // Returned on the start date: the second (last) day is unused.
+    await t.db.query("select public.record_early_return($1, (select start_date::timestamp at time zone 'UTC' + interval '12 hours' from public.bookings where id = $1))", [id]);
+    return id;
+  };
+  const refunds = (id: string) =>
+    t.db
+      .query<{ reason: string; owner_cents: number; rental: number; has_tax: boolean }>(
+        "select reason, owner_cents, (parts ->> 'rental')::int as rental, parts ? 'tax' as has_tax from public.payment_refunds where booking_id = $1",
+        [id],
+      )
+      .then((r) => r.rows);
+
+  it("flag off: no refund for unused days", async () => {
+    expect(await refunds(await returnOnDay(false))).toEqual([]);
+  });
+
+  it("flag on: unused days of the rental refunded with their tax, taken from the owner share", async () => {
+    expect(await refunds(await returnOnDay(true))).toEqual([
+      { reason: "early_return", owner_cents: 500, rental: 500, has_tax: true },
+    ]);
+  });
+});

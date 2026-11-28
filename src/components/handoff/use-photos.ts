@@ -21,7 +21,7 @@ const LIMITS = { maxBytes: 3_000_000, minEdgePx: 200, acceptedTypes: ["image/jpe
  * Handoff photos: compressed in the browser, uploaded to `handoff-photos/<booking>/<id>.webp`
  * (only the two parties can read or write that folder) and passed to the server by path.
  */
-export function usePhotos(bookingId: string, max: number) {
+export function usePhotos(bookingId: string, max: number, bucket: "handoff-photos" | "claim-evidence" = "handoff-photos") {
   const [photos, setPhotos] = useState<HandoffPhoto[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function usePhotos(bookingId: string, max: number) {
   );
 
   const add = useCallback(
-    async (files: FileList | null) => {
+    async (files: ArrayLike<File> | null) => {
       if (!files || files.length === 0) return;
       setProblem(null);
       setBusy(true);
@@ -48,7 +48,7 @@ export function usePhotos(bookingId: string, max: number) {
           const blob = await prepareListingPhoto(file, LIMITS, 1600);
           const path = `${bookingId}/${crypto.randomUUID()}.${blob.type === "image/jpeg" ? "jpg" : "webp"}`;
           const { error } = await supabase.storage
-            .from("handoff-photos")
+            .from(bucket)
             .upload(path, blob, { contentType: blob.type, cacheControl: "3600", upsert: false });
           if (error) throw new Error("upload");
           const preview = URL.createObjectURL(blob);
@@ -63,7 +63,7 @@ export function usePhotos(bookingId: string, max: number) {
         setBusy(false);
       }
     },
-    [bookingId, max, photos.length],
+    [bookingId, max, photos.length, bucket],
   );
 
   const remove = useCallback((path: string) => setPhotos((cur) => cur.filter((p) => p.path !== path)), []);

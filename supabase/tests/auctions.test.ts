@@ -42,8 +42,8 @@ beforeEach(async () => {
       ('${NEWBIE}', 'new@example.com', now());
     update public.profiles set first_name = 'Pat', last_name = 'Lee', city = 'Dundee',
       postal_code = '60118', accepted_terms_version = '2026-11' where id <> '${NEWBIE}';
-    insert into public.listings (id, owner_id, title, status, approx_area, bidding_enabled)
-      values ('${LISTING}', '${OWNER}', 'Folding tables', 'published', 'Dundee', true);
+    insert into public.listings (id, owner_id, title, status, approx_area, bidding_enabled, item_value_cents)
+      values ('${LISTING}', '${OWNER}', 'Folding tables', 'published', 'Dundee', true, 20000);
     insert into public.listing_pricing (listing_id, daily_rate_cents, quantity) values ('${LISTING}', 500, 1);
     insert into public.listing_handoff (listing_id, pickup_area, delivery_enabled)
       values ('${LISTING}', 'Near Memorial Park', false);

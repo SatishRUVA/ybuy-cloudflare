@@ -7,6 +7,8 @@ export const OWNER = "00000000-0000-4000-8000-00000000000a";
 export const RENTER = "00000000-0000-4000-8000-00000000000b";
 export const OTHER = "00000000-0000-4000-8000-00000000000c";
 export const LISTING = "40000000-0000-4000-8000-000000000001";
+/** Declared item value: above the default deductible, so the protection in AMOUNTS may be sold. */
+export const ITEM_VALUE_CENTS = 20000;
 export const AMOUNTS = {
   rentalCents: 1000,
   discountCents: 0,
@@ -59,8 +61,8 @@ export async function openDb(snapshot: File | Blob): Promise<Db> {
     insert into auth.users (id, email, email_confirmed_at) values
       ('${OWNER}', 'owner@example.com', now()), ('${RENTER}', 'renter@example.com', now()),
       ('${OTHER}', 'other@example.com', now());
-    insert into public.listings (id, owner_id, title, status, approx_area, timezone)
-      values ('${LISTING}', '${OWNER}', 'Party tent', 'published', 'Dundee', 'UTC');
+    insert into public.listings (id, owner_id, title, status, approx_area, timezone, item_value_cents)
+      values ('${LISTING}', '${OWNER}', 'Party tent', 'published', 'Dundee', 'UTC', ${ITEM_VALUE_CENTS});
     insert into public.listing_pricing (listing_id, daily_rate_cents, quantity) values ('${LISTING}', 500, 2);
     insert into public.listing_handoff (listing_id, pickup_area, delivery_enabled)
       values ('${LISTING}', 'Near the park', false);
@@ -99,7 +101,14 @@ export function isoDate(days: number): string {
 /** pending_payment booking with pickup/return windows (service role). */
 export async function book(
   t: Db,
-  opts: { start?: number; end?: number; pickup?: string | null; ret?: string | null; renter?: string } = {},
+  opts: {
+    start?: number;
+    end?: number;
+    pickup?: string | null;
+    ret?: string | null;
+    renter?: string;
+    amounts?: Partial<typeof AMOUNTS>;
+  } = {},
 ) {
   const start = opts.start ?? 3;
   const end = opts.end ?? 5;
@@ -113,7 +122,7 @@ export async function book(
       LISTING,
       isoDate(start),
       isoDate(end),
-      JSON.stringify(AMOUNTS),
+      JSON.stringify({ ...AMOUNTS, ...opts.amounts }),
       opts.pickup === undefined ? slot(start, 9) : opts.pickup,
       opts.ret === undefined ? slot(end, 10) : opts.ret,
     ],

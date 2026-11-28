@@ -132,6 +132,12 @@ describe("get_quote_inputs", () => {
       protectionRateBps: 1000,
       protectionCoverageCents: 15000,
       bookingHoldMinutes: 35,
+      serviceFeeMinCents: 150,
+      protectionOffered: true,
+      protectionPricingMode: "rental_bps",
+      protectionItemValueBps: 300,
+      protectionMinCents: 500,
+      damageWaiverDeductibleCents: 5000,
     });
     const { rows } = await db.query(
       "select min_listing_photos, max_listing_photos, max_photo_bytes, min_photo_edge_px, max_delivery_fee_cents from public.platform_config",

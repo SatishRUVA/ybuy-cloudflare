@@ -80,11 +80,6 @@ export const BOOKING_ACTIONS: Record<string, Action> = {
   },
   installation: { fn: "confirm_installation", body: z.strictObject({}), args: (t) => ({ target: t }) },
   "complete-review": { fn: "complete_owner_review", body: z.strictObject({}), args: (t) => ({ target: t }) },
-  damage: {
-    fn: "report_damage",
-    body: z.strictObject({ note: z.string().trim().min(1).max(2000), photos: z.array(z.string().min(1)).max(20) }),
-    args: (t, b: { note: string; photos: string[] }) => ({ target: t, p_note: b.note, p_photos: b.photos }),
-  },
   overdue: {
     fn: "report_overdue",
     body: z.strictObject({ note: Note, photos: Photos }),
@@ -103,6 +98,63 @@ export const BOOKING_ACTIONS: Record<string, Action> = {
     fn: "respond_reschedule",
     body: z.strictObject({ proposalId: z.uuid(), accept: z.boolean() }),
     args: (_t, b: { proposalId: string; accept: boolean }) => ({ p_proposal: b.proposalId, p_accept: b.accept }),
+  },
+};
+
+const LossKind = z.enum(["repair", "replacement"]);
+
+/**
+ * POST /api/bookings/:id/damage-claim (file) and /damage-claim/:action — `target` is the booking
+ * id (one claim per booking). Caps, windows and who may act are checked by the database.
+ */
+export const CLAIM_ACTIONS: Record<string, Action> = {
+  file: {
+    fn: "file_damage_claim",
+    body: z.strictObject({
+      amountCents: z.number().int().positive().max(100_000_000),
+      description: z.string().trim().min(1).max(2000),
+      photos: z.array(z.string().min(1).max(300)).max(20),
+      lossKind: LossKind.optional(),
+    }),
+    args: (t, b: { amountCents: number; description: string; photos: string[]; lossKind?: string }) => ({
+      target: t,
+      p_amount: b.amountCents,
+      p_description: b.description,
+      p_photos: b.photos,
+      p_loss_kind: b.lossKind ?? null,
+    }),
+  },
+  respond: {
+    fn: "respond_damage_claim",
+    body: z.strictObject({ response: z.enum(["accept", "dispute"]), note: Note }),
+    args: (t, b: { response: string; note?: string }) => ({ target: t, p_response: b.response, p_note: b.note ?? null }),
+  },
+  withdraw: { fn: "withdraw_damage_claim", body: z.strictObject({}), args: (t) => ({ target: t }) },
+  evidence: {
+    fn: "add_damage_claim_evidence",
+    body: z
+      .strictObject({
+        kind: z.enum(["repair_quote", "invoice", "receipt", "comparable_listing"]),
+        path: z.string().min(1).max(300).optional(),
+        url: z.url({ protocol: /^https$/ }).max(2000).optional(),
+        amountCents: z.number().int().min(0).max(100_000_000).optional(),
+        note: z.string().trim().max(500).optional(),
+      })
+      .refine((v) => (v.path === undefined) !== (v.url === undefined))
+      .refine((v) => v.kind !== "comparable_listing" || v.url !== undefined),
+    args: (t, b: { kind: string; path?: string; url?: string; amountCents?: number; note?: string }) => ({
+      target: t,
+      p_kind: b.kind,
+      p_path: b.path ?? null,
+      p_url: b.url ?? null,
+      p_amount: b.amountCents ?? null,
+      p_note: b.note ?? null,
+    }),
+  },
+  note: {
+    fn: "damage_claim_renter_note",
+    body: z.strictObject({ note: z.string().trim().min(1).max(2000) }),
+    args: (t, b: { note: string }) => ({ target: t, p_note: b.note }),
   },
 };
 
@@ -146,6 +198,14 @@ const MESSAGES: Record<string, string> = {
   message_not_found: "We couldn't find that message.",
   own_message: "You can't report your own message.",
   critical_locked: "This alert can't be turned off.",
+  claim_exists: "A damage claim was already filed for this booking.",
+  claim_not_found: "There's no damage claim for this booking.",
+  claim_closed: "This claim can't be changed any more.",
+  claim_too_small: "The amount is below the smallest claim.",
+  claim_above_max: "The amount is above the most you can claim for this booking.",
+  loss_kind_required: "Say whether it needs a repair or a replacement.",
+  response_window_closed: "The time to respond has passed.",
+  evidence_required: "Add a repair quote, invoice, receipt or comparable listing first.",
 };
 
 const STATUS: Record<string, number> = {
@@ -162,6 +222,10 @@ const STATUS: Record<string, number> = {
   stale: 409,
   rate_limited: 429,
   message_not_found: 404,
+  claim_not_found: 404,
+  claim_exists: 409,
+  claim_closed: 409,
+  response_window_closed: 409,
 };
 
 export class HandoffError extends Error {
