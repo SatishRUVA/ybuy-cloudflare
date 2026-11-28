@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { readFileSync } from "node:fs";
 import { CATEGORIES, buildListings } from "./data.mjs";
+import { seedAvatars, seedListingPhotos } from "./images.mjs";
 
 const { accounts } = JSON.parse(readFileSync(new URL("./test-users.json", import.meta.url), "utf8"));
 const env = process.env;
@@ -174,9 +175,17 @@ for (const r of plan) {
   ok(await db.from("listing_pricing").upsert(r.pricing), `pricing ${id}`);
   ok(await db.from("listing_discount_tiers").upsert(r.discounts), `discounts ${id}`);
   ok(await db.from("listing_handoff").upsert(r.handoff), `handoff ${id}`);
-  ok(await db.from("listing_photos").upsert(r.photos, { onConflict: "listing_id,position" }), `photos ${id}`);
 }
 log(`Listings: ${plan.length} upserted.`);
+
+// Real images: listing photos (Pexels, credits in docs/test-image-credits.md) and initials avatars.
+const indexById = new Map(rows.map((r, i) => [r.listing.id, i]));
+await seedListingPhotos(
+  db,
+  plan.map((r) => ({ index: indexById.get(r.listing.id), listing: { id: r.listing.id, owner_id: r.listing.owner_id, title: r.listing.title } })),
+  log,
+);
+await seedAvatars(db, Object.values(users), log);
 
 // ---- Sessions (for acting as a user) -------------------------------------------------------
 const sessions = {};
