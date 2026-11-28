@@ -84,16 +84,18 @@ for (const a of accounts.filter((x) => x.role === "owner")) {
   if (!acct) {
     let created;
     try {
-      created = await stripe.accounts.create(
-      {
-        type: "express",
-        country: "US",
-        email: a.email,
-        capabilities: { transfers: { requested: true } },
-        metadata: { owner_id: u.id },
-      },
-      { idempotencyKey: `connect-account:${u.id}` },
-    );
+      created = await stripe.v2.core.accounts.create(
+        {
+          contact_email: a.email,
+          display_name: `${a.first} ${a.last}`,
+          dashboard: "express",
+          identity: { country: "us" },
+          defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+          configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+          metadata: { owner_id: u.id },
+        },
+        { idempotencyKey: `connect-account:${u.id}` },
+      );
     } catch (err) {
       connectErrors.add(String(err.message).slice(0, 160));
       u.payoutsEnabled = false;

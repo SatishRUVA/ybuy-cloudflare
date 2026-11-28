@@ -44,5 +44,7 @@ push and seed again. Stripe test objects can be cleared in the Stripe dashboard 
 | Ben Sorensen (renter 5) | New account, first booking |
 
 ## Known limits
-- Stripe rejects v1 Express account creation for this Stripe account ("use /v2/core/accounts"), the
-  same call the app makes in `ensureConnectAccount`. Owners therefore have no Connect account yet.
+- Connect accounts are created with Accounts v2 (recipient, Express dashboard); reads and onboarding
+  links still use the v1 endpoints, which work on v2 accounts. Moving webhooks to v2 thin events is not done.
+- Stripe's hosted Checkout may block headless browsers, so payments are paid by hand (see Seed).
+- Renter 2's first booking can sit in a lapsed hold; the next seed run replaces it.

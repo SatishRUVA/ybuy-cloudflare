@@ -53,7 +53,7 @@ export async function getPayoutAccount(db: RpcClient, ownerId: string): Promise<
 }
 
 /**
- * Returns the owner's Express account, creating it once. The Stripe idempotency key is per
+ * Returns the owner's connected account (Accounts v2, Express dashboard), creating it once. The Stripe idempotency key is per
  * owner, so a retry after a failed DB write gets the same account back; record_payout_account
  * keeps the first account stored.
  */
@@ -63,12 +63,19 @@ export async function ensureConnectAccount(
 ): Promise<{ account: PayoutAccount; created: boolean }> {
   const existing = await getPayoutAccount(deps.db, owner.id);
   if (existing) return { account: existing, created: false };
-  const acct = await deps.stripe.accounts.create(
+  // Accounts v2: a recipient that receives transfers (separate charges and transfers), Express
+  // dashboard, platform owns fees and negative balances. Later reads and account links stay on v1,
+  // which works with v2-created accounts.
+  const acct = await deps.stripe.v2.core.accounts.create(
     {
-      type: "express",
-      country: "US",
-      ...(owner.email ? { email: owner.email } : {}),
-      capabilities: { transfers: { requested: true } },
+      ...(owner.email ? { contact_email: owner.email } : {}),
+      display_name: owner.email ?? `YBuy owner ${owner.id.slice(0, 8)}`,
+      dashboard: "express",
+      identity: { country: "us" },
+      defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+      configuration: {
+        recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+      },
       metadata: { owner_id: owner.id },
     },
     { idempotencyKey: `connect-account:${owner.id}` },
