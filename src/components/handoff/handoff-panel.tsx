@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, ShieldCheck, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Countdown } from "@/components/auction/countdown";
 import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
@@ -14,6 +15,7 @@ import type { HandoffState } from "@/lib/handoff/types";
 import { useHandoffAction, useHandoffState, usePickupSlots } from "@/lib/queries/use-handoff";
 import { formatCents } from "@/lib/search/format";
 import { ConditionGallery } from "./condition-gallery";
+import { ChargesNote, DamageClaimCard, DamageClaimForm } from "./damage-claim";
 import { LegCard } from "./leg-card";
 import { ReportForm, errorMessage } from "./report-form";
 import { WindowDialog } from "./window-dialog";
@@ -97,6 +99,14 @@ function HoldNote({ state }: { state: HandoffState }) {
       <span>
         {text}
         {h.renewalFailedAt ? " Renewing the hold failed, so either of you can ask for an early return." : ""}
+        {h.status === "requires_action" && state.role === "renter" ? (
+          <>
+            {" "}
+            <Link className="underline" href={`/bookings/${state.bookingId}/confirm/hold`}>
+              Confirm the hold
+            </Link>
+          </>
+        ) : null}
       </span>
     </p>
   );
@@ -132,7 +142,7 @@ function StatusBanner({ state }: { state: HandoffState }) {
           description={
             state.role === "renter"
               ? "Return the item as soon as you can. Use the return window below, or propose a new time."
-              : "You can report the late return below. Late fees aren't charged automatically yet."
+              : "You can report the late return below. A late fee is worked out when the item comes back."
           }
         />
       );
@@ -140,7 +150,7 @@ function StatusBanner({ state }: { state: HandoffState }) {
       return <Banner tone="success" title="This rental is complete" />;
     case "owner_review":
       return state.damageReportedAt ? (
-        <Banner tone="warning" title="Damage was reported" description="The security hold stays in place while this is reviewed." />
+        <Banner tone="warning" title="A damage claim is open" description="The security hold stays in place until the claim is settled." />
       ) : state.role === "owner" ? (
         <Banner tone="info" title="Check the item" description="Mark it OK, or report damage before the review window closes." />
       ) : (
@@ -266,7 +276,7 @@ export function HandoffPanel(props: Props) {
           {state.reviewEndsAt ? (
             <p className="text-body-md text-muted-foreground">
               Review window closes in <Countdown targetIso={state.reviewEndsAt} offsetMs={offsetMs} className="font-mono text-foreground" />.
-              With no report, the rental completes and the hold is released.
+              With no claim, the rental completes and the hold is released (less any late fee).
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -280,14 +290,17 @@ export function HandoffPanel(props: Props) {
                 Add return photos
               </Button>
             ) : null}
-            {can("report_damage") ? (
+            {can("report_damage") && state.claimLimits ? (
               <Button variant="destructive" onClick={() => setDialog("damage")}>
-                Report damage
+                File a damage claim
               </Button>
             ) : null}
           </div>
         </section>
       ) : null}
+
+      <DamageClaimCard state={state} offsetMs={offsetMs} />
+      <ChargesNote state={state} />
 
       <div className="flex flex-wrap gap-2">
         {can("report_overdue") ? (
@@ -323,20 +336,9 @@ export function HandoffPanel(props: Props) {
         </DialogContent>
       </Dialog>
       <Dialog open={dialog === "damage"} onOpenChange={(o) => !o && !action.isPending && close()}>
-        <DialogContent title="Report damage" description="The security hold stays in place while this is reviewed.">
-          {dialog === "damage" ? (
-            <ReportForm
-              bookingId={bookingId}
-              limits={limits}
-              minPhotos={Math.max(limits.min, 1)}
-              noteRequired
-              tone="destructive"
-              submitLabel="Report damage"
-              pending={action.isPending}
-              error={action.error}
-              onSubmit={(b) => post("damage", { note: b.note, photos: b.photos }, close)}
-              onCancel={close}
-            />
+        <DialogContent title="File a damage claim" description="The security hold stays in place while the claim is open.">
+          {dialog === "damage" && state.claimLimits ? (
+            <DamageClaimForm bookingId={bookingId} limits={state.claimLimits} photoLimits={limits} onDone={close} onCancel={close} />
           ) : null}
         </DialogContent>
       </Dialog>
@@ -357,7 +359,7 @@ export function HandoffPanel(props: Props) {
         </DialogContent>
       </Dialog>
       <Dialog open={dialog === "overdue"} onOpenChange={(o) => !o && !action.isPending && close()}>
-        <DialogContent title="Report a late return" description="The renter is reminded. Late fees aren't charged automatically yet.">
+        <DialogContent title="Report a late return" description="The renter is reminded. The late fee is worked out when the item comes back.">
           {dialog === "overdue" ? (
             <ReportForm
               bookingId={bookingId}

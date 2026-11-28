@@ -65,13 +65,17 @@ async function rpc<T>(db: RpcClient, fn: string, args: Record<string, unknown>, 
   return schema.parse(data);
 }
 
-const errorIntent = (err: unknown): Stripe.PaymentIntent | null => {
+export const errorIntent = (err: unknown): Stripe.PaymentIntent | null => {
   if (typeof err !== "object" || err === null) return null;
   const raw = (err as { raw?: { payment_intent?: Stripe.PaymentIntent } }).raw;
   return raw?.payment_intent ?? (err as { payment_intent?: Stripe.PaymentIntent }).payment_intent ?? null;
 };
 
-async function savedPaymentMethod(deps: HoldDeps, claim: HoldClaim): Promise<string | null> {
+/** The card saved at checkout (the checkout PaymentIntent's payment method). */
+export async function savedPaymentMethod(
+  deps: Pick<HoldDeps, "stripe">,
+  claim: { checkoutPaymentIntentId: string | null },
+): Promise<string | null> {
   if (!claim.checkoutPaymentIntentId) return null;
   const pi = await deps.stripe.paymentIntents.retrieve(claim.checkoutPaymentIntentId);
   return typeof pi.payment_method === "string" ? pi.payment_method : (pi.payment_method?.id ?? null);

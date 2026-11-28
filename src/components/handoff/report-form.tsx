@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -33,6 +33,8 @@ export function ReportForm({
   error,
   onSubmit,
   onCancel,
+  children,
+  validate,
 }: {
   bookingId: string;
   limits: { min: number; max: number };
@@ -48,12 +50,18 @@ export function ReportForm({
   error: unknown;
   onSubmit: (body: { note?: string; photos: string[] }) => void;
   onCancel?: () => void;
+  /** Extra fields above the note (e.g. the claim amount). */
+  children?: ReactNode;
+  /** Extra check before submitting; returns a message to show, or null. */
+  validate?: () => string | null;
 }) {
   const { photos, busy, problem, add, remove } = usePhotos(bookingId, limits.max);
   const [note, setNote] = useState("");
   const [local, setLocal] = useState<string | null>(null);
 
   function submit() {
+    const extra = validate?.() ?? null;
+    if (extra) return setLocal(extra);
     if (noteRequired && note.trim().length === 0) return setLocal("Describe what happened.");
     if (photos.length < minPhotos) return setLocal(`Add at least ${minPhotos} photo${minPhotos === 1 ? "" : "s"}.`);
     setLocal(null);
@@ -69,6 +77,7 @@ export function ReportForm({
         submit();
       }}
     >
+      {children}
       <FormField label={noteLabel} hint={noteHint} optional={!noteRequired}>
         {(c) => <Textarea {...c} rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />}
       </FormField>

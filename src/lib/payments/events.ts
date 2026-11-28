@@ -89,14 +89,17 @@ export function stripeEventArgs(event: Stripe.Event): Record<string, unknown> | 
   };
 }
 
-/** Phase 9a: transfers, charge fees and refunds (apply_stripe_money_event). */
+/** Phase 9a/9c: transfers, charge fees, refunds and fee charges (apply_stripe_money_event). */
 const MONEY_EVENTS = new Set([
   "transfer.created",
   "transfer.updated",
   "transfer.reversed",
   "charge.succeeded",
   "charge.updated",
+  "charge.captured",
   "charge.refunded",
+  // Phase 9c: an off-session fee charge the renter confirmed, or a hold capture.
+  "payment_intent.succeeded",
   "refund.created",
   "refund.updated",
   "refund.failed",
@@ -109,6 +112,15 @@ export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Pro
   if (event.type.startsWith("transfer.")) {
     const tr = event.data.object as Stripe.Transfer;
     return { id: tr.id, amount: tr.amount, amount_reversed: tr.amount_reversed, metadata: tr.metadata ?? {} };
+  }
+  if (event.type === "payment_intent.succeeded") {
+    const pi = event.data.object as Stripe.PaymentIntent;
+    return {
+      id: pi.id,
+      latest_charge: idOf(pi.latest_charge),
+      amount_received: pi.amount_received,
+      metadata: pi.metadata ?? {},
+    };
   }
   if (event.type.startsWith("refund.")) {
     const r = event.data.object as Stripe.Refund;

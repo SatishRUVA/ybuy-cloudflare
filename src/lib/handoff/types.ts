@@ -70,6 +70,10 @@ export type HandoffState = {
   } | null;
   actions: BookingAction[];
   legs: HandoffLeg[];
+  /** Phase 9c: the damage claim (if any), the owner's claim limits while they can file, fee charges. */
+  damageClaim?: DamageClaim | null;
+  claimLimits?: ClaimLimits | null;
+  charges?: BookingCharge[];
   /** Added by GET /api/bookings/:id/handoff from platform_config. */
   photoLimits?: { min: number; max: number };
   clock?: { serverNow: string };
@@ -77,3 +81,59 @@ export type HandoffState = {
 
 export type PinResult = { pin: string; expiresAt: string; attemptsLeft: number };
 export type VerifyResult = { ok: true; state: HandoffState } | { ok: false; error: string; attemptsLeft?: number };
+
+export type ClaimLimits = {
+  minCents: number;
+  maxCents: number;
+  autoMaxCents: number;
+  itemValueCents: number;
+  protected: boolean;
+  deductibleCents: number | null;
+  coverageCents: number | null;
+  responseHours: number;
+};
+
+export type ClaimEvidence = {
+  id: string;
+  kind: "repair_quote" | "invoice" | "receipt" | "comparable_listing";
+  path: string | null;
+  url: string | null;
+  amountCents: number | null;
+  note: string | null;
+  createdAt: string;
+};
+
+export type DamageClaim = {
+  id: string;
+  status: "open" | "accepted" | "disputed" | "expired" | "manual_review" | "withdrawn" | "resolved";
+  amountCents: number;
+  maxCents: number;
+  itemValueCents: number;
+  protected: boolean;
+  deductibleCents: number | null;
+  renterCents: number;
+  waiverCents: number;
+  payableCents: number | null;
+  needsEvidence: boolean;
+  lossKind: "repair" | "replacement" | null;
+  description: string;
+  respondBy: string;
+  respondedAt: string | null;
+  renterResponse: "accept" | "dispute" | null;
+  renterNote: string | null;
+  settledAt: string | null;
+  photos: string[];
+  evidence: ClaimEvidence[];
+  actions: Array<"respond" | "withdraw" | "add_evidence" | "add_note">;
+};
+
+export type BookingCharge = {
+  id: string;
+  kind: "late_fee" | "damage";
+  amountCents: number;
+  fromHoldCents: number;
+  cardCents: number;
+  status: "pending" | "captured" | "succeeded" | "requires_action" | "failed" | "moved_to_balance" | "waived";
+  lateDays: number | null;
+  needsAction: boolean;
+};

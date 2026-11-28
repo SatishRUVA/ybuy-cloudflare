@@ -254,7 +254,7 @@ describe("POST /api/stripe/webhook: deposit holds (Phase 8a)", () => {
     }
     expect(rpc.mock.calls.filter((c) => c[0] === "apply_stripe_event")).toHaveLength(3);
     rpc.mockClear();
-    const res = await deliver(holdEvent("evt_h9", "payment_intent.succeeded"));
+    const res = await deliver(holdEvent("evt_h9", "payment_intent.created"));
     expect(res.json.outcome).toBe("ignored");
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -292,6 +292,54 @@ describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
       p_created: new Date(1_800_000_000_000).toISOString(),
       p_object: { id: "tr_1", amount: 1000, amount_reversed: 400, metadata: { owner_transfer_id: "x" } },
     });
+  });
+
+  it("payment_intent.succeeded (a confirmed fee charge or a capture) passes the intent, its charge and metadata", async () => {
+    money({ outcome: "succeeded", bookingId: BOOKING });
+    const res = await deliver(
+      ev("evt_pi_ok", "payment_intent.succeeded", {
+        id: "pi_fee",
+        object: "payment_intent",
+        latest_charge: "ch_fee",
+        amount_received: 1200,
+        metadata: { booking_id: BOOKING, booking_charge_id: "c1" },
+      }),
+    );
+    expect(res.json).toEqual({ received: true, outcome: "succeeded" });
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_stripe_money_event",
+      expect.objectContaining({
+        p_type: "payment_intent.succeeded",
+        p_object: {
+          id: "pi_fee",
+          latest_charge: "ch_fee",
+          amount_received: 1200,
+          metadata: { booking_id: BOOKING, booking_charge_id: "c1" },
+        },
+      }),
+    );
+  });
+
+  it("charge.captured (hold capture) carries the fee like charge.updated", async () => {
+    money({ outcome: "recorded", bookingId: BOOKING });
+    btRetrieve.mockResolvedValue({ id: "txn_2", fee: 45 } as Stripe.Response<Stripe.BalanceTransaction>);
+    await deliver(
+      ev("evt_cap", "charge.captured", {
+        id: "ch_cap",
+        object: "charge",
+        amount: 5000,
+        amount_refunded: 0,
+        payment_intent: "pi_hold",
+        balance_transaction: "txn_2",
+      }),
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_stripe_money_event",
+      expect.objectContaining({
+        p_type: "charge.captured",
+        p_object: { id: "ch_cap", payment_intent: "pi_hold", amount: 5000, amount_refunded: 0, fee_cents: 45 },
+      }),
+    );
   });
 
   it("charge.updated reads the fee from the balance transaction", async () => {

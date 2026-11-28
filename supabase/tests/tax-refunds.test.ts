@@ -69,3 +69,63 @@ it("no-show refunds use the snapshot, not today's rate", async () => {
   await t.db.query("update public.platform_config set tax_rate_bps = 2000");
   expect(await noShowTax()).toBe(7);
 });
+
+describe("every refund records its tax (9c fix)", () => {
+  const refundRows = (id: string) =>
+    t
+      .db.query<{ reason: string; amount_cents: number; tax: number }>(
+        "select reason, amount_cents, (parts ->> 'tax')::int as tax from public.payment_refunds where booking_id = $1 order by created_at",
+        [id],
+      )
+      .then((r) => r.rows);
+  const noShow = (id: string, party: "renter" | "owner") =>
+    t.db.query("select public.booking_mark_no_show(b, $2, null) from public.bookings b where b.id = $1", [id, party]);
+
+  it("renter no-show: the tax on the refunded protection", async () => {
+    const id = await book(t);
+    await confirm(t, id);
+    await noShow(id, "renter");
+    expect(await refundRows(id)).toEqual([{ reason: "renter_no_show", amount_cents: 107, tax: 7 }]);
+  });
+
+  it("owner no-show: all of the tax", async () => {
+    const id = await book(t);
+    await confirm(t, id);
+    await noShow(id, "owner");
+    expect(await refundRows(id)).toEqual([{ reason: "owner_no_show", amount_cents: 1277, tax: 77 }]);
+  });
+
+  it("owner missed the return: the delivery part and its tax", async () => {
+    const id = await book(t);
+    await confirm(t, id);
+    expect(
+      await t.one("select public.owner_missed_return_parts(b, 107) as r from public.bookings b where b.id = $1", [id]),
+    ).toEqual({ delivery: 0, tax: 107 });
+  });
+
+  it("rows inserted without a tax part get one: full refund all of it, partial its share, capped", async () => {
+    const id = await book(t);
+    await confirm(t, id);
+    const pi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+    await t.db.query(
+      "insert into public.payment_refunds (payment_intent_id, booking_id, amount_cents, reason) values ($1, $2, 640, 'dashboard_a')",
+      [pi, id],
+    );
+    // 77 x 640 / 1277 = 38.6 -> 39
+    expect((await refundRows(id))[0]!.tax).toBe(39);
+    await t.db.query(
+      "insert into public.payment_refunds (payment_intent_id, booking_id, amount_cents, reason) values ($1, $2, 637, 'dashboard_b')",
+      [pi, id],
+    );
+    const rows = await refundRows(id);
+    expect(rows.reduce((s, r) => s + r.tax, 0)).toBeLessThanOrEqual(77);
+    expect(rows[1]!.tax).toBe(38);
+  });
+
+  it("the cap counts no-show refunds: nothing is left for a later cancellation-style refund", async () => {
+    const id = await book(t);
+    await confirm(t, id);
+    await noShow(id, "owner");
+    expect(await taxFor(id, { rental: 1000, service_fee: 100, protection: 100 })).toBe(0);
+  });
+});

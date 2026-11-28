@@ -183,7 +183,7 @@ it("damage keeps the booking in review past the window", async () => {
     [`${id}/dent.webp`, OWNER],
   );
   await t.as("authenticated", OWNER);
-  await t.db.query("select public.report_damage($1, 'Dent on the frame', $2)", [id, [`${id}/dent.webp`]]);
+  await t.db.query("select public.file_damage_claim($1, 2000, 'Dent on the frame', $2)", [id, [`${id}/dent.webp`]]);
   await t.as("superuser");
   await t.db.query("update public.bookings set review_ends_at = now() - interval '1 minute' where id = $1", [id]);
   await t.as("service_role");

@@ -4,7 +4,7 @@
 // server-side OAuth callback, without a Supabase project or a real Google/Facebook round-trip.
 // Test-only control routes live under /__mock/*. Never used outside e2e.
 import { createServer } from "node:http";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 55321);
 const SERVICE_KEY = process.env.MOCK_SERVICE_ROLE_KEY ?? "mock-service-role-key";
@@ -1479,6 +1479,45 @@ const server = createServer(async (req, res) => {
       if (b.leg) Object.assign(cur.legs.find((l) => l.leg === b.leg.leg) ?? {}, b.leg.patch);
       return json(res, 200, cur);
     }
+    // Phase 9c damage claims: stand-ins (caps, windows, split and settlement are covered by
+    // supabase/tests/damage-claims.test.ts and damage-waiver.test.ts).
+    const claimRpc = /^\/rest\/v1\/rpc\/(file_damage_claim|respond_damage_claim|withdraw_damage_claim)$/.exec(p);
+    if (claimRpc) {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const st = state.handoff.get(a.target);
+      if (!st) return json(res, 400, pgError("booking_not_found"));
+      const now = new Date().toISOString();
+      if (claimRpc[1] === "file_damage_claim") {
+        const lim = st.claimLimits;
+        if (!lim) return json(res, 400, pgError("not_allowed"));
+        if (a.p_amount > lim.maxCents) return json(res, 400, pgError("claim_above_max"));
+        const renterCents = lim.protected ? Math.min(a.p_amount, lim.deductibleCents) : a.p_amount;
+        st.damageReportedAt = now;
+        st.actions = st.actions.filter((x) => !["complete_review", "report_damage", "return_review"].includes(x));
+        st.claimLimits = null;
+        st.damageClaim = {
+          id: randomUUID(), status: "open", amountCents: a.p_amount, maxCents: lim.maxCents, itemValueCents: lim.itemValueCents,
+          protected: lim.protected, deductibleCents: lim.deductibleCents, renterCents, waiverCents: a.p_amount - renterCents,
+          payableCents: null, needsEvidence: a.p_amount > lim.autoMaxCents, lossKind: a.p_loss_kind, description: a.p_description,
+          respondBy: new Date(Date.now() + 48 * 3600_000).toISOString(), respondedAt: null, renterResponse: null, renterNote: null,
+          settledAt: null, photos: a.p_photos, evidence: [], actions: ["withdraw", "add_evidence"],
+        };
+      } else if (claimRpc[1] === "respond_damage_claim") {
+        const c = st.damageClaim;
+        if (!c || !c.actions.includes("respond")) return json(res, 400, pgError("not_allowed"));
+        Object.assign(c, {
+          status: a.p_response === "accept" ? "accepted" : "manual_review", renterResponse: a.p_response, respondedAt: now,
+          payableCents: a.p_response === "accept" ? c.amountCents : null, actions: a.p_response === "accept" ? [] : ["add_note"],
+        });
+        if (a.p_response === "accept") st.status = "completed";
+      } else {
+        if (!st.damageClaim) return json(res, 400, pgError("claim_not_found"));
+        Object.assign(st.damageClaim, { status: "withdrawn", actions: [] });
+        st.status = "completed";
+      }
+      return json(res, 200, st);
+    }
     const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation)$/.exec(p);
     if (handoffRpc) {
       const user = bearerUser(req);
@@ -1884,6 +1923,13 @@ const server = createServer(async (req, res) => {
     }
 
     // ---------------- Storage ----------------
+    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence)\/(.+)$/.exec(p);
+    if (privateUpload && (req.method === "POST" || req.method === "PUT")) {
+      if (!bearerUser(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "denied" });
+      const key = `${privateUpload[1]}/${decodeURIComponent(privateUpload[2])}`;
+      state.objects.set(key, filePart(raw, req.headers["content-type"]));
+      return json(res, 200, { Key: key, Id: randomUUID() });
+    }
     const upload = /^\/storage\/v1\/object\/(avatars)\/(.+)$/.exec(p);
     if (upload && (req.method === "POST" || req.method === "PUT")) {
       const user = bearerUser(req);
@@ -1911,6 +1957,57 @@ const server = createServer(async (req, res) => {
     console.error("[mock-supabase]", err);
     return json(res, 500, { message: String(err) });
   }
+});
+
+// Idle Realtime: accepts /realtime/v1/websocket, acks joins and heartbeats, never pushes events.
+// MOCK_REALTIME=down refuses the upgrade so one spec can prove navigation works without it.
+function wsFrame(text) {
+  const p = Buffer.from(text);
+  const head =
+    p.length < 126
+      ? Buffer.from([0x81, p.length])
+      : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]);
+  return Buffer.concat([head, p]);
+}
+server.on("upgrade", (req, socket) => {
+  const key = req.headers["sec-websocket-key"];
+  if (!String(req.url).startsWith("/realtime/") || !key || process.env.MOCK_REALTIME === "down") {
+    socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
+    return;
+  }
+  const accept = createHash("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+  socket.write(
+    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+  );
+  const reply = (ref, joinRef, topic, event) =>
+    wsFrame(JSON.stringify([joinRef ?? null, ref, topic, "phx_reply", { status: "ok", response: event === "phx_join" ? { postgres_changes: [] } : {} }]));
+  socket.on("data", (buf) => {
+    // Client frames are masked, text, and small; ignore anything else (close, ping).
+    let i = 0;
+    while (i + 6 <= buf.length) {
+      const op = buf[i] & 15;
+      let len = buf[i + 1] & 127;
+      let off = i + 2;
+      if (len === 126) { len = buf.readUInt16BE(off); off += 2; }
+      else if (len === 127) return;
+      const mask = buf.subarray(off, off + 4);
+      off += 4;
+      const body = Buffer.from(buf.subarray(off, off + len));
+      for (let k = 0; k < body.length; k++) body[k] ^= mask[k % 4];
+      i = off + len;
+      if (op === 8) return void socket.end();
+      if (op !== 1) continue;
+      try {
+        const m = JSON.parse(body.toString());
+        const [joinRef, ref, topic, event] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event];
+        if (event === "phx_join" || event === "heartbeat") {
+          if (Array.isArray(m)) socket.write(reply(ref, joinRef, topic, event));
+          else socket.write(wsFrame(JSON.stringify({ topic, event: "phx_reply", ref, join_ref: joinRef, payload: { status: "ok", response: event === "phx_join" ? { postgres_changes: [] } : {} } })));
+        }
+      } catch {}
+    }
+  });
+  socket.on("error", () => {});
 });
 
 server.listen(PORT, "127.0.0.1", () => console.log(`[mock-supabase] listening on ${PORT}`));

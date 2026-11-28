@@ -51,10 +51,17 @@ Webhook endpoint (Dashboard → Developers → Webhooks): `https://<site>/api/st
 `checkout.session.completed`, `checkout.session.expired`,
 `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`; Phase 8a adds the
 `payment_intent.*` hold events; Phase 9a adds `transfer.created`, `transfer.updated`, `transfer.reversed`,
-`charge.succeeded`, `charge.updated`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`.
+`charge.succeeded`, `charge.updated`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`;
+Phase 9c adds `charge.captured` (Stripe's fee on a captured hold) and `payment_intent.succeeded` (a late-fee or
+damage charge the renter confirmed with their bank, or a hold capture the cron didn't record).
 
 Owner payouts (Phase 9a) run from `/api/cron/payouts` every 10 minutes (migration
 `20261207120100_extension_...`, same `app_base_url` / `cron_secret` Vault secrets as the 8a jobs).
+Late fees and damage (Phase 9c) are collected by `/api/cron/charges` every 10 minutes (migration
+`20261209120100_extension_charges_cron.sql`, same Vault secrets): it expires damage claims, captures
+settled holds (`capture:<hold id>`) and charges the rest to the saved card (`charge:<id>:<attempt>`).
+Bank confirmations use Stripe's hosted 3-D Secure page (`/bookings/[id]/confirm/hold|fee`), so no
+publishable key or Stripe.js is needed.
 
 Owner payouts (Connect, Phase 6a): enable Connect (Express) in the Dashboard, then add a **second**
 endpoint listening to *events on connected accounts*: `https://<site>/api/stripe/connect-webhook`

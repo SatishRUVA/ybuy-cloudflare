@@ -99,9 +99,9 @@ describe("booking actions", () => {
     ]);
   });
 
-  it("rejects an empty windows request and a damage report without photos", async () => {
+  it("rejects an empty windows request; damage moved to /damage-claim", async () => {
     expect((await booking("windows", {})).status).toBe(422);
-    expect((await booking("damage", { note: "Scratch" })).status).toBe(422);
+    expect((await booking("damage", { note: "Scratch" })).status).toBe(404);
     expect(rpc).not.toHaveBeenCalled();
   });
 
