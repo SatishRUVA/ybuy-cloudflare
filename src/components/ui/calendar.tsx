@@ -24,6 +24,8 @@ export type CalendarCell = {
   pressed?: boolean;
   /** Draws a strike-through (booked days). */
   struck?: boolean;
+  /** Short tooltip, e.g. "Return only". */
+  hint?: string;
 };
 
 type CalendarMonthProps = {
@@ -231,6 +233,7 @@ export function CalendarMonth({
                     type="button"
                     data-date={day}
                     aria-label={c.label}
+                    title={c.hint}
                     aria-pressed={isRange ? undefined : c.pressed}
                     aria-disabled={isRange && c.disabled ? true : undefined}
                     disabled={!isRange && c.disabled}
