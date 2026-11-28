@@ -84,7 +84,8 @@ test("shared URLs apply every filter", async ({ page }) => {
 test("distance and date filters narrow the results", async ({ page }) => {
   await gotoHydrated(page, "/search?sort=price_desc");
   await withFilters(page, async (scope) => {
-    await scope.getByLabel("Distance").selectOption("5");
+    await scope.getByRole("combobox", { name: "Distance" }).click();
+  await scope.getByRole("option", { name: "Within 5 miles" }).click();
   });
   await expect(page).toHaveURL(/dist=5/);
   await expect(status(page)).toHaveText("7 rentals near Omaha, NE");
@@ -100,7 +101,8 @@ test("distance and date filters narrow the results", async ({ page }) => {
 
 test("sorting and pagination update the URL", async ({ page }) => {
   await gotoHydrated(page, "/search");
-  await page.getByLabel("Sort by").selectOption("price_desc");
+  await page.getByRole("combobox", { name: "Sort by" }).click();
+  await page.getByRole("option", { name: "Price: high to low" }).click();
   await expect(page).toHaveURL(/sort=price_desc/);
   await expect(cards(page).first().getByRole("link", { name: "Bounce house" })).toBeVisible();
 
@@ -126,7 +128,8 @@ test("typing in the search box replaces history; applying filters pushes it", as
   await expect(cards(page)).toHaveCount(1);
   expect(await page.evaluate(() => history.length)).toBe(before);
 
-  await page.getByLabel("Sort by").selectOption("price_asc");
+  await page.getByRole("combobox", { name: "Sort by" }).click();
+  await page.getByRole("option", { name: "Price: low to high" }).click();
   await expect(page).toHaveURL(/sort=price_asc/);
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
   await page.goBack();

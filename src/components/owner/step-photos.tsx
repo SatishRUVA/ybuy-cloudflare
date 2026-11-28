@@ -136,7 +136,15 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
         ))}
       </ul>
       {items.length < limits.max ? (
-        <div className="flex flex-col gap-2">
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void add(e.dataTransfer.files);
+          }}
+          className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-input bg-surface-low px-4 py-6 text-center transition-colors duration-200 hover:border-primary"
+        >
+          <p className="text-body-md text-muted-foreground">Drag and drop photos here, or</p>
           <input
             ref={input}
             id="photo-input"
@@ -151,7 +159,6 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
             variant="secondary"
             loading={busy}
             onClick={() => input.current?.click()}
-            className="self-start"
           >
             <ImagePlus aria-hidden="true" />
             {items.length === 0 ? "Add photos" : `Add photo (${items.length} / ${limits.max})`}

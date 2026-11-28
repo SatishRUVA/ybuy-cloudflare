@@ -6,7 +6,7 @@ import { ArrowRight, LogIn, Sparkles, UserCog } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { LegalLink } from "@/components/legal/legal-link";
 import { PageContainer } from "@/components/layout/page-container";
@@ -17,7 +17,8 @@ import { CheckboxField } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
-import { fieldClasses, Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NotSignedInError, updateMyProfile } from "@/lib/api/profile";
@@ -315,15 +316,23 @@ function OnboardingForm({
                   className="sm:col-span-2"
                 >
                   {(p) => (
-                    <select
-                      {...p}
-                      {...form.register("intendedUse")}
-                      className={cn(fieldClasses, "min-h-12 appearance-auto")}
-                    >
-                      <option value="renting">Renting things</option>
-                      <option value="owning">Listing my things</option>
-                      <option value="both">Both renting and listing</option>
-                    </select>
+                    <Controller
+                      control={form.control}
+                      name="intendedUse"
+                      render={({ field }) => (
+                        <Select
+                          {...p}
+                          name={field.name}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          options={[
+                            { value: "renting", label: "Renting things" },
+                            { value: "owning", label: "Listing my things" },
+                            { value: "both", label: "Both renting and listing" },
+                          ]}
+                        />
+                      )}
+                    />
                   )}
                 </FormField>
               </div>

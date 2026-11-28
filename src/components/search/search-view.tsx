@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { fieldClasses, Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveAuctionMap } from "@/lib/queries/use-auction";
 import { useSearchOptions, useSearchResults } from "@/lib/queries/use-search";
@@ -281,24 +282,20 @@ export function SearchView() {
             {showMap ? "Hide map" : "Show map"}
           </Button>
         </div>
-        <label className="flex items-center gap-2 text-label-md text-muted-foreground">
-          Sort by
-          <select
-            className={cn(fieldClasses, "min-h-11 w-auto py-0")}
+        <div className="flex items-center gap-2 text-label-md text-muted-foreground">
+          <span aria-hidden="true">Sort by</span>
+          <Select
+            aria-label="Sort by"
+            className="min-h-11 w-auto min-w-44"
             value={filters.sort ?? "relevance"}
-            onChange={(e) => {
-              const next = { ...filters, sort: e.target.value as SearchSort };
+            onValueChange={(v) => {
+              const next = { ...filters, sort: v as SearchSort };
               delete next.page;
               apply(next);
             }}
-          >
-            {SORTS.map((s) => (
-              <option key={s} value={s}>
-                {SORT_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={SORTS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

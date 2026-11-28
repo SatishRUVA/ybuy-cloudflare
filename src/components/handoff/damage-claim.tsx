@@ -7,7 +7,8 @@ import { Countdown } from "@/components/auction/countdown";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { Input, fieldClasses } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { BookingCharge, ClaimLimits, DamageClaim, HandoffState } from "@/lib/handoff/types";
 import { useHandoffAction } from "@/lib/queries/use-handoff";
@@ -97,16 +98,16 @@ export function DamageClaimForm({
           hint={`Claims above ${formatCents(limits.autoMaxCents)} are reviewed by our team. Add a repair quote or invoice, or for a destroyed or lost item a receipt or comparable listings, after filing.`}
         >
           {(c) => (
-            <select
+            <Select
               {...c}
-              className={`${fieldClasses} min-h-12`}
               value={lossKind}
-              onChange={(e) => setLossKind(e.target.value as typeof lossKind)}
-            >
-              <option value="">Choose one</option>
-              <option value="repair">It can be repaired</option>
-              <option value="replacement">It&apos;s destroyed or lost</option>
-            </select>
+              onValueChange={(v) => setLossKind(v as typeof lossKind)}
+              placeholder="Choose one"
+              options={[
+                { value: "repair", label: "It can be repaired" },
+                { value: "replacement", label: "It's destroyed or lost" },
+              ]}
+            />
           )}
         </FormField>
       ) : null}
@@ -157,13 +158,12 @@ function EvidenceForm({ bookingId, lossKind }: { bookingId: string; lossKind: Da
     <div className="flex flex-col gap-3" data-testid="claim-evidence-form">
       <FormField label="Evidence">
         {(c) => (
-          <select {...c} className={`${fieldClasses} min-h-12`} value={kind} onChange={(e) => setKind(e.target.value)}>
-            {Object.entries(EVIDENCE_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <Select
+            {...c}
+            value={kind}
+            onValueChange={setKind}
+            options={Object.entries(EVIDENCE_LABEL).map(([k, v]) => ({ value: k, label: v }))}
+          />
         )}
       </FormField>
       {link ? (
