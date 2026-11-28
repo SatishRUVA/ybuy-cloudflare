@@ -1,0 +1,15 @@
+{
+  "domain": "@ybuy.test",
+  "accounts": [
+    { "key": "owner1", "role": "owner", "email": "maya.lindqvist@ybuy.test", "first": "Maya", "last": "Lindqvist", "zip": "68132", "state": "Several published listings; also rents" },
+    { "key": "owner2", "role": "owner", "email": "dre.whitaker@ybuy.test", "first": "Dre", "last": "Whitaker", "zip": "68112", "state": "Payouts disabled; listings paused" },
+    { "key": "owner3", "role": "owner", "email": "sofia.brandt@ybuy.test", "first": "Sofia", "last": "Brandt", "zip": "68131", "state": "Drafts only" },
+    { "key": "owner4", "role": "owner", "email": "marcus.okafor@ybuy.test", "first": "Marcus", "last": "Okafor", "zip": "68102", "state": "Listing pending review" },
+    { "key": "owner5", "role": "owner", "email": "priya.nair@ybuy.test", "first": "Priya", "last": "Nair", "zip": "68106", "state": "Live auction" },
+    { "key": "renter1", "role": "renter", "email": "tyler.hansen@ybuy.test", "first": "Tyler", "last": "Hansen", "zip": "68154", "state": "Upcoming booking" },
+    { "key": "renter2", "role": "renter", "email": "alicia.moreno@ybuy.test", "first": "Alicia", "last": "Moreno", "zip": "68137", "state": "Active rental, handoff due" },
+    { "key": "renter3", "role": "renter", "email": "jordan.pierce@ybuy.test", "first": "Jordan", "last": "Pierce", "zip": "68131", "state": "Completed, awaiting review" },
+    { "key": "renter4", "role": "renter", "email": "keisha.dawson@ybuy.test", "first": "Keisha", "last": "Dawson", "zip": "68022", "state": "Unpaid balance" },
+    { "key": "renter5", "role": "renter", "email": "ben.sorensen@ybuy.test", "first": "Ben", "last": "Sorensen", "zip": "68046", "state": "New account" }
+  ]
+}
