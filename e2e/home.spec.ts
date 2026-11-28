@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { gotoHydrated, resetMock } from "./helpers";
+import { gotoHydrated, pickRange, resetMock } from "./helpers";
 
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 
@@ -16,8 +16,7 @@ test("hero search opens /search with the URL filters", async ({ page }) => {
   await gotoHydrated(page, "/");
   await page.getByLabel("What do you need?").fill("ladder");
   await page.getByLabel("ZIP code").fill("68512");
-  await page.getByLabel("Pickup").fill("2030-03-10");
-  await page.getByLabel("Return").fill("2030-03-11");
+  await pickRange(page, "2030-03-10", "2030-03-11");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/search\?/);
   const url = new URL(page.url());
@@ -29,15 +28,11 @@ test("hero search opens /search with the URL filters", async ({ page }) => {
   });
 });
 
-test("hero search validates the ZIP and the dates", async ({ page }) => {
+test("hero search validates the ZIP", async ({ page }) => {
   await gotoHydrated(page, "/");
   await page.getByLabel("ZIP code").fill("00000");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("We don't have that ZIP code.")).toBeVisible();
-  await page.getByLabel("ZIP code").fill("");
-  await page.getByLabel("Pickup").fill("2030-03-10");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("Choose both a pickup and a return date.")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 

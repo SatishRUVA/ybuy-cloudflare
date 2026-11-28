@@ -4,6 +4,7 @@ import { LocateFixed, X } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { fieldClasses } from "@/components/ui/input";
 import { SwitchField } from "@/components/ui/switch";
 import { zipExists } from "@/lib/api/search";
@@ -164,46 +165,16 @@ export function FiltersPanel({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-label-lg text-foreground">Dates</legend>
-        <div className="grid grid-cols-2 gap-2">
-          <label
-            className="flex flex-col gap-1 text-label-md text-muted-foreground"
-            htmlFor={`${uid}-from`}
-          >
-            From
-            <input
-              id={`${uid}-from`}
-              type="date"
-              className={cn(fieldClasses, "min-h-12")}
-              value={value.from ?? ""}
-              max={value.to}
-              onChange={(e) =>
-                set({
-                  from: e.target.value || undefined,
-                  to: e.target.value ? value.to : undefined,
-                })
-              }
-            />
-          </label>
-          <label
-            className="flex flex-col gap-1 text-label-md text-muted-foreground"
-            htmlFor={`${uid}-to`}
-          >
-            To
-            <input
-              id={`${uid}-to`}
-              type="date"
-              className={cn(fieldClasses, "min-h-12")}
-              value={value.to ?? ""}
-              min={value.from}
-              onChange={(e) => set({ to: e.target.value || undefined })}
-            />
-          </label>
-        </div>
-        {value.from && !value.to ? (
-          <p className="text-label-md text-muted-foreground">
-            Pick an end date to filter by availability.
-          </p>
-        ) : null}
+        <DateRangePicker
+          id={`${uid}-dates`}
+          start={value.from ?? ""}
+          end={value.to ?? ""}
+          placeholder="Any dates"
+          showLength={false}
+          onChange={(from, to) =>
+            set(from && to ? { from, to } : { from: undefined, to: undefined })
+          }
+        />
       </fieldset>
 
       <div className="flex flex-col gap-2">

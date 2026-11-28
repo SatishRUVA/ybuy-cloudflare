@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -25,6 +26,10 @@ export type BookingCardProps = {
   deliveryEnabled: boolean;
   tripFeeCents: number | null;
   holdAmountCents: number;
+  /** Booked or owner-blocked days (server). */
+  blockedRanges: DateRange[];
+  /** Longest rental in days (config). */
+  maxRentalDays: number;
 };
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -34,12 +39,6 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
-}
-
-/** Local calendar date (YYYY-MM-DD). Computed after mount so the ISR HTML never goes stale. */
-function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function parseQuantity(text: string): number | null {
@@ -125,12 +124,10 @@ export function BookingCard(props: BookingCardProps) {
   const { listingId, dailyRateCents, totalUnits, pickupArea, deliveryEnabled, tripFeeCents } =
     props;
   const headingId = useId();
-  const [today, setToday] = useState<string | undefined>(undefined);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [quantityText, setQuantityText] = useState("1");
   const [handoff, setHandoff] = useState<Handoff>("pickup");
-  useEffect(() => setToday(localToday()), []);
 
   const quantity = parseQuantity(useDebounced(quantityText, 300));
   const quantityInvalid = parseQuantity(quantityText) === null;
@@ -206,33 +203,22 @@ export function BookingCard(props: BookingCardProps) {
         <p className="text-price-md text-foreground">{formatDailyRate(dailyRateCents)}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Pickup date" required>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              min={today}
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                if (endDate && e.target.value > endDate) setEndDate(e.target.value);
-              }}
-            />
-          )}
-        </FormField>
-        <FormField label="Return date" required error={dateError}>
-          {(control) => (
-            <Input
-              {...control}
-              type="date"
-              min={startDate || today}
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
-          )}
-        </FormField>
-      </div>
+      <FormField label="Dates" required error={dateError}>
+        {(control) => (
+          <DateRangePicker
+            {...control}
+            start={startDate}
+            end={endDate}
+            blockedRanges={props.blockedRanges}
+            maxDays={props.maxRentalDays}
+            placeholder="Add pickup and return dates"
+            onChange={(s, e) => {
+              setStartDate(s);
+              setEndDate(e);
+            }}
+          />
+        )}
+      </FormField>
 
       <FormField
         label="Quantity"

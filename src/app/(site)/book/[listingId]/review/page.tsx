@@ -90,6 +90,8 @@ export default async function BookingReviewPage({ params, searchParams }: Props)
           ownerName: listing.owner ? ownerDisplayName(listing.owner) : null,
           deliveryEnabled: listing.handoff.deliveryEnabled,
           installationOffered: listing.handoff.installationOffered,
+          blockedRanges: listing.blockedRanges,
+          maxRentalDays: listing.maxRentalDays,
         }}
         startDate={parsed.data.start}
         endDate={parsed.data.end}

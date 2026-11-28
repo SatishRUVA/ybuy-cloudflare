@@ -171,6 +171,8 @@ export default async function ListingPage({ params }: Props) {
             deliveryEnabled={listing.handoff.deliveryEnabled}
             tripFeeCents={listing.handoff.tripFeeCents}
             holdAmountCents={listing.holdAmountCents}
+            blockedRanges={listing.blockedRanges}
+            maxRentalDays={listing.maxRentalDays}
           />
         </aside>
       </div>
