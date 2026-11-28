@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LogIn, Sparkles, UserCog } from "lucide-react";
@@ -290,11 +291,23 @@ function OnboardingForm({
                 </FormField>
                 <FormField label="City" error={errors.city?.message} required>
                   {(p) => (
-                    <Input
-                      {...p}
-                      {...form.register("city")}
-                      autoComplete="address-level2"
-                      placeholder="Omaha"
+                    <Controller
+                      control={form.control}
+                      name="city"
+                      render={({ field }) => (
+                        <AddressAutocomplete
+                          {...p}
+                          kind="city"
+                          value={field.value ?? ""}
+                          onBlur={field.onBlur}
+                          placeholder="Omaha"
+                          onValueChange={field.onChange}
+                          onSelect={(place) => {
+                            if (place.city) form.setValue("city", place.city, { shouldValidate: true, shouldDirty: true });
+                            if (place.zip) form.setValue("postalCode", place.zip, { shouldValidate: true, shouldDirty: true });
+                          }}
+                        />
+                      )}
                     />
                   )}
                 </FormField>

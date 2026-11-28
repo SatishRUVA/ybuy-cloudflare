@@ -16,6 +16,7 @@ Dev: Claude Code on Windows (PowerShell). Local Supabase on Podman via `pnpm sup
 - Users cannot book their own listings or bid on their own auctions. Ratings are kept per role. Owners must finish Stripe Connect onboarding before publishing (drafts allowed).
 - Sign-in: Google and email only. Facebook and Apple stay disabled via config.
 - Auctions are pickup-only.
+- Address entry uses the shared AddressAutocomplete component; the Google key is server-only.
 
 ## Working rules (token budget)
 - One phase or sub-phase per session. Read the latest docs/phase-*-review.md instead of re-exploring the repo. Do not re-read unchanged files.

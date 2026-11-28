@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { CalendarClock, Lock, MapPin, ShieldCheck, Truck, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -170,6 +171,8 @@ export function ReviewBookingView({
   const [street, setStreet] = useState("");
   const [unit, setUnit] = useState("");
   const [zip, setZip] = useState("");
+  // Advisory answer from the address lookup (server-side, coordinates never reach the browser).
+  const [outsideHint, setOutsideHint] = useState(false);
   const [dropOffSlot, setDropOffSlot] = useState<string | null>(null);
   const [returnSlot, setReturnSlot] = useState<string | null>(null);
   const [pickupWin, setPickupWin] = useState<string | null>(null);
@@ -581,13 +584,26 @@ export function ReviewBookingView({
               <h2 id={`${ids}-address`} className="text-title-lg text-foreground">
                 Delivery address
               </h2>
-              <FormField label="Street address" required>
+              <FormField
+                label="Street address"
+                required
+                warning={outsideHint && !zipError ? "This address may be outside the owner's delivery area." : undefined}
+              >
                 {(control) => (
-                  <Input
+                  <AddressAutocomplete
                     {...control}
-                    autoComplete="street-address"
+                    kind="address"
+                    listingId={listing.id}
                     value={street}
-                    onChange={(e) => setStreet(e.target.value)}
+                    onValueChange={(text) => {
+                      setStreet(text);
+                      setOutsideHint(false);
+                    }}
+                    onSelect={(place) => {
+                      setStreet(place.street || street);
+                      if (place.zip) setZip(place.zip);
+                      setOutsideHint(place.withinDeliveryArea === false);
+                    }}
                   />
                 )}
               </FormField>

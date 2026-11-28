@@ -43,6 +43,14 @@ push and seed again. Stripe test objects can be cleared in the Stripe dashboard 
 | Keisha Dawson (renter 4) | Unpaid balance (`/payments/due`) |
 | Ben Sorensen (renter 5) | New account, first booking |
 
+## Address autocomplete
+- **Without a key:** leave `GOOGLE_MAPS_API_KEY` unset. Every address field is a plain input; type the full
+  address and ZIP by hand. The server still checks ZIPs.
+- **With a key:** put a restricted dev key (Places API (New) only) in `.env.local` as `GOOGLE_MAPS_API_KEY` and
+  restart `pnpm dev`. Type 3+ characters in the wizard handoff step, the booking review address, onboarding city,
+  or the search/home location field. Billing applies; use a separate dev key with a low budget alert.
+- **Automated tests** never call Google: unit tests mock `fetch`, e2e uses the mock server (`GOOGLE_PLACES_API_BASE`).
+
 ## Known limits
 - Connect accounts are created with Accounts v2 (recipient, Express dashboard); reads and onboarding
   links still use the v1 endpoints, which work on v2 accounts. Moving webhooks to v2 thin events is not done.

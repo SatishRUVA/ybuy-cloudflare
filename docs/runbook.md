@@ -11,6 +11,7 @@ step lists for each alert are in [api-gaps.md](./api-gaps.md); this page is the 
 | App | Vercel project (Node.js runtime) | ISR cache, middleware, API and cron routes all run on Vercel; no Vercel Cron (pg_cron calls the routes) |
 | Database, auth, storage, realtime | Supabase (Pro) | all business rules live here |
 | Payments | Stripe (live) + Connect Express | webhooks confirm everything |
+| Address suggestions | Google Places API (New), through `/api/places/*` | `GOOGLE_MAPS_API_KEY`; if it fails or is missing, address fields are plain inputs and nothing else breaks |
 | Email | Resend | customer emails first, then ops and support mail (`email_slack()`) |
 | Scheduled work | `pg_cron` calling the app with the `cron_secret` | below |
 
@@ -130,6 +131,18 @@ attached to the banned user: to let them sign up again, delete the auth user in 
 | Sign-in emails missing | Supabase Auth logs and rate limits; Resend SMTP; spam |
 | Site slow or erroring | Vercel Logs and Observability (function duration, 429/504); Supabase connection count and slow queries |
 | Suspected abuse | Support requests, `message_reports`, `select * from bookings where renter_id = '<id>' order by created_at desc;`; Vercel Firewall rate-limit rule |
+
+## Google Places (address autocomplete)
+
+- **Key setup (once):** Google Cloud project with a billing account, enable **Places API (New)**, create an API key
+  restricted to that API (IP restriction if your egress IPs are stable), set `GOOGLE_MAPS_API_KEY` as a secret.
+- **Budget alert:** Billing, Budgets & alerts: monthly budget with alerts at 50/90/100%. Cost grows with typing
+  sessions; a session ends when the user picks a suggestion (one Place Details call, Essentials fields only).
+- **Suggestions missing:** `/api/places/autocomplete` returns 503 (no key), 502 (Google rejected the call: key
+  restriction, billing or API not enabled; see the `[places]` log line) or 429 (our per-user/IP limit,
+  `platform_config.places_rate_limit_per_minute`). Users can always type the address by hand.
+- **Rotate the key:** create a new restricted key, update the secret, redeploy, delete the old key.
+- **Attribution:** keep "Powered by Google" visible with the suggestions (in `AddressAutocomplete`).
 
 ## Rotating secrets
 

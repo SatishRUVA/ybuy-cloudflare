@@ -34,6 +34,7 @@ function reset() {
     slotIds: new Map(), // "listing|date|start" -> stable uuid
     bookings: [], // rows created by create_booking
     auctions: [], // Phase 5b: auctions created by /__mock/auction
+    google: { mode: "ok", calls: [] }, // Google Places stand-in
     owner: { listings: new Map(), payouts: new Map(), deleted: [], ai: { mode: "ok", calls: 0, lastBody: null } }, // Phase 6 owner wizard
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
@@ -1304,6 +1305,7 @@ const server = createServer(async (req, res) => {
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
         features: { bidMaxCap: false, bidStartFloor: false },
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
+        places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {
           photos: { min: 1, max: 4, maxBytes: 3 * 1024 * 1024, minEdgePx: 320, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         },
@@ -1924,6 +1926,58 @@ const server = createServer(async (req, res) => {
       ].some((t) => p === `/rest/v1/${t}`)
     )
       return ownerRows([]);
+    // Google Places API (New) stand-in plus the server-side helpers it feeds. The mock only knows two
+    // places: a street address ("dodge") and a city ("omaha"); anything else has no suggestions.
+    // POST /__mock/google { mode: "ok" | "fail" } switches it; GET shows the calls.
+    if (p === "/__mock/google") {
+      if (req.method === "POST") state.google = { mode: body().mode ?? "ok", calls: [] };
+      return json(res, 200, state.google);
+    }
+    if (p === "/v1/places:autocomplete") {
+      const g = state.google;
+      const input = String(body().input ?? "").toLowerCase();
+      g.calls.push({ kind: "autocomplete", input });
+      if (g.mode === "fail") return json(res, 500, { error: { message: "mock outage" } });
+      const hit = (id, main, secondary) => ({
+        placePrediction: {
+          placeId: id,
+          text: { text: `${main}, ${secondary}` },
+          structuredFormat: { mainText: { text: main }, secondaryText: { text: secondary } },
+        },
+      });
+      const suggestions = [];
+      if (input.includes("dodge")) suggestions.push(hit("mock-place-dodge-st", "4812 Dodge St", "Omaha, NE, USA"));
+      if (input.includes("omaha")) suggestions.push(hit("mock-place-omaha-city", "Omaha", "NE, USA"));
+      return json(res, 200, { suggestions });
+    }
+    const googlePlace = /^\/v1\/places\/(mock-place-[a-z-]+)$/.exec(p);
+    if (googlePlace) {
+      const g = state.google;
+      g.calls.push({ kind: "details", id: googlePlace[1] });
+      if (g.mode === "fail") return json(res, 500, { error: { message: "mock outage" } });
+      const part = (longText, types, shortText = longText) => ({ longText, shortText, types });
+      const city = [part("Omaha", ["locality"]), part("Nebraska", ["administrative_area_level_1"], "NE")];
+      return json(
+        res,
+        200,
+        googlePlace[1] === "mock-place-dodge-st"
+          ? {
+              id: googlePlace[1],
+              addressComponents: [
+                part("4812", ["street_number"]),
+                part("Dodge Street", ["route"], "Dodge St"),
+                part("Dundee", ["neighborhood"]),
+                ...city,
+                part("68132", ["postal_code"]),
+              ],
+              location: { latitude: 41.2565, longitude: -95.9345 },
+            }
+          : { id: googlePlace[1], addressComponents: city, location: { latitude: 41.2565, longitude: -95.9345 } },
+      );
+    }
+    if (p === "/rest/v1/rpc/places_rate_hit") return json(res, 200, true);
+    if (p === "/rest/v1/rpc/nearest_zip") return json(res, 200, "68132");
+    if (p === "/rest/v1/rpc/listing_delivery_point_check") return json(res, 200, true);
     // AI listing draft: the OpenRouter stand-in plus the usage RPCs (real limits: route.test.ts).
     // POST /__mock/ai { mode: "ok" | "fail" | "invalid" | "limit" } picks the next answers.
     if (p === "/__mock/ai") {

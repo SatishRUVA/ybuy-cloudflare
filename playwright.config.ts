@@ -50,6 +50,9 @@ export default defineConfig({
         // The AI listing draft is mocked by the same server (OpenRouter chat completions).
         OPENROUTER_API_KEY: "or_mock",
         OPENROUTER_API_BASE: `http://127.0.0.1:${MOCK_PORT}/api/v1`,
+        // Google address suggestions are mocked by the same server (Places API New).
+        GOOGLE_MAPS_API_KEY: "g_mock",
+        GOOGLE_PLACES_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
         NO_PROXY: "127.0.0.1,localhost",
         no_proxy: "127.0.0.1,localhost",
       },

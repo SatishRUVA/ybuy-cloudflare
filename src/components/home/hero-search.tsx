@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,9 @@ export function HeroSearch() {
   const router = useRouter();
   const uid = useId();
   const [q, setQ] = useState("");
-  const [zip, setZip] = useState("");
+  // What the visitor sees in the field, and the ZIP it resolves to (typed, or from a suggestion).
+  const [where, setWhere] = useState("");
+  const [pickedZip, setPickedZip] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [errors, setErrors] = useState<{ zip?: string; dates?: string }>({});
@@ -23,8 +26,8 @@ export function HeroSearch() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const next: typeof errors = {};
-    const zipText = zip.trim();
-    if (zipText && !/^\d{5}$/.test(zipText)) next.zip = "Enter a 5-digit ZIP code.";
+    const zipText = pickedZip || where.trim();
+    if (zipText && !/^\d{5}$/.test(zipText)) next.zip = "Pick a suggestion or enter a 5-digit ZIP code.";
     if ((from && !to) || (!from && to)) next.dates = "Choose both a pickup and a return date.";
     else if (from && to && to < from) next.dates = "Return can't be before pickup.";
     if (!next.zip && zipText) {
@@ -76,18 +79,24 @@ export function HeroSearch() {
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${uid}-zip`} className="text-label-md text-muted-foreground">
-          ZIP code
+          City or ZIP code
         </label>
-        <Input
+        <AddressAutocomplete
           id={`${uid}-zip`}
-          inputMode="numeric"
-          autoComplete="postal-code"
-          maxLength={5}
-          placeholder="68132"
-          value={zip}
+          kind="place"
+          placeholder="Omaha or 68132"
+          maxLength={80}
+          value={where}
           aria-invalid={errors.zip ? true : undefined}
           aria-describedby={errors.zip ? errorId("zip") : undefined}
-          onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))}
+          onValueChange={(text) => {
+            setWhere(text);
+            setPickedZip("");
+          }}
+          onSelect={(place) => {
+            setWhere([place.neighborhood || place.city, place.state].filter(Boolean).join(", ") || place.zip);
+            setPickedZip(place.zip);
+          }}
         />
         {errors.zip ? (
           <p id={errorId("zip")} role="alert" className="text-label-md text-destructive-foreground">
