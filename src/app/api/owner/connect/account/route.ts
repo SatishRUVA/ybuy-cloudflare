@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicEnv } from "@/lib/env";
 import { ensureConnectAccount } from "@/lib/payments/connect";
 import { getStripe } from "@/lib/payments/stripe";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +14,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
  * 201 { account } created · 200 { account } existing · 401 signed out · 502 connect_failed ·
  * 503 connect_unavailable
  */
-export async function POST() {
+export async function POST(request: Request) {
   const reader = await getSupabaseServerClient();
   const db = getSupabaseAdminClient();
   const stripe = getStripe();
@@ -26,7 +27,25 @@ export async function POST() {
   if (!user) return json({ error: "unauthorized", message: "Sign in to set up payouts." }, 401);
 
   try {
-    const { account, created } = await ensureConnectAccount({ db, stripe }, { id: user.id, email: user.email ?? null });
+    const { data: profile } = await db
+      .from("profiles")
+      .select("first_name, last_name, city, postal_code")
+      .eq("id", user.id)
+      .maybeSingle();
+    const siteUrl = (publicEnv.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin).replace(/\/$/, "");
+    const { account, created } = await ensureConnectAccount(
+      { db, stripe },
+      {
+        id: user.id,
+        email: user.email ?? null,
+        firstName: profile?.first_name,
+        lastName: profile?.last_name,
+        phone: user.phone ? `+${user.phone.replace(/^\+/, "")}` : null,
+        city: profile?.city,
+        postalCode: profile?.postal_code,
+        profileUrl: `${siteUrl}/users/${user.id}`,
+      },
+    );
     console.info("[connect] account", { ownerId: user.id, accountId: account.accountId, created });
     return json({ account }, created ? 201 : 200);
   } catch (err) {

@@ -89,8 +89,15 @@ for (const a of accounts.filter((x) => x.role === "owner")) {
           contact_email: a.email,
           display_name: `${a.first} ${a.last}`,
           dashboard: "express",
-          identity: { country: "us" },
-          defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } },
+          identity: {
+            country: "us",
+            entity_type: "individual",
+            individual: { given_name: a.first, surname: a.last, email: a.email, address: { country: "us", city: "Omaha", postal_code: a.zip } },
+          },
+          defaults: {
+            responsibilities: { fees_collector: "application", losses_collector: "application" },
+            profile: { product_description: "Peer-to-peer rental of personal equipment through the YBuy marketplace." },
+          },
           configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
           metadata: { owner_id: u.id },
         },
@@ -124,6 +131,7 @@ for (const a of accounts.filter((x) => x.role === "owner")) {
       type: "account_onboarding",
       refresh_url: `${site}/owner/connect/refresh`,
       return_url: `${site}/owner/connect/return`,
+      collection_options: { fields: "currently_due", future_requirements: "omit" },
     });
     onboardingLinks.push([`${a.first} ${a.last} (${a.email})`, link.url]);
   }

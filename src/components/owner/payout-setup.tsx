@@ -28,6 +28,10 @@ export function PayoutSetupButton({
   });
   return (
     <div className="flex flex-col gap-2">
+      <p className="text-body-md text-muted-foreground">
+        To get paid we verify your identity with Stripe. It takes about 3 minutes, and we have already
+        filled in what we know.
+      </p>
       <Button variant={variant} loading={start.isPending} onClick={() => start.mutate()}>
         {label}
       </Button>
