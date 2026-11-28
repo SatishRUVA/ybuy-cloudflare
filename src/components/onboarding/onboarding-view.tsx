@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { LegalLink } from "@/components/legal/legal-link";
 import { PageContainer } from "@/components/layout/page-container";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
 import { Banner } from "@/components/ui/banner";
@@ -335,19 +336,13 @@ function OnboardingForm({
                 label={
                   <>
                     I agree to YBuy&apos;s{" "}
-                    <Link
-                      href={config.legal.termsUrl}
-                      className="text-primary underline underline-offset-2"
-                    >
+                    <LegalLink href={config.legal.termsUrl} className="text-primary">
                       Terms of Service
-                    </Link>{" "}
+                    </LegalLink>{" "}
                     and{" "}
-                    <Link
-                      href={config.legal.privacyUrl}
-                      className="text-primary underline underline-offset-2"
-                    >
+                    <LegalLink href={config.legal.privacyUrl} className="text-primary">
                       Privacy Policy
-                    </Link>
+                    </LegalLink>
                     .
                   </>
                 }

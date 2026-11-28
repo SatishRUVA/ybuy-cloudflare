@@ -1,9 +1,9 @@
 "use client";
 
 import { ShieldCheck, UserCheck } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { LegalLink } from "@/components/legal/legal-link";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -143,19 +143,13 @@ export function SignInCard() {
 
       <p className="text-center text-label-sm text-muted-foreground">
         By continuing, you agree to YBuy&apos;s{" "}
-        <Link
-          href={config?.legal.termsUrl ?? "/legal/terms"}
-          className="underline underline-offset-2 hover:text-primary"
-        >
+        <LegalLink href={config?.legal.termsUrl ?? "/legal/terms"}>
           Terms of Service
-        </Link>{" "}
+        </LegalLink>{" "}
         and{" "}
-        <Link
-          href={config?.legal.privacyUrl ?? "/legal/privacy"}
-          className="underline underline-offset-2 hover:text-primary"
-        >
+        <LegalLink href={config?.legal.privacyUrl ?? "/legal/privacy"}>
           Privacy Policy
-        </Link>
+        </LegalLink>
         .
       </p>
     </section>

@@ -32,6 +32,16 @@ test.describe("sign-in page", () => {
     await expectNoA11yViolations(page);
   });
 
+  test("Terms open in a popup that can be closed or opened in a new tab", async ({ page }) => {
+    await gotoHydrated(page, "/sign-in");
+    await page.getByRole("link", { name: "Terms of Service" }).click();
+    const dialog = page.getByRole("dialog", { name: "Terms of service" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /Open in new tab/ })).toHaveAttribute("target", "_blank");
+    await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+    await expect(dialog).toBeHidden();
+  });
+
   test("validates the email field", async ({ page }) => {
     await gotoHydrated(page, "/sign-in");
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
