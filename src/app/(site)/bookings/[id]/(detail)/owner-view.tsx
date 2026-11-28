@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
 import { formatDateSpan } from "@/components/booking/format";
+import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PageContainer } from "@/components/layout/page-container";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -62,6 +63,7 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
         Message the renter
       </Link>
       <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
+      {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
       {b.status === "confirmed" || b.status === "ready" ? <CancelBookingDialog bookingId={b.id} role="owner" /> : null}
     </PageContainer>
   );

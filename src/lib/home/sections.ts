@@ -26,7 +26,7 @@ export function sectionFilters(id: HomeSectionId, loc: HomeLocation): SearchFilt
     case "bidding":
       return { ...where, bidding: true };
     case "popular":
-      return { ...where };
+      return { ...where, sort: "popular" };
   }
 }
 

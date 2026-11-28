@@ -95,6 +95,14 @@ export function NotificationCenter() {
                     >
                       Open booking
                     </Link>
+                  ) : n.href?.startsWith("/") ? (
+                    <Link
+                      href={n.href}
+                      onClick={() => void markRead([n.id])}
+                      className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline"
+                    >
+                      Open
+                    </Link>
                   ) : null}
                   {!n.readAt ? (
                     <button type="button" onClick={() => void markRead([n.id])} className="min-h-11 text-label-lg text-muted-foreground hover:text-foreground">

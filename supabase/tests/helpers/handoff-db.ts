@@ -49,7 +49,7 @@ export async function migrateFrom(db: PGlite, from: string) {
 
 export type Db = {
   db: PGlite;
-  as: (role: "superuser" | "service_role" | "authenticated", sub?: string) => Promise<void>;
+  as: (role: "superuser" | "service_role" | "authenticated" | "anon", sub?: string) => Promise<void>;
   one: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T>;
   fails: (sql: string, code: RegExp, params?: unknown[]) => Promise<void>;
 };

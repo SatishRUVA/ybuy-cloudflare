@@ -206,6 +206,16 @@ const MESSAGES: Record<string, string> = {
   loss_kind_required: "Say whether it needs a repair or a replacement.",
   response_window_closed: "The time to respond has passed.",
   evidence_required: "Add a repair quote, invoice, receipt or comparable listing first.",
+  review_not_open: "You can review once the booking is completed.",
+  review_window_closed: "The review window has closed.",
+  invalid_review: "Choose 1 to 5 stars and keep your note within the limit.",
+  review_exists: "You've already reviewed this booking.",
+  unknown_zip: "We don't recognise that ZIP code.",
+  too_many_requests: "You have too many open requests. Close one first.",
+  request_closed: "This request is no longer open.",
+  request_full: "This request already has enough replies.",
+  own_request: "You can't reply to your own request.",
+  already_replied: "You've already replied with that listing.",
 };
 
 const STATUS: Record<string, number> = {
@@ -226,6 +236,10 @@ const STATUS: Record<string, number> = {
   claim_exists: 409,
   claim_closed: 409,
   response_window_closed: 409,
+  review_exists: 409,
+  already_replied: 409,
+  request_closed: 409,
+  request_full: 409,
 };
 
 export class HandoffError extends Error {

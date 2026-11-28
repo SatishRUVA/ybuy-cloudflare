@@ -33,8 +33,10 @@ export async function POST(request: Request) {
     let refunds = 0;
     for (const r of candidates.refunds) if (await refundPayment(deps, r)) refunds += 1;
     const reminders = await step("log_handoff_reminders");
+    const reviewsRevealed = await step("reveal_due_reviews", { p_limit: 100 });
+    const requestsExpired = await step("expire_item_requests");
     const emails = await deliverPendingEmails(db, { siteUrl: deps.siteUrl });
-    const summary = { states, unreported, reschedulesExpired, windows, refunds, reminders, emails };
+    const summary = { states, unreported, reschedulesExpired, windows, refunds, reminders, reviewsRevealed, requestsExpired, emails };
     console.info("cron:handoffs done", summary);
     return NextResponse.json(summary);
   } catch (err) {

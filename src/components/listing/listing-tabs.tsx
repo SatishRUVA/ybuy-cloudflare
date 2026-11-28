@@ -1,7 +1,9 @@
-import { CalendarCheck, Star } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
+import { ReviewItems } from "@/components/reviews/review-list";
+import type { ReviewList } from "@/lib/reviews/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ListingDetail } from "@/lib/listing/detail";
 import type { DateRange } from "@/lib/quote/schema";
@@ -115,8 +117,8 @@ function Similar({ items }: { items: ListingDetail["similar"] }) {
   );
 }
 
-/** Overview · Specifications · Availability · Reviews (placeholder) · Similar. */
-export function ListingTabs({ listing }: { listing: ListingDetail }) {
+/** Overview · Specifications · Availability · Reviews · Similar. */
+export function ListingTabs({ listing, reviews }: { listing: ListingDetail; reviews: ReviewList }) {
   return (
     <Tabs defaultValue="overview">
       <TabsList aria-label="Listing details">
@@ -142,11 +144,7 @@ export function ListingTabs({ listing }: { listing: ListingDetail }) {
         <Availability ranges={listing.blockedRanges} />
       </TabsContent>
       <TabsContent value="reviews">
-        <EmptyState
-          icon={Star}
-          title="No reviews yet"
-          description="Reviews appear here after completed rentals."
-        />
+        <ReviewItems reviews={reviews} />
       </TabsContent>
       <TabsContent value="similar">
         <Similar items={listing.similar} />

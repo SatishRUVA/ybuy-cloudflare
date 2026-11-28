@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Map as MapIcon, Search, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -39,6 +40,7 @@ const SORT_LABELS: Record<SearchSort, string> = {
   price_asc: "Price: low to high",
   price_desc: "Price: high to low",
   newest: "Newest",
+  popular: "Most popular",
 };
 
 /** Filters live in the URL: shareable, reloadable, and the back button behaves. */
@@ -341,11 +343,16 @@ export function SearchView() {
                   title="No items match"
                   description="Try wider dates or distance."
                   action={
-                    activeFilterCount(filters) > 0 ? (
-                      <Button variant="secondary" onClick={() => apply(clearedFilters(filters))}>
-                        Clear filters
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {activeFilterCount(filters) > 0 ? (
+                        <Button variant="secondary" onClick={() => apply(clearedFilters(filters))}>
+                          Clear filters
+                        </Button>
+                      ) : null}
+                      <Button asChild variant="tonal">
+                        <Link href="/requests?tab=mine">Can&apos;t find it? Request an item</Link>
                       </Button>
-                    ) : undefined
+                    </div>
                   }
                 />
               ) : (

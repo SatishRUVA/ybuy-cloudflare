@@ -25,6 +25,9 @@ export const SearchResultSchema = z.object({
   tripFeeCents: z.number().int().nullable(),
   biddingEnabled: z.boolean(),
   photoPath: z.string().nullable(),
+  /** Revealed reviews only; null or absent when there are none. */
+  ratingAvg: z.number().nullable().optional(),
+  ratingCount: z.number().int().optional(),
 });
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 
@@ -59,6 +62,8 @@ const RowSchema = z.object({
   trip_fee_cents: z.number().int().nullable(),
   bidding_enabled: z.boolean(),
   photo_path: z.string().nullable(),
+  rating_avg: z.coerce.number().nullable().default(null),
+  rating_count: z.coerce.number().int().default(0),
   total_count: z.coerce.number().int(),
 });
 
@@ -114,6 +119,8 @@ export async function searchListings(
       tripFeeCents: r.trip_fee_cents,
       biddingEnabled: r.bidding_enabled,
       photoPath: r.photo_path,
+      ratingAvg: r.rating_avg,
+      ratingCount: r.rating_count,
     })),
     total: rows[0]?.total_count ?? 0,
     page: filters.page ?? 1,

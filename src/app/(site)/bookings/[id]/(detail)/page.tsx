@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
 import { formatDateSpan, formatWindow } from "@/components/booking/format";
+import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
 import { Thumb } from "@/components/dashboard/dash-ui";
@@ -173,6 +174,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
       {HANDOFF_STATUSES.has(d.status) ? (
         <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
       ) : null}
+      {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
       {d.status === "confirmed" || d.status === "ready" ? (
         d.isAuction ? (
           <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
