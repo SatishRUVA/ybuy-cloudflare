@@ -31,3 +31,12 @@ export function getPaymentsEnv() {
     cronSecret: read("CRON_SECRET"),
   };
 }
+
+/** AI listing drafts via OpenRouter (server-only). Without a key the draft step falls back to manual entry. */
+export function getAiEnv() {
+  return {
+    openrouterApiKey: read('OPENROUTER_API_KEY'),
+    // Test-only override (e2e AI mock), e.g. http://127.0.0.1:55321/api/v1
+    openrouterApiBase: read('OPENROUTER_API_BASE') ?? 'https://openrouter.ai/api/v1',
+  };
+}

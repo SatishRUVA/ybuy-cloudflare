@@ -61,13 +61,41 @@ export function percentToBps(value: string): number | null {
 export const bpsToPercent = (bps: number | null | undefined) =>
   bps == null ? "" : String(bps / 100);
 
-/** Limits the server sent back with a rejection, in words ("Maximum $50.00"). */
-export function limitHint(detail: StepError["detail"], format: (cents: number) => string): string {
-  if (!detail) return "";
-  const parts: string[] = [];
-  if (typeof detail.maxCents === "number") parts.push(`Maximum ${format(detail.maxCents)}.`);
-  if (typeof detail.maxMiles === "number") parts.push(`Maximum ${detail.maxMiles} miles.`);
-  if (typeof detail.max === "number") parts.push(`Maximum ${detail.max}.`);
-  if (typeof detail.min === "number") parts.push(`Minimum ${detail.min}.`);
-  return parts.join(" ");
+
+export type AiDraft = { title: string; description: string; categoryId: string | null };
+
+/** Asks the server for an AI title and description from the uploaded photos. Never throws. */
+export function requestAiDraft(id: string, paths: string[]): Promise<SaveOutcome<AiDraft>> {
+  return call(`/api/owner/listings/${id}/ai-draft`, { paths }, (v) => {
+    const d = v as Partial<AiDraft>;
+    if (typeof d.title !== "string" || typeof d.description !== "string") throw new Error("bad draft");
+    return { title: d.title, description: d.description, categoryId: d.categoryId ?? null };
+  });
+}
+
+/** Text typed or drafted on the photos step, carried to the item step until the listing is saved. */
+const CARRY_KEY = (id: string) => `ybuy:listing-draft:${id}`;
+export type CarriedText = { title: string; description: string; categoryId: string | null };
+
+export function carryText(id: string, text: CarriedText): void {
+  try {
+    sessionStorage.setItem(CARRY_KEY(id), JSON.stringify(text));
+  } catch {
+    /* storage can be unavailable; the owner retypes on the next step */
+  }
+}
+
+export function takeCarriedText(id: string): CarriedText | null {
+  try {
+    const raw = sessionStorage.getItem(CARRY_KEY(id));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<CarriedText>;
+    return {
+      title: typeof v.title === "string" ? v.title : "",
+      description: typeof v.description === "string" ? v.description : "",
+      categoryId: typeof v.categoryId === "string" ? v.categoryId : null,
+    };
+  } catch {
+    return null;
+  }
 }

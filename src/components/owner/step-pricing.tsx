@@ -25,7 +25,6 @@ export function StepPricing({ data, config, error, saving, save, back }: StepPro
   );
   const [local, setLocal] = useState<Record<string, string>>({});
   const minQty = data.locks.minQuantity;
-  const maxPercent = config.maxDiscountBps / 100;
 
   function submit() {
     const next: Record<string, string> = {};
@@ -91,8 +90,7 @@ export function StepPricing({ data, config, error, saving, save, back }: StepPro
           Multi-day discounts <span className="font-normal text-muted-foreground">(optional)</span>
         </legend>
         <p className="text-body-md text-muted-foreground">
-          Up to {config.maxDiscountTiers} discounts, each up to {maxPercent}%. Longer rentals need a
-          bigger discount.
+          Longer rentals need a bigger discount.
         </p>
         {tiers.map((t, i) => (
           <div key={i} className="flex flex-wrap items-end gap-3">

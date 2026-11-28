@@ -31,7 +31,7 @@ export default async function EditListingPage({
   if (!data || data.status === "archived") notFound();
   const initial: WizardStepId = (WIZARD_STEPS as readonly string[]).includes(step ?? "")
     ? (step as WizardStepId)
-    : (WIZARD_STEPS[Math.min(Math.max(data.wizardStep, 1), WIZARD_STEPS.length) - 1] ?? "basics");
+    : (WIZARD_STEPS[Math.min(Math.max(data.wizardStep, 1), WIZARD_STEPS.length) - 1] ?? "photos");
 
   return (
     <PageContainer className="py-6 lg:py-10">

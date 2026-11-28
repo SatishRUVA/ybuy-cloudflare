@@ -254,7 +254,6 @@ export async function getWizardConfig(db: SupabaseClient, ownerId: string): Prom
       maxValueCents: t.max_value_cents,
       outcome: t.outcome,
     })),
-    features: { aiListingDraft: app.features.aiListingDraft },
     auctionBounds: {
       floorBps: flags.auction_floor_enabled === true ? Number(c.auction_floor_bps) : null,
       capBps: flags.auction_cap_enabled === true ? Number(c.auction_cap_bps) : null,

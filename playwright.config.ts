@@ -47,6 +47,9 @@ export default defineConfig({
         STRIPE_SECRET_KEY: "sk_test_mock",
         STRIPE_WEBHOOK_SECRET: "whsec_mock",
         STRIPE_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+        // The AI listing draft is mocked by the same server (OpenRouter chat completions).
+        OPENROUTER_API_KEY: "or_mock",
+        OPENROUTER_API_BASE: `http://127.0.0.1:${MOCK_PORT}/api/v1`,
         NO_PROXY: "127.0.0.1,localhost",
         no_proxy: "127.0.0.1,localhost",
       },

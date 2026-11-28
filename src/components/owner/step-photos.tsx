@@ -1,9 +1,14 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ImagePlus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { StepShell, type StepProps } from "@/components/owner/step-shell";
+import { carryText, requestAiDraft, takeCarriedText } from "@/components/owner/wizard-client";
 import { IMAGE_VARIANT_WIDTHS } from "@/lib/images/variants";
 import { ImagePrepError, prepareListingPhoto, type ImageProblem } from "@/lib/images/compress";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
@@ -18,13 +23,52 @@ const PROBLEMS: Record<ImageProblem | "upload", string> = {
   upload: "The upload didn't finish. Check your connection and try again.",
 };
 
-/** Step 2: photos are compressed to WebP variants in the browser, uploaded, then committed. */
+/**
+ * Step 1: photos are compressed to WebP variants in the browser, uploaded, then committed. Once a
+ * photo is up, the server drafts a title and description from them (AI); the owner edits freely,
+ * can regenerate, or type everything themselves if the draft fails.
+ */
 export function StepPhotos({ data, config, error, saving, save, back }: StepProps) {
   const [items, setItems] = useState<Item[]>(data.photos);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const { photos: limits } = config;
+  const [title, setTitle] = useState(data.title);
+  const [description, setDescription] = useState(data.description);
+  const [categoryId, setCategoryId] = useState<string | null>(data.categoryId);
+  const [aiDrafted, setAiDrafted] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [aiProblem, setAiProblem] = useState<string | null>(null);
+  // A saved title or description is never overwritten by an automatic first draft.
+  const edited = useRef(Boolean(data.title || data.description));
+
+  // Text typed on this step before a reload or a Back from the next step.
+  useEffect(() => {
+    const carried = takeCarriedText(data.id);
+    if (!carried || (data.title && data.description)) return;
+    setTitle((t) => t || carried.title);
+    setDescription((d) => d || carried.description);
+    setCategoryId((c) => c ?? carried.categoryId);
+    if (carried.title || carried.description) edited.current = true;
+  }, [data.id, data.title, data.description]);
+
+  async function draft(paths: string[]) {
+    if (paths.length === 0) return;
+    setDrafting(true);
+    setAiProblem(null);
+    const res = await requestAiDraft(data.id, paths);
+    setDrafting(false);
+    if (!res.ok) {
+      setAiProblem(res.error.message);
+      return;
+    }
+    setTitle(res.value.title);
+    setDescription(res.value.description);
+    if (res.value.categoryId) setCategoryId(res.value.categoryId);
+    setAiDrafted(true);
+    edited.current = false;
+  }
 
   async function add(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -53,6 +97,8 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
         added.push({ path: key, url: preview });
       }
       setItems((cur) => [...cur, ...added]);
+      // A first draft writes itself; once the owner has typed, only Regenerate replaces their text.
+      if (added.length > 0 && !edited.current) void draft([...items, ...added].map((i) => i.path));
       if (files.length > room) setProblem(`You can add up to ${limits.max} photos.`);
     } catch (err) {
       setProblem(PROBLEMS[err instanceof ImagePrepError ? err.problem : "upload"]);
@@ -75,13 +121,14 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
       setProblem(`Add at least ${limits.min} photo${limits.min === 1 ? "" : "s"}.`);
       return;
     }
+    carryText(data.id, { title, description, categoryId });
     void save("photos", { paths: items.map((i) => i.path), expectedUpdatedAt: data.updatedAt });
   }
 
   return (
     <StepShell
-      title="Photos"
-      description={`Add ${limits.min}–${limits.max} photos. The first one is the cover.`}
+      title="Add photos"
+      description={`Add ${limits.min}–${limits.max} photos. The first one is the cover. We'll draft a title and description from them.`}
       error={error}
       saving={saving}
       onBack={back}
@@ -168,6 +215,72 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
       <p role={problem ? "alert" : undefined} className="min-h-5 text-body-md text-destructive">
         {problem}
       </p>
+      {items.length > 0 ? (
+        <section aria-labelledby="draft-heading" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h3 id="draft-heading" className="text-title-md text-foreground">
+                Title and description
+              </h3>
+              {aiDrafted ? (
+                <p className="inline-flex items-center gap-1.5 text-label-md text-primary">
+                  <Sparkles aria-hidden="true" className="size-4" />
+                  AI draft - please review
+                </p>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={drafting}
+              disabled={busy}
+              onClick={() => void draft(items.map((i) => i.path))}
+            >
+              <RefreshCw aria-hidden="true" />
+              {aiDrafted ? "Regenerate" : "Draft with AI"}
+            </Button>
+          </div>
+          {drafting ? (
+            <p className="flex items-center gap-2 text-body-md text-muted-foreground">
+              <Spinner label="Writing a draft" />
+              Writing a draft from your photos…
+            </p>
+          ) : null}
+          {aiProblem ? (
+            <p role="status" className="text-body-md text-muted-foreground">
+              {aiProblem}
+            </p>
+          ) : null}
+          <FormField label="Title" optional>
+            {(c) => (
+              <Input
+                {...c}
+                value={title}
+                maxLength={100}
+                onChange={(e) => {
+                  edited.current = true;
+                  setTitle(e.target.value);
+                }}
+              />
+            )}
+          </FormField>
+          <FormField label="Description" optional>
+            {(c) => (
+              <Textarea
+                {...c}
+                rows={5}
+                value={description}
+                maxLength={4000}
+                onChange={(e) => {
+                  edited.current = true;
+                  setDescription(e.target.value);
+                }}
+              />
+            )}
+          </FormField>
+        </section>
+      ) : null}
     </StepShell>
   );
 }

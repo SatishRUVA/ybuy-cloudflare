@@ -8,8 +8,6 @@ import type {
   WizardConfig,
   WizardData,
 } from "@/lib/api/schemas/owner-listing";
-import { limitHint } from "@/components/owner/wizard-client";
-import { formatCents } from "@/lib/search/format";
 
 /**
  * One wizard step: heading, fields, and Back / Save & continue (sticky below lg). The server's
@@ -51,11 +49,7 @@ export function StepShell({
         {description ? <p className="text-body-md text-muted-foreground">{description}</p> : null}
       </header>
       {error ? (
-        <Banner
-          tone="error"
-          title={error.message}
-          description={limitHint(error.detail, formatCents) || undefined}
-        />
+        <Banner tone="error" title={error.message} />
       ) : null}
       {children}
       <div className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-border bg-card px-4 pt-3 pb-safe-3 shadow-sheet lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
