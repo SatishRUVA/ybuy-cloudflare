@@ -1,4 +1,4 @@
-import { Banknote, CircleAlert, CircleCheck, CircleX, Clock, FilePen, PackageCheck, PackageOpen, Truck, ClipboardCheck, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
+import { Banknote, CalendarX2, CircleAlert, CircleCheck, CircleX, Clock, FilePen, PackageCheck, PackageOpen, Truck, ClipboardCheck, Gavel, Pause, Archive, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
 import type {
   DashboardBookingStatus,
   DashboardListingStatus,
@@ -41,6 +41,7 @@ export const LISTING_STATUS: Record<DashboardListingStatus, Pill> = {
   pending_review: { label: "Pending review", tone: "warning", icon: Clock },
   published: { label: "Published", tone: "success", icon: CircleCheck },
   paused: { label: "Paused", tone: "warning", icon: Pause },
+  closed: { label: "Closed", tone: "neutral", icon: CalendarX2 },
   archived: { label: "Archived", tone: "neutral", icon: Archive },
 };
 

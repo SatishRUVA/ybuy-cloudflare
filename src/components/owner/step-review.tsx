@@ -1,30 +1,34 @@
 "use client";
 
-import { CircleCheck, PartyPopper } from "lucide-react";
+import { Info } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PayoutSetupButton } from "@/components/owner/payout-setup";
 import { publishWizard } from "@/components/owner/wizard-client";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import {
   errorMessage,
-  type PublishResult,
   type StepError,
   type WizardConfig,
   type WizardData,
   type WizardStepId,
 } from "@/lib/api/schemas/owner-listing";
+import { daysText, mergeRanges, rangeLabel } from "@/lib/listing/window";
 import { formatCents, formatDailyRate } from "@/lib/search/format";
 
 const STEP_OF_SECTION: Record<string, WizardStepId> = {
   basics: "basics",
   photos: "photos",
   pricing: "pricing",
+  availability: "availability",
   handoff: "handoff",
 };
 
-function Section({
+const fmt = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function Row({
   title,
   step,
   onEdit,
@@ -36,26 +40,26 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section
-      aria-label={title}
-      className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4"
-    >
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="text-title-md text-foreground">{title}</h3>
-        <div className="text-body-md text-muted-foreground">{children}</div>
-      </div>
-      <Button type="button" variant="link" onClick={() => onEdit(step)}>
-        Edit<span className="sr-only"> {title}</span>
-      </Button>
-    </section>
+    <div className="flex flex-col gap-0.5 border-b border-border py-3 last:border-0">
+      <dt className="text-label-md text-muted-foreground">{title}</dt>
+      <dd className="flex items-start justify-between gap-4 text-body-md text-foreground">
+        <span className="min-w-0">{children}</span>
+        <Button type="button" variant="link" onClick={() => onEdit(step)}>
+          Edit<span className="sr-only"> {title}</span>
+        </Button>
+      </dd>
+    </div>
   );
 }
 
-/** Step 7 (07d): summary, payout banner, tier outcome copy, publish. */
+const Sub = ({ children }: { children: React.ReactNode }) => (
+  <span className="block text-body-md text-muted-foreground">{children}</span>
+);
+
+/** Step 6: check everything, then publish. Publishing never waits for payout setup. */
 export function StepReview({
   data,
   config,
-  connectResult,
   onEdit,
   back,
 }: {
@@ -65,56 +69,45 @@ export function StepReview({
   onEdit: (s: WizardStepId) => void;
   back: () => void;
 }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<StepError | null>(null);
-  const [result, setResult] = useState<PublishResult | null>(null);
-  const [payoutsReady, setPayoutsReady] = useState(
-    config.payouts.detailsSubmitted && config.payouts.payoutsEnabled,
-  );
   const live = data.status !== "draft";
+  const payoutsReady = config.payouts.detailsSubmitted && config.payouts.payoutsEnabled;
 
-  const tier = config.valueTiers.find(
-    (t) =>
-      data.itemValueCents >= t.minValueCents &&
-      (t.maxValueCents == null || data.itemValueCents < t.maxValueCents),
-  );
   const category = config.categories.find((c) => c.id === data.categoryId)?.name;
   const p = data.pricing;
+  const w = data.window;
   const h = data.handoff;
+  const firstDay = w?.weekdays[0];
+  const hours = mergeRanges(
+    data.pickupHours.filter((x) => x.weekday === firstDay).map((x) => ({ open: x.open, close: x.close })),
+  );
 
   async function publish() {
     setBusy(true);
     setError(null);
     const res = await publishWizard(data.id);
-    setBusy(false);
     if (res.ok) {
-      setResult(res.value);
+      // The live screen takes over (confetti, Live / In review, what's next); keep the button busy meanwhile.
+      router.push(`/owner/listings/${data.id}/live?new=1`);
       return;
     }
-    if (res.error.error === "connect_required") setPayoutsReady(false);
+    setBusy(false);
     setError(res.error);
   }
 
-  if (result || live) {
-    const status = result?.status ?? data.status;
-    const review = status === "pending_review";
+  if (live) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-xl border border-border bg-card p-6">
-        {review ? <CircleCheck aria-hidden="true" className="size-10 text-primary" /> : <PartyPopper aria-hidden="true" className="size-10 text-primary" />}
         <h2 id="step-title" tabIndex={-1} className="text-headline-sm text-foreground">
-          {review ? "Sent for review" : status === "published" ? "Your listing is live" : "Listing saved"}
+          {data.status === "pending_review" ? "We're taking a quick look" : "This listing is live"}
         </h2>
-        <p className="text-body-lg text-muted-foreground">
-          {review
-            ? "Thanks! Your listing will be reviewed before it goes live."
-            : "Neighbors can find and book it now."}
-        </p>
+        <p className="text-body-lg text-muted-foreground">Changes you save here apply to new bookings.</p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          {status === "published" ? (
-            <Button asChild>
-              <Link href={`/listings/${data.id}`}>View listing</Link>
-            </Button>
-          ) : null}
+          <Button asChild>
+            <Link href={`/owner/listings/${data.id}/live`}>What&apos;s next</Link>
+          </Button>
           <Button asChild variant="secondary">
             <Link href="/owner">Go to owner dashboard</Link>
           </Button>
@@ -128,28 +121,14 @@ export function StepReview({
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h2 id="step-title" tabIndex={-1} className="text-headline-sm text-foreground">
-          Review & publish
+          Check and publish
         </h2>
-        <p className="text-body-md text-muted-foreground">Check everything before it goes live.</p>
+        <p className="text-body-md text-muted-foreground">
+          Make sure everything looks right. You can change any of this later.
+        </p>
       </header>
 
-      {data.reviewNote ? (
-        <Banner tone="warning" title="Changes requested" description={data.reviewNote} />
-      ) : null}
-      {connectResult === "pending" && !payoutsReady ? (
-        <Banner tone="warning" title="Payout setup isn't finished yet" />
-      ) : null}
-      {!payoutsReady ? (
-        <Banner
-          tone="warning"
-          title="Set up payouts to publish"
-          description="Your draft is saved. Finish Stripe payout setup, then come back and publish."
-          action={<PayoutSetupButton label="Set up payouts" variant="secondary" />}
-        />
-      ) : null}
-      {tier?.outcome === "reject" ? (
-        <Banner tone="error" title="This item's value is above what we can list right now." />
-      ) : null}
+      {data.reviewNote ? <Banner tone="warning" title="Changes requested" description={data.reviewNote} /> : null}
       {error ? (
         <Banner
           tone="error"
@@ -176,54 +155,82 @@ export function StepReview({
         />
       ) : null}
 
-      <Section title="Item" step="basics" onEdit={onEdit}>
-        <p className="text-foreground">{data.title || "Untitled"}</p>
-        <p>{[category, formatCents(data.itemValueCents)].filter(Boolean).join(" · ")}</p>
-      </Section>
-      <Section title="Photos" step="photos" onEdit={onEdit}>
-        {data.photos.length} photo{data.photos.length === 1 ? "" : "s"}
-      </Section>
-      <Section title="Pricing" step="pricing" onEdit={onEdit}>
-        {p
-          ? `${formatDailyRate(p.dailyRateCents)} · ${p.quantity} unit${p.quantity === 1 ? "" : "s"}${
-              p.tiers.length ? ` · ${p.tiers.length} discount${p.tiers.length === 1 ? "" : "s"}` : ""
-            }`
-          : "Not set"}
-      </Section>
-      <Section title="Availability" step="availability" onEdit={onEdit}>
-        {data.blocked.length ? `${data.blocked.length} blocked range${data.blocked.length === 1 ? "" : "s"}` : "Open every day"}
-      </Section>
-      <Section title="Handoff" step="handoff" onEdit={onEdit}>
-        {h
-          ? [
-              h.area,
-              "Pickup free",
-              h.deliveryEnabled && h.tripFeeCents != null ? `Delivery ${formatCents(h.tripFeeCents)}` : null,
-              h.installationOffered && h.installationFeeCents != null
-                ? `Setup ${formatCents(h.installationFeeCents)}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : "Not set"}
-      </Section>
-      <Section title="Live bidding" step="bidding" onEdit={onEdit}>
-        {data.biddingEnabled && data.auction
-          ? `Starts at ${formatDailyRate(data.auction.startingPriceCents)}`
-          : "Off"}
-      </Section>
+      <dl className="rounded-xl border border-border bg-card px-4">
+        <Row title="Photos" step="photos" onEdit={onEdit}>
+          {data.photos.length} photo{data.photos.length === 1 ? "" : "s"}
+        </Row>
+        <Row title="Title" step="basics" onEdit={onEdit}>
+          {data.title || "—"}
+        </Row>
+        <Row title="Category" step="basics" onEdit={onEdit}>
+          {category ?? "—"}
+        </Row>
+        <Row title="Price" step="pricing" onEdit={onEdit}>
+          {p ? (
+            <>
+              {formatDailyRate(p.dailyRateCents)}
+              {p.quantity > 1 ? `, ${p.quantity} units` : ""}
+              {p.weeklyDiscountBps > 0 || p.monthlyDiscountBps > 0 ? (
+                <Sub>
+                  {p.weeklyDiscountBps / 100}% off {config.pricing.weeklyMinDays}+ days, {p.monthlyDiscountBps / 100}% off{" "}
+                  {config.pricing.monthlyMinDays} days
+                </Sub>
+              ) : null}
+            </>
+          ) : (
+            "—"
+          )}
+        </Row>
+        <Row title="Availability" step="availability" onEdit={onEdit}>
+          {w ? (
+            <>
+              {fmt(w.opensOn)} – {fmt(w.closesOn)}
+              <Sub>
+                {daysText(w.weekdays)}, {w.noticeDays === 0 ? "same-day" : `${w.noticeDays}-day`} notice
+                {data.blocked.length ? `, ${data.blocked.length} blocked range${data.blocked.length === 1 ? "" : "s"}` : ""}
+              </Sub>
+            </>
+          ) : (
+            "—"
+          )}
+        </Row>
+        <Row title="Pickup" step="handoff" onEdit={onEdit}>
+          {h ? (
+            <>
+              {[h.street, h.city].filter(Boolean).join(", ") || h.area}
+              <Sub>{hours.length ? hours.map(rangeLabel).join(", ") : "No hours set"}</Sub>
+            </>
+          ) : (
+            "—"
+          )}
+        </Row>
+        <Row title="Delivery" step="handoff" onEdit={onEdit}>
+          {h?.deliveryEnabled && h.deliveryFeeCents != null ? (
+            <>
+              {formatCents(h.deliveryFeeCents)} for both trips, up to {h.radiusMiles} miles
+              {h.installationOffered && h.installationFeeCents != null ? (
+                <Sub>Setup help {formatCents(h.installationFeeCents)}</Sub>
+              ) : null}
+            </>
+          ) : (
+            "Not offered"
+          )}
+        </Row>
+      </dl>
+
+      {!payoutsReady ? (
+        <p className="flex items-start gap-2 rounded-xl bg-surface-low px-4 py-3 text-body-md text-foreground">
+          <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          To get paid, you&apos;ll add your bank details. Do it now or after your first booking. Your earnings wait safely
+          until you do.
+        </p>
+      ) : null}
 
       <div className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-border bg-card px-4 pt-3 pb-safe-3 shadow-sheet lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         <Button type="button" variant="secondary" onClick={back} disabled={busy}>
           Back
         </Button>
-        <Button
-          type="button"
-          loading={busy}
-          disabled={!payoutsReady || tier?.outcome === "reject"}
-          onClick={() => void publish()}
-          className="flex-1 lg:flex-none"
-        >
+        <Button type="button" loading={busy} onClick={() => void publish()} className="flex-1 lg:flex-none">
           Publish listing
         </Button>
       </div>

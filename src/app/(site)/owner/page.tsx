@@ -12,7 +12,11 @@ import {
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PayoutSetupButton } from "@/components/owner/payout-setup";
+import { Banner } from "@/components/ui/banner";
 import { signInUrl } from "@/lib/auth/redirect";
+import { EarningsSummarySchema } from "@/lib/payments/earnings";
+import { formatCents } from "@/lib/search/format";
 import { OWNER_SECTIONS, type OwnerSection } from "@/lib/dashboard/schema";
 import {
   getOwnerAuctions,
@@ -48,12 +52,16 @@ export default async function OwnerDashboardPage({
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/owner"));
 
-  const [summary, listings, bookings, auctions] = await Promise.all([
+  const [summary, listings, bookings, auctions, earnings] = await Promise.all([
     getOwnerSummary(db),
     section === "listings" ? getOwnerListings(db, page) : null,
     section === "bookings" ? getOwnerBookings(db, page) : null,
     section === "auctions" ? getOwnerAuctions(db, page) : null,
+    db.rpc("owner_earnings_summary"),
   ]);
+  const held = EarningsSummarySchema.safeParse(earnings.data);
+  // Earnings wait until payout setup is done; say so only when there is something waiting.
+  const heldCents = held.success && !held.data.payoutsEnabled ? held.data.accruingCents : 0;
   const href = (s: OwnerSection, p = 1) => `/owner?section=${s}${p > 1 ? `&page=${p}` : ""}`;
   const total = listings?.total ?? bookings?.total ?? auctions?.total ?? 0;
   const by = summary.listingsByStatus;
@@ -61,6 +69,14 @@ export default async function OwnerDashboardPage({
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." />
+      {heldCents > 0 ? (
+        <Banner
+          tone="warning"
+          title={`${formatCents(heldCents)} is waiting for you`}
+          description="Add your bank details and we'll send it. It takes about 5 minutes."
+          action={<PayoutSetupButton label="Set up payouts" />}
+        />
+      ) : null}
       <SummaryCards s={summary} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionNav
@@ -78,7 +94,7 @@ export default async function OwnerDashboardPage({
             <EmptyState
               icon={LayoutList}
               title="No listings yet"
-              description="Create a draft any time. Publishing needs finished payout setup."
+              description="Create a draft any time. You can publish before setting up payouts."
             />
           ) : (
             <ul className="flex flex-col gap-4">
@@ -116,7 +132,7 @@ export default async function OwnerDashboardPage({
             <EmptyState
               icon={Gavel}
               title="No auctions yet"
-              description="Turn on bidding in a listing's pricing step to run an auction."
+              description="Open dates for bids from a live listing to run an auction."
             />
           ) : (
             <ul className="flex flex-col gap-4">

@@ -47,10 +47,15 @@ export function BlockedCalendar({
   days,
   onToggle,
   locked,
+  outside,
+  initialDay,
 }: {
   days: Set<string>;
   onToggle: (day: string) => void;
   locked: Set<string>;
+  /** Days outside the owner's schedule (not open, before notice, after the window): not tappable. */
+  outside?: (day: string) => boolean;
+  initialDay?: string;
 }) {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => {
@@ -65,20 +70,22 @@ export function BlockedCalendar({
     <div className="max-w-sm rounded-lg border border-border bg-card p-3">
       <CalendarMonth
         today={today}
+        initialDay={initialDay}
         mode="toggle"
         cell={(day) => {
           const isLocked = locked.has(day);
-          const blocked = days.has(day);
+          const isOutside = outside?.(day) ?? false;
+          const blocked = days.has(day) && !isOutside;
           return {
-            label: `${formatLongDay(day)}${isLocked ? ", booked" : blocked ? ", blocked" : ""}`,
-            disabled: day < today || isLocked,
+            label: `${formatLongDay(day)}${isLocked ? ", booked" : isOutside ? ", outside your schedule" : blocked ? ", blocked" : ", open"}`,
+            disabled: day < today || isLocked || isOutside,
             kind: blocked ? "solid" : null,
             pressed: blocked,
             struck: isLocked,
           };
         }}
         onActivate={(day) => {
-          if (day >= today && !locked.has(day)) onToggle(day);
+          if (day >= today && !locked.has(day) && !(outside?.(day) ?? false)) onToggle(day);
         }}
       />
     </div>

@@ -44,6 +44,53 @@ export const AppConfigSchema = z.object({
       minEdgePx: z.number().int().positive(),
       acceptedTypes: z.array(z.string()),
     }),
+    /** Listing rules v2 (docs/listing-rules.md). Bidding keys are read by the bidding screens (12c). */
+    pricing: z.object({
+      maxRentalDays: z.number().int().positive(),
+      weeklyDiscountMinDays: z.number().int().positive(),
+      monthlyDiscountMinDays: z.number().int().positive(),
+      maxDiscountBps: z.number().int().min(0),
+      suggestedRateBps: z.number().int().positive(),
+      suggestedRateMinCents: z.number().int().min(0),
+    }),
+    window: z.object({
+      maxAdvanceDays: z.number().int().min(0),
+      maxOpenDays: z.number().int().positive(),
+      noticeOptions: z.array(z.number().int().min(0)).min(1),
+      sameDayMinLeadMinutes: z.number().int().min(0),
+      closeReminderDays: z.number().int().min(0),
+      maxBlockedRanges: z.number().int().positive(),
+    }),
+    handoff: z.object({
+      presets: z.array(
+        z.object({
+          id: z.string().min(1),
+          label: z.string().min(1),
+          open: z.string().regex(/^\d{2}:\d{2}$/),
+          close: z.string().regex(/^\d{2}:\d{2}$/),
+        }),
+      ),
+      pickupSlotMinutes: z.number().int().positive(),
+      deliverySlotMinutes: z.number().int().positive(),
+      defaultSlotCapacity: z.number().int().positive(),
+      maxSlotCapacity: z.number().int().positive(),
+      maxTurnaroundDays: z.number().int().min(0),
+      maxDeliveryFeeCents: z.number().int().min(0),
+      defaultDeliveryRadiusMiles: z.coerce.number().positive(),
+      maxDeliveryRadiusMiles: z.coerce.number().positive(),
+      maxInstallationFeeCents: z.number().int().min(0),
+    }),
+    bidding: z.object({
+      minStartDays: z.number().int().min(0),
+      floorBps: z.number().int().positive(),
+      capBps: z.number().int().positive(),
+      incrementCents: z.number().int().positive(),
+      closeBeforePickupHours: z.number().int().min(0),
+      antiSnipeWindowSeconds: z.number().int().min(0),
+      antiSnipeExtensionSeconds: z.number().int().min(0),
+      antiSnipeMaxSeconds: z.number().int().min(0),
+      paymentMinutes: z.number().int().positive(),
+    }),
   }),
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;

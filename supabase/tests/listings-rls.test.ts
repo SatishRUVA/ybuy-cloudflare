@@ -369,7 +369,7 @@ describe("child tables (photos, pricing, discount tiers, availability, handoff)"
         "update public.listing_handoff set delivery_enabled = true, trip_fee_cents = 999999, delivery_radius_miles = 10 where listing_id = $1",
         [A_DRAFT],
       ),
-    ).rejects.toThrow(/trip fee cannot exceed/);
+    ).rejects.toThrow(/delivery fee cannot exceed/);
     await db.query(
       "update public.listing_handoff set delivery_enabled = true, trip_fee_cents = 1500, delivery_radius_miles = 10 where listing_id = $1",
       [A_DRAFT],

@@ -24,7 +24,8 @@ step lists for each alert are in [api-gaps.md](./api-gaps.md); this page is the 
 | `close-due-auctions`, `process-auction-offers` | minute | closes auctions, offers to the next bidder |
 | `handoff-holds` | minute | places and releases security holds |
 | `handoff-states` | minute | advances bookings, reveals due reviews, expires requests, sends queued refunds and emails |
-| `owner-payouts` | 10 min | pays owners |
+| `owner-payouts` | 10 min | pays owners (held until the owner finishes payout setup) |
+| `listing-window-jobs` | hourly | closes listings whose window ended, queues the reminder 3 days before (`listing_close_reminder_days`) |
 | `booking-charges` | 10 min | late fees, damage, off-session charges |
 
 If a job stops (`select * from cron.job_run_details order by start_time desc limit 20;`), the usual

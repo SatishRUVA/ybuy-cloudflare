@@ -20,7 +20,8 @@ export function StepShell({
   saving,
   onBack,
   onSubmit,
-  continueLabel = "Save & continue",
+  continueLabel = "Continue",
+  why,
   children,
 }: {
   title: string;
@@ -30,6 +31,8 @@ export function StepShell({
   onBack?: () => void;
   onSubmit: () => void;
   continueLabel?: string;
+  /** What is still missing, shown next to Continue (the button stays pressable to reveal errors). */
+  why?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -52,13 +55,27 @@ export function StepShell({
         <Banner tone="error" title={error.message} />
       ) : null}
       {children}
+      {why ? (
+        <p aria-live="polite" className="text-body-md text-muted-foreground sm:hidden">
+          {why}
+        </p>
+      ) : null}
       <div className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-border bg-card px-4 pt-3 pb-safe-3 shadow-sheet lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         {onBack ? (
           <Button type="button" variant="secondary" onClick={onBack} disabled={saving}>
             Back
           </Button>
         ) : null}
-        <Button type="submit" loading={saving} className="flex-1 lg:flex-none">
+        <p aria-live="polite" className="hidden min-w-0 flex-1 self-center text-body-md text-muted-foreground sm:block">
+          {why}
+        </p>
+        {/* Stays pressable while something is missing, so a Continue attempt can show the inline errors. */}
+        <Button
+          type="submit"
+          loading={saving}
+          aria-disabled={why ? true : undefined}
+          className="flex-1 sm:flex-none aria-disabled:pointer-events-auto"
+        >
           {continueLabel}
         </Button>
       </div>
@@ -84,4 +101,19 @@ export type StepProps = {
   saving: boolean;
   save: (step: SaveStepId, input: object) => Promise<boolean>;
   back: () => void;
+  /** Feeds the live preview card with values that aren't saved yet. */
+  preview: (patch: PreviewPatch) => void;
 };
+
+export type PreviewPatch = Partial<{
+  coverUrl: string | null;
+  title: string;
+  categoryName: string | null;
+  area: string;
+  dailyRateCents: number;
+  weeklyBps: number;
+  monthlyBps: number;
+  windowDays: number;
+  opensOn: string | null;
+  delivery: boolean;
+}>;

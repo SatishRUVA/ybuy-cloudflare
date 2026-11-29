@@ -54,15 +54,18 @@ Changing `handoff_pin_key` invalidates every PIN issued before; they expire with
 | `pnpm build:e2e && pnpm test:e2e`                      | Playwright at 390 px and 1280 px against the in-memory Supabase mock (`e2e/mock-supabase`, port **55321** by default so it never collides with a local `supabase start` on 54321; override with `MOCK_SUPABASE_PORT`, and rebuild with a matching URL), with axe |
 | `pnpm test:guard`                                      | Proves the dev-only mock session is compiled out of production builds                                |
 
-## Build order (11 phases)
+## Build order (12 phases)
 
 0 audit · 1 foundation and shell · 2 sign-in and onboarding · **3 discovery** (3a data model and
 RLS, then search and listing pages) · 4 booking + Stripe redirect · 5 bidding · 6 owner listing
 wizard · 7 dashboards · 8 handoff, messaging, notifications · 9 Stripe Connect, payouts, refunds ·
-10 reviews, wishlist, requests, support, settings · 11 testing and launch.
+10 reviews, wishlist, requests, support, settings · 11 testing and launch · 12 listing rules v2
+(**done**: 12a database, 12b wizard, 12c live screen and bidding, 12d fixes, e2e and seed).
 
 ## Rules of the codebase
 
+- **Listing rules** (window, discounts, handoff, bidding, payouts timing): `docs/listing-rules.md`,
+  reference UI `public/ybuy-list-item-prototype.html`. Phase 12 is done: plan in `docs/phase-12-plan.md`, reviews in `docs/phase-12*-review.md`.
 - **No business logic in the UI.** Prices, fees, tax, holds, availability, bidding state, limits:
   everything comes from typed services in `src/lib/api/*` (Zod-validated). Missing endpoints are stubbed
   and listed in `docs/api-gaps.md`.

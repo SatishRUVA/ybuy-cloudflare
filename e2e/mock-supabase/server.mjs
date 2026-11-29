@@ -67,6 +67,8 @@ const CATEGORIES = [
 ];
 const lid = (n) => `5eed0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 // [title, rate USD, lat, lng, category, delivery, bidding, days old, area]
+// Local calendar dates, like the browser and the app server on this machine (not UTC).
+const daysFromNow = (n) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA");
 const CATALOG = [
   ["Cordless drill", 15, 41.259, -95.978, "tools", false, false, 5, "Dundee"],
   ["Pressure washer", 40, 41.3, -95.95, "tools", true, true, 3, "Benson"],
@@ -82,6 +84,7 @@ const CATALOG = [
   ["Movie projector", 50, 41.1544, -96.042, "party", true, true, 12, "Papillion"],
   ["Drill press", 60, 40.8136, -96.7026, "tools", false, false, 2, "Lincoln"],
   ["Hedge trimmer", 22, 41.27, -95.94, "tools", false, false, 13, "Midtown"],
+  ["Vintage canoe", 30, 41.25, -95.95, "outdoors", false, false, 14, "Dundee"],
 ].map(([title, rate, lat, lng, cat, delivery, bidding, days, area], i) => ({
   id: lid(i + 1),
   title,
@@ -98,6 +101,10 @@ const CATALOG = [
   // Folding tables: installation $10, 10% round-trip discount (screen 05 state).
   installationFeeCents: i === 8 ? 1000 : null,
   roundTripDiscountBps: i === 8 ? 1000 : null,
+  // Hedge trimmer opens next month ("Available from"); the canoe's window has ended (closed, not searchable).
+  opensOn: i === 13 ? daysFromNow(30) : null,
+  closesOn: i === 13 ? daysFromNow(60) : i === 14 ? daysFromNow(-5) : null,
+  closed: i === 14,
 }));
 
 // ---- listing detail / quote fixtures (stand-ins for get_listing_detail / get_quote_inputs) ----
@@ -157,6 +164,10 @@ function listingDetail(id) {
     dailyRateCents: l.rate,
     totalUnits: l.units,
     discountTiers: MOCK_TIERS,
+    status: l.closed ? "closed" : "published",
+    opensOn: l.opensOn ?? null,
+    closesOn: l.closesOn ?? null,
+    noticeDays: l.opensOn || l.closesOn ? 0 : null,
     handoff: {
       pickupArea: `Near ${l.area}`,
       deliveryEnabled: l.delivery,
@@ -175,7 +186,7 @@ function listingDetail(id) {
     },
     holdAmountCents: MOCK_CONFIG.holdAmountCents,
     maxRentalDays: MOCK_CONFIG.maxRentalDays,
-    similar: CATALOG.filter((x) => x.cat === l.cat && x.id !== l.id)
+    similar: CATALOG.filter((x) => x.cat === l.cat && x.id !== l.id && !x.closed)
       .slice(0, 4)
       .map((x) => ({
         id: x.id,
@@ -239,6 +250,31 @@ function deliverySlots({ target, start_date, end_date }) {
   );
 }
 
+const PRESETS = [
+  { id: "morning", label: "Mornings", open: "08:00", close: "12:00" },
+  { id: "afternoon", label: "Afternoons", open: "12:00", close: "17:00" },
+  { id: "evening", label: "Evenings", open: "17:00", close: "21:00" },
+];
+/** A finished listing (every step saved), as the wizard would leave it. Window: today .. +29 days unless given. */
+function completeListing(b) {
+  return {
+    description: "Cleaned after every rental.",
+    opens_on: b.opensOn ?? daysFromNow(0),
+    closes_on: b.closesOn ?? daysFromNow(29),
+    notice_days: 0,
+    available_weekdays: [0, 1, 2, 3, 4, 5, 6],
+    pricing: { daily_rate_cents: 2500, quantity: 1, weekly_discount_bps: 1000, monthly_discount_bps: 2500 },
+    blocked: [],
+    hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, open_time: "08:00:00", close_time: "12:00:00", capacity: 1 })),
+    handoff: {
+      pickup_area: "Near Dundee", pickup_zip: "68132", delivery_enabled: false, delivery_fee_cents: null,
+      delivery_radius_miles: null, slot_capacity: 1, installation_offered: false, installation_fee_cents: null,
+    },
+    address: { street_address: "100 Dodge St", unit: null, city: "Omaha", region: "NE", google_place_id: null },
+    photos: ["photo-1"],
+  };
+}
+const OWNER_BIDDING_MIN_START_DAYS = 2;
 const OWNER_CATEGORY = "0c0c0c0c-0000-4000-8000-000000000001";
 const OWNER_TIERS = [
   { label: "Standard", min_value_cents: 0, max_value_cents: 100001, outcome: "publish" },
@@ -580,7 +616,9 @@ function auctionStateJson(a, user) {
           ? highest + AUCTION_RULES.minIncrementCents
           : a.startingPriceCents
         : null,
-    maxBidCents: null,
+    maxBidCents: a.capCents ?? null,
+    floorCents: a.floorCents ?? null,
+    capCents: a.capCents ?? null,
     bidCount: a.bids.length,
     rules: {
       maxBidsPerBidder: AUCTION_RULES.maxBidsPerBidder,
@@ -621,6 +659,11 @@ function placeBid(a, bidder, amount, { checkProfile = true } = {}) {
   }
   const bid = { id: randomUUID(), bidder, amount, placedAt: t, seq: (a.seq = (a.seq ?? 0) + 1) };
   a.bids.push(bid);
+  // A bid at the Book now price ends bidding at once.
+  if (a.capCents != null && amount >= a.capCents) {
+    a.endsAt = a.originalEndsAt = t;
+    return [200, bid];
+  }
   if (a.endsAt - t <= AUCTION_RULES.extensionWindowSeconds * 1000) {
     a.endsAt = Math.min(
       a.endsAt + AUCTION_RULES.extensionSeconds * 1000,
@@ -729,7 +772,7 @@ function searchCatalog(a) {
     lng: a.center_lng ?? zip?.lng ?? CENTER.lng,
   };
   const radiusM = Math.min(a.radius_miles ?? 25, 100) * 1609.344;
-  let rows = CATALOG.map((l) => ({
+  let rows = CATALOG.filter((l) => !l.closed).map((l) => ({
     ...l,
     dist: haversine(center.lat, center.lng, l.lat, l.lng),
   })).filter(
@@ -770,6 +813,7 @@ function searchCatalog(a) {
     trip_fee_cents: l.delivery ? 1500 : null,
     bidding_enabled: l.bidding,
     photo_path: null,
+    available_from: l.opensOn && l.opensOn > daysFromNow(0) ? l.opensOn : null,
     total_count: total,
   }));
 }
@@ -989,6 +1033,8 @@ const server = createServer(async (req, res) => {
         startDate: "2027-03-10",
         endDate: "2027-03-12",
         startingPriceCents: b.startingPriceCents ?? 1000,
+        capCents: b.capCents ?? null,
+        floorCents: b.floorCents ?? null,
         startsAt: t + (b.startsIn ?? -3600) * 1000,
         endsAt: t + (b.endsIn ?? 3600) * 1000,
         originalEndsAt: t + (b.endsIn ?? 3600) * 1000,
@@ -1308,6 +1354,24 @@ const server = createServer(async (req, res) => {
         places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {
           photos: { min: 1, max: 4, maxBytes: 3 * 1024 * 1024, minEdgePx: 320, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
+          pricing: {
+            maxRentalDays: 30, weeklyDiscountMinDays: 7, monthlyDiscountMinDays: 30, maxDiscountBps: 5000,
+            suggestedRateBps: 400, suggestedRateMinCents: 500,
+          },
+          window: {
+            maxAdvanceDays: 180, maxOpenDays: 30, noticeOptions: [0, 1, 2], sameDayMinLeadMinutes: 120,
+            closeReminderDays: 3, maxBlockedRanges: 50,
+          },
+          handoff: {
+            presets: PRESETS,
+            pickupSlotMinutes: 60, deliverySlotMinutes: 120, defaultSlotCapacity: 1, maxSlotCapacity: 10,
+            maxTurnaroundDays: 2, maxDeliveryFeeCents: 5000, defaultDeliveryRadiusMiles: 10,
+            maxDeliveryRadiusMiles: 25, maxInstallationFeeCents: 10000,
+          },
+          bidding: {
+            minStartDays: 2, floorBps: 7000, capBps: 13000, incrementCents: 100, closeBeforePickupHours: 24,
+            antiSnipeWindowSeconds: 120, antiSnipeExtensionSeconds: 120, antiSnipeMaxSeconds: 600, paymentMinutes: 60,
+          },
         },
       });
     }
@@ -1320,7 +1384,7 @@ const server = createServer(async (req, res) => {
         defaultRadiusMiles: 25,
         maxRadiusMiles: 100,
         pageSize: PAGE_SIZE,
-        maxDailyRateCents: Math.max(...CATALOG.map((l) => l.rate)),
+        maxDailyRateCents: Math.max(...CATALOG.filter((l) => !l.closed).map((l) => l.rate)),
       });
     }
     if (p === "/rest/v1/rpc/search_listings") {
@@ -1835,14 +1899,14 @@ const server = createServer(async (req, res) => {
           .filter((l) => l.owner_id === user.id)
           .map((l) => ({
             id: l.id, title: l.title, status: l.status, photoPath: null, pausedReason: l.paused_reason ?? null,
-            reviewNote: null, biddingEnabled: false, updatedAt: l.updated_at,
+            reviewNote: null, biddingEnabled: Boolean(l.bidding_enabled), updatedAt: l.updated_at,
           }));
         return json(res, 200, page(rows));
       }
       if (name === "dashboard_owner_bookings") return json(res, 200, page(d.ownerBookings ?? []));
       if (name === "dashboard_owner_auctions") return json(res, 200, page(d.ownerAuctions ?? []));
       if (name === "dashboard_owner_summary") {
-        const by = { draft: 0, pending_review: 0, published: 0, paused: 0, archived: 0 };
+        const by = { draft: 0, pending_review: 0, published: 0, paused: 0, closed: 0, archived: 0 };
         for (const l of state.owner.listings.values()) if (l.owner_id === user.id) by[l.status] += 1;
         return json(res, 200, {
           upcomingBookings: (d.ownerBookings ?? []).filter((x) => x.status === "confirmed").length,
@@ -1877,6 +1941,9 @@ const server = createServer(async (req, res) => {
         paused_reason: b.status === "paused" ? "owner" : null,
         upcoming: b.upcoming ?? 0,
         openAuction: Boolean(b.openAuction),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        turnaround_days: 0,
+        ...(b.complete === false ? {} : completeListing(b)),
       });
       if (b.payouts !== undefined)
         state.owner.payouts.set(b.ownerId, { details_submitted: b.payouts, payouts_enabled: b.payouts });
@@ -1912,20 +1979,20 @@ const server = createServer(async (req, res) => {
       );
       return ownerRows(rows);
     }
-    if (p === "/rest/v1/listing_pricing") {
-      const l = state.owner.listings.get(eq("listing_id"));
-      return ownerRows(l ? [{ daily_rate_cents: 2500, quantity: 1 }] : []);
+    {
+      const table = /^\/rest\/v1\/(listing_[a-z_]+)$/.exec(p)?.[1];
+      const l = table ? state.owner.listings.get(eq("listing_id")) : null;
+      const rowsOf = {
+        listing_pricing: () => (l?.pricing ? [l.pricing] : []),
+        listing_handoff: () => (l?.handoff ? [l.handoff] : []),
+        listing_pickup_hours: () => l?.hours ?? [],
+        listing_availability: () => (l?.blocked ?? []).map((r) => ({ starts_on: r.startsOn, ends_on: r.endsOn, kind: "blocked" })),
+        listing_private_address: () => (l?.address ? [l.address] : []),
+        listing_photos: () => (l?.photos ?? []).map((storage_path, position) => ({ storage_path, position })),
+      }[table];
+      if (rowsOf) return ownerRows(rowsOf());
+      if (["listing_discount_tiers", "listing_auction_drafts"].includes(table)) return ownerRows([]);
     }
-    if (
-      [
-        "listing_photos",
-        "listing_discount_tiers",
-        "listing_availability",
-        "listing_handoff",
-        "listing_auction_drafts",
-      ].some((t) => p === `/rest/v1/${t}`)
-    )
-      return ownerRows([]);
     // Google Places API (New) stand-in plus the server-side helpers it feeds. The mock only knows two
     // places: a street address ("dodge") and a city ("omaha"); anything else has no suggestions.
     // POST /__mock/google { mode: "ok" | "fail" } switches it; GET shows the calls.
@@ -2046,7 +2113,10 @@ const server = createServer(async (req, res) => {
         if (t.outcome === "reject") return json(res, 400, pgError("value_too_high"));
         if (l.upcoming > 0 && a.p_item_value_cents !== l.item_value_cents)
           return json(res, 400, pgError("locked_item_value"));
-        Object.assign(l, { title: a.p_title, item_value_cents: a.p_item_value_cents, updated_at: now() });
+        Object.assign(l, {
+          title: a.p_title, description: a.p_description ?? l.description, category_id: a.p_category_id ?? l.category_id,
+          item_value_cents: a.p_item_value_cents, updated_at: now(),
+        });
         if (l.status === "published" && t.outcome === "review") l.status = "pending_review";
         return json(res, 200, { status: l.status, outcome: t.outcome, tierLabel: t.label, updatedAt: l.updated_at });
       }
@@ -2054,13 +2124,92 @@ const server = createServer(async (req, res) => {
         Object.assign(l, { photos: a.p_paths, updated_at: now() });
         return json(res, 200, { updatedAt: l.updated_at });
       }
+      if (fn === "listing_save_pricing") {
+        const w = a.p_weekly_discount_bps;
+        const m = a.p_monthly_discount_bps;
+        if (w > OWNER_CONFIG.max_discount_bps || m > OWNER_CONFIG.max_discount_bps) return json(res, 400, pgError("discount_over_max"));
+        if (m < w) return json(res, 400, pgError("monthly_below_weekly"));
+        l.pricing = { daily_rate_cents: a.p_daily_rate_cents, quantity: a.p_quantity, weekly_discount_bps: w, monthly_discount_bps: m };
+        l.updated_at = now();
+        return json(res, 200, { updatedAt: l.updated_at });
+      }
+      if (fn === "listing_save_availability") {
+        if (a.p_weekdays.length === 0) return json(res, 400, pgError("invalid_weekdays"));
+        Object.assign(l, {
+          opens_on: a.p_opens_on, closes_on: a.p_closes_on, notice_days: a.p_notice_days,
+          available_weekdays: a.p_weekdays, blocked: a.p_ranges, updated_at: now(),
+        });
+        return json(res, 200, { updatedAt: l.updated_at });
+      }
+      if (fn === "listing_save_pickup_hours") {
+        const days = l.available_weekdays ?? [0, 1, 2, 3, 4, 5, 6];
+        const per = a.p_presets
+          ? a.p_presets.map((id) => PRESETS.find((x) => x.id === id)).filter(Boolean).map((x) => [x.open, x.close])
+          : [...new Set((a.p_hours ?? []).map((h) => `${h.open}|${h.close}`))].map((k) => k.split("|"));
+        if (per.length === 0) return json(res, 400, pgError("invalid_hours"));
+        l.hours = days.flatMap((weekday) =>
+          per.map(([o, c]) => ({ weekday, open_time: `${o.slice(0, 5)}:00`, close_time: `${c.slice(0, 5)}:00`, capacity: a.p_capacity ?? 1 })),
+        );
+        l.updated_at = now();
+        return json(res, 200, {
+          updatedAt: l.updated_at,
+          hours: l.hours.map((h) => ({ weekday: h.weekday, open: h.open_time.slice(0, 5), close: h.close_time.slice(0, 5) })),
+        });
+      }
+      if (fn === "listing_save_handoff") {
+        if (a.p_delivery_enabled && a.p_delivery_fee_cents > OWNER_CONFIG.max_delivery_fee_cents)
+          return json(res, 400, pgError("fee_over_max"));
+        l.handoff = {
+          pickup_area: a.p_pickup_area, pickup_zip: a.p_zip, delivery_enabled: a.p_delivery_enabled,
+          delivery_fee_cents: a.p_delivery_fee_cents, delivery_radius_miles: a.p_delivery_radius_miles,
+          slot_capacity: a.p_slot_capacity, installation_offered: a.p_installation_offered,
+          installation_fee_cents: a.p_installation_fee_cents,
+        };
+        Object.assign(l, { approx_area: a.p_area, turnaround_days: a.p_turnaround_days, updated_at: now() });
+        return json(res, 200, { updatedAt: l.updated_at });
+      }
+      if (fn === "listing_save_pickup_address") {
+        l.address = { street_address: a.p_street, unit: a.p_unit, city: a.p_city, region: a.p_region, google_place_id: a.p_place_id };
+        return json(res, 200, { ok: true });
+      }
+      if (fn === "listing_save_bidding") {
+        if (l.status !== "published") return json(res, 400, pgError("not_published"));
+        if (!a.p_enabled) {
+          l.bidding_enabled = false;
+          l.openAuction = false;
+          return json(res, 200, { updatedAt: l.updated_at, biddingEnabled: false });
+        }
+        if (a.p_start_date < daysFromNow(OWNER_BIDDING_MIN_START_DAYS)) return json(res, 400, pgError("start_too_soon"));
+        const daily = l.pricing?.daily_rate_cents ?? 2500;
+        const floor = Math.round((daily * 7000) / 10000);
+        const cap = Math.round((daily * 13000) / 10000);
+        if (a.p_min_bid_cents != null && (a.p_min_bid_cents < floor || a.p_min_bid_cents > cap))
+          return json(res, 400, pgError("invalid_min_bid"));
+        const t = Date.now();
+        const ends = Date.parse(`${a.p_start_date}T00:00:00Z`) - 24 * 3_600_000;
+        state.auctions.push({
+          id: randomUUID(), listingId: l.id, startDate: a.p_start_date, endDate: a.p_end_date,
+          startingPriceCents: a.p_min_bid_cents ?? floor, floorCents: floor, capCents: cap,
+          startsAt: t - 1000, endsAt: ends, originalEndsAt: ends, status: "open", bids: [], offers: [],
+        });
+        Object.assign(l, { bidding_enabled: true, openAuction: true, updated_at: now() });
+        return json(res, 200, { updatedAt: l.updated_at, biddingEnabled: true });
+      }
+      if (fn === "listing_reopen") {
+        if (l.status !== "closed") return json(res, 400, pgError("not_closed"));
+        const length = Math.round((Date.parse(l.closes_on) - Date.parse(l.opens_on)) / 86_400_000);
+        Object.assign(l, { status: "published", opens_on: daysFromNow(0), closes_on: daysFromNow(length), updated_at: now() });
+        return json(res, 200, { status: "published", opensOn: l.opens_on, closesOn: l.closes_on });
+      }
       if (fn === "listing_publish") {
-        const payouts = state.owner.payouts.get(ownerUser.id);
-        if (!payouts?.details_submitted || !payouts.payouts_enabled)
-          return json(res, 400, pgError("connect_required"));
+        // Publishing never waits for payout setup; the live screen offers it afterwards.
         const t = tier(l.item_value_cents);
         l.status = t.outcome === "review" ? "pending_review" : "published";
-        return json(res, 200, { status: l.status, outcome: t.outcome, tierLabel: t.label });
+        const payouts = state.owner.payouts.get(ownerUser.id);
+        return json(res, 200, {
+          status: l.status, outcome: t.outcome, tierLabel: t.label,
+          payoutsReady: Boolean(payouts?.details_submitted && payouts.payouts_enabled),
+        });
       }
       if (fn === "listing_delete_draft") {
         if (l.status !== "draft") return json(res, 400, pgError("not_draft"));

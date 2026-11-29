@@ -1,12 +1,14 @@
-import { Gavel, MapPin } from "lucide-react";
+import { CalendarClock, CalendarX2, Gavel, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
 import { BookingCard } from "@/components/listing/booking-card";
+import { BidDatesCard } from "@/components/listing/bid-dates-card";
 import { ListingGallery } from "@/components/listing/gallery";
 import { ListingTabs } from "@/components/listing/listing-tabs";
 import { OwnerCard } from "@/components/listing/owner-card";
+import { Banner } from "@/components/ui/banner";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { absolutePhotoUrl, getListingDetail, type ListingDetail } from "@/lib/listing/detail";
@@ -28,6 +30,9 @@ export function generateStaticParams() {
 
 type Props = { params: Promise<{ id: string }> };
 
+const fromLabel = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 function summary(listing: ListingDetail): string {
   const lead = [formatDailyRate(listing.dailyRateCents), listing.area].filter(Boolean).join(" · ");
   const text = listing.description.replace(/\s+/g, " ").trim();
@@ -38,7 +43,9 @@ function summary(listing: ListingDetail): string {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const listing = await getListingDetail(id);
-  if (!listing) return { title: "Listing not available", robots: { index: false } };
+  if (!listing || listing.status === "closed") {
+    return { title: listing ? `${listing.title} (closed)` : "Listing not available", robots: { index: false } };
+  }
 
   const description = summary(listing);
   const image = listing.photos[0] ? absolutePhotoUrl(listing.photos[0].path) : null;
@@ -104,13 +111,16 @@ export default async function ListingPage({ params }: Props) {
   const listing = await getListingDetail(id);
   if (!listing) notFound();
   const reviews = await getListingReviews(id);
+  const closed = listing.status === "closed";
+  const today = new Date().toISOString().slice(0, 10);
+  const availableFrom = !closed && listing.opensOn && listing.opensOn > today ? listing.opensOn : null;
 
   // `<` is escaped so listing text can never close the script tag.
   const jsonLd = JSON.stringify(structuredData(listing)).replace(/</g, "\\u003c");
 
   return (
     <PageContainer className="py-6 lg:py-8">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      {closed ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <nav aria-label="Breadcrumb" className="mb-4 text-body-md text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
@@ -145,23 +155,42 @@ export default async function ListingPage({ params }: Props) {
                 {listing.area ?? "Location on request"}
                 <span>· approximate location</span>
               </span>
-              {listing.biddingEnabled ? (
+              {closed ? (
+                <StatusPill tone="neutral" icon={CalendarX2}>
+                  Not available
+                </StatusPill>
+              ) : null}
+              {availableFrom ? (
+                <StatusPill tone="info" icon={CalendarClock}>
+                  Available from {fromLabel(availableFrom)}
+                </StatusPill>
+              ) : null}
+              {!closed && listing.biddingEnabled ? (
                 <StatusPill tone="warning" icon={Gavel}>
-                  Bidding
+                  Open for bids
                 </StatusPill>
               ) : null}
             </p>
-            {listing.biddingEnabled ? (
-              <Button asChild variant="tonal" size="sm" className="self-start">
-                <Link href={`/listings/${listing.id}/bid`}>
-                  <Gavel aria-hidden="true" /> See live bidding
-                </Link>
-              </Button>
+            {closed ? (
+              <Banner
+                tone="info"
+                title="This listing isn't available right now"
+                description="The owner's listing period has ended, so it can't be booked or bid on. Existing bookings aren't affected."
+                action={
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={listing.category ? `/search?cat=${encodeURIComponent(listing.category.slug)}` : "/search"}>
+                      Find something similar
+                    </Link>
+                  </Button>
+                }
+              />
             ) : null}
+            {!closed && listing.biddingEnabled ? <BidDatesCard listingId={listing.id} /> : null}
           </header>
           {listing.owner ? <OwnerCard owner={listing.owner} ownerId={reviews.ownerId} rating={reviews.owner} /> : null}
           <ListingTabs listing={listing} reviews={reviews} />
         </div>
+        {closed ? null : (
         <aside aria-label="Booking" className="lg:sticky lg:top-24 lg:self-start">
           <BookingCard
             listingId={listing.id}
@@ -173,8 +202,10 @@ export default async function ListingPage({ params }: Props) {
             holdAmountCents={listing.holdAmountCents}
             blockedRanges={listing.blockedRanges}
             maxRentalDays={listing.maxRentalDays}
+            availableFrom={availableFrom}
           />
         </aside>
+        )}
       </div>
     </PageContainer>
   );

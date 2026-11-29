@@ -36,9 +36,8 @@ it("rejects a full, closed, wrong-day, missing or past window", async () => {
   await expect(book(t, { renter: OTHER, pickup: slot(3, 8) })).rejects.toThrow(/pickup_slot_invalid/);
   await expect(book(t, { renter: OTHER, pickup: slot(4, 9) })).rejects.toThrow(/pickup_slot_invalid/);
   await expect(book(t, { renter: OTHER, pickup: null })).rejects.toThrow(/pickup_slot_required/);
-  await expect(book(t, { renter: OTHER, start: -1, end: 2, pickup: slot(-1, 9) })).rejects.toThrow(
-    /pickup_slot_invalid/,
-  );
+  // Phase 12a: the listing rules refuse a past start before the window check.
+  await expect(book(t, { renter: OTHER, start: -1, end: 2, pickup: slot(-1, 9) })).rejects.toThrow(/start_in_past/);
 });
 
 it("an expired booking frees its window", async () => {

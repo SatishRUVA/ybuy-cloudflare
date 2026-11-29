@@ -1,45 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Combobox } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Choice } from "@/components/owner/choice";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
 import { centsToDollars, dollarsToCents, takeCarriedText } from "@/components/owner/wizard-client";
 
-const TOO_HIGH = "This item's value is above what we can list right now.";
-
-/** Step 2 (07 / 07a): title and description (drafted on the photos step), category, item value. */
-export function StepBasics({ data, config, error, saving, save }: StepProps) {
+/** Step 2: category and item value. Title and description live on the Photos step (AI draft) and are saved here with them. */
+export function StepBasics({ data, config, error, saving, save, back, preview }: StepProps) {
   const [title, setTitle] = useState(data.title);
   const [description, setDescription] = useState(data.description);
   const [categoryId, setCategoryId] = useState(data.categoryId ?? "");
   const [value, setValue] = useState(data.itemValueCents ? centsToDollars(data.itemValueCents) : "");
-  const [local, setLocal] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false);
 
-  // Text from the photos step (AI draft or typed) fills whatever the saved listing doesn't have yet.
+  // The photos step is the only place the text is edited; its latest text wins over what was saved.
   useEffect(() => {
     const carried = takeCarriedText(data.id);
     if (!carried) return;
-    if (!data.title) setTitle((t) => t || carried.title);
-    if (!data.description) setDescription((d) => d || carried.description);
+    if (carried.title) setTitle(carried.title);
+    if (carried.description || carried.title) setDescription(carried.description);
     if (!data.categoryId && carried.categoryId) setCategoryId((c) => c || carried.categoryId!);
-  }, [data.id, data.title, data.description, data.categoryId]);
+  }, [data.id, data.categoryId]);
 
   const cents = dollarsToCents(value);
-  const tier = cents == null ? null : config.valueTiers.find(
-    (t) => cents >= t.minValueCents && (t.maxValueCents == null || cents < t.maxValueCents),
-  );
+  const problems: Record<string, string> = {};
+  if (title.trim().length < 3) problems.title = "Go back to Photos and add a title.";
+  if (!categoryId) problems.category = "Pick a category.";
+  if (cents == null || cents < 100) problems.value = "Enter roughly what it's worth.";
+  const why = Object.values(problems)[0]?.replace(/\.$/, "");
+
+  useEffect(() => {
+    preview({
+      title: title.trim(),
+      categoryName: config.categories.find((c) => c.id === categoryId)?.name ?? null,
+    });
+  }, [title, categoryId, config.categories, preview]);
 
   function submit() {
-    const next: Record<string, string> = {};
-    if (title.trim().length < 3) next.title = "Add a title of at least 3 characters.";
-    if (!categoryId) next.category = "Choose a category.";
-    if (cents == null || cents < 100) next.value = "Enter the item's value in dollars.";
-    else if (tier?.outcome === "reject") next.value = TOO_HIGH;
-    setLocal(next);
-    if (Object.keys(next).length > 0 || cents == null) return;
+    setTried(true);
+    if (why || cents == null) return;
     void save("basics", {
       title,
       description,
@@ -51,57 +52,42 @@ export function StepBasics({ data, config, error, saving, save }: StepProps) {
 
   return (
     <StepShell
-      title="Item details"
-      description="Tell renters what you're listing."
+      title="About your item"
+      description="Pick a category and tell us roughly what it's worth."
       error={error}
       saving={saving}
+      onBack={back}
       onSubmit={submit}
+      why={why}
     >
-      <FormField label="Title" required error={local.title ?? fieldError(error, ["invalid_title"])}>
-        {(c) => (
-          <Input {...c} value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
-        )}
-      </FormField>
+      {tried && problems.title ? (
+        <p role="alert" className="text-body-md text-destructive">
+          {problems.title}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <h3 className="text-title-md text-foreground">Category</h3>
+        <Choice
+          variant="card"
+          label="Category"
+          value={categoryId}
+          onChange={setCategoryId}
+          options={config.categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+        />
+        {(tried ? problems.category : undefined) ?? fieldError(error, ["invalid_category"]) ? (
+          <p role="alert" className="text-body-md text-destructive">
+            {(tried ? problems.category : undefined) ?? error?.message}
+          </p>
+        ) : null}
+      </div>
       <FormField
-        label="Description"
-        optional
-        error={fieldError(error, ["invalid_description"])}
-        hint="What's included, condition, anything renters should know."
-      >
-        {(c) => (
-          <Textarea
-            {...c}
-            rows={5}
-            value={description}
-            maxLength={4000}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        )}
-      </FormField>
-      <FormField
-        label="Category"
+        label="What's it worth? ($)"
         required
-        error={local.category ?? fieldError(error, ["invalid_category"])}
-      >
-        {(c) => (
-          <Combobox
-            {...c}
-            value={categoryId}
-            onValueChange={setCategoryId}
-            placeholder="Choose a category"
-            searchPlaceholder="Search categories"
-            options={config.categories.map((cat) => ({ value: cat.id, label: cat.name }))}
-          />
-        )}
-      </FormField>
-      <FormField
-        label="Item value ($)"
-        required
+        hint="Renters don't see this."
         error={
-          local.value ??
+          (tried ? problems.value : undefined) ??
           fieldError(error, ["invalid_value", "value_too_high", "locked_item_value"])
         }
-        warning={tier?.outcome === "reject" ? TOO_HIGH : undefined}
       >
         {(c) => (
           <Input

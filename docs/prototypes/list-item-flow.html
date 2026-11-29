@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>List an item · YBuy prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --primary:#0F5A43;--primary-deep:#003828;--bg:#FAF8F4;--white:#fff;
+  --mint:#E3F1EA;--low:#F3F1EC;--high:#EAE7E0;--line:#DCE2DD;--text:#17211C;--muted:#5B6A62;
+  --warn:#B76A1E;--warn-bg:#FDF3E7;--warn-on:#7A430D;--err:#BA1A1A;
+  --r12:12px;--r16:16px;--r20:20px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:16px/24px Inter,system-ui,sans-serif;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #6BB39A;outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.top{position:sticky;top:0;z-index:20;background:rgba(250,248,244,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1120px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:700;font-size:20px;color:var(--primary);letter-spacing:-.02em}
+.proto{font-size:13px;color:var(--muted);background:var(--low);padding:2px 10px;border-radius:99px}
+.top .sp{flex:1}
+.linkbtn{background:none;border:0;color:var(--primary);font-weight:600;cursor:pointer;padding:8px;min-height:44px}
+.pvbtn{display:none}
+.progress{max-width:1120px;margin:0 auto;padding:0 16px 12px;display:flex;align-items:center;gap:12px}
+.bar{flex:1;height:6px;background:var(--high);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--primary);border-radius:99px;transition:width .35s ease}
+.ptext{font-size:13px;color:var(--muted);white-space:nowrap}
+
+.wrap{max-width:1120px;margin:0 auto;padding:28px 16px 140px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;align-items:start}
+.step{display:none}
+.step.on{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:28px;line-height:34px;margin:0 0 6px;letter-spacing:-.015em}
+h1:focus{outline:none}
+.lede{color:var(--muted);margin:0 0 24px;max-width:60ch}
+h2{font-size:18px;line-height:24px;margin:0 0 4px}
+.hint{font-size:14px;line-height:20px;color:var(--muted);margin:0}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--r16);padding:20px;margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:16px;min-width:0}
+.field>label,.lbl{font-size:15px;font-weight:600}
+.input{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r12);background:var(--white);transition:border-color .15s,box-shadow .15s}
+.input:hover{border-color:#BFC9C2}
+.input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,90,67,.15)}
+textarea.input{min-height:112px;resize:vertical;line-height:22px}
+.money{position:relative}
+.money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.money .input{padding-left:28px}
+.suffix{position:relative}.suffix span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.err{color:var(--err);font-size:14px;line-height:20px;margin:6px 0 0;display:none}
+.err.on{display:block}
+.count{font-size:13px;color:var(--muted)}
+
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--low);border-radius:var(--r12);padding:4px;gap:4px}
+.seg button{border:0;background:none;padding:10px 16px;border-radius:9px;cursor:pointer;font-weight:500;font-size:15px;min-height:44px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--white);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(23,33,28,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--white);border-radius:99px;padding:8px 14px;min-height:44px;min-width:52px;cursor:pointer;font-weight:500;font-size:15px}
+.chip[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.tile{border:1px solid var(--line);background:var(--white);border-radius:var(--r12);padding:14px 12px;text-align:left;cursor:pointer;min-height:76px;display:flex;flex-direction:column;gap:6px}
+.tile b{font-size:22px;line-height:1}
+.tile span{font-size:14px;font-weight:600}
+.tile[aria-pressed=true]{border-color:var(--primary);background:var(--mint);box-shadow:inset 0 0 0 1px var(--primary)}
+.choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.opt{border:1px solid var(--line);background:var(--white);border-radius:var(--r12);padding:14px 16px;text-align:left;cursor:pointer}
+.opt strong{display:block;font-size:15px}
+.opt small{color:var(--muted);font-size:13px;line-height:18px;display:block;margin-top:2px}
+.opt[aria-pressed=true]{border-color:var(--primary);background:var(--mint);box-shadow:inset 0 0 0 1px var(--primary)}
+
+.sw{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;cursor:pointer;position:relative}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.track{flex:none;width:52px;height:32px;border-radius:99px;background:#C7CFCA;position:relative;transition:background .2s;margin-top:2px}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw input:checked+.track{background:var(--primary)}
+.sw input:checked+.track::after{transform:translateX(20px)}
+.sw input:focus-visible+.track{outline:3px solid #6BB39A;outline-offset:2px}
+.reveal{display:none}
+.reveal.on{display:block}
+
+.drop{border:2px dashed #BFC9C2;border-radius:var(--r16);background:var(--white);padding:28px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop.over,.drop:hover{border-color:var(--primary);background:var(--mint)}
+.drop .big{font-size:18px;font-weight:600;margin:8px 0 2px}
+.drop .ico{width:48px;height:48px;border-radius:50%;background:var(--mint);display:grid;place-items:center;margin:0 auto;color:var(--primary)}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.th{position:relative;aspect-ratio:1;border-radius:var(--r12);overflow:hidden;background:var(--high);border:1px solid var(--line)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .x{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(23,33,28,.72);color:#fff;cursor:pointer;font-size:18px;line-height:32px}
+.th .cv{position:absolute;left:6px;bottom:6px;font-size:12px;font-weight:600;background:#fff;color:var(--primary);padding:2px 8px;border-radius:99px}
+.th .mk{white-space:nowrap;position:absolute;left:6px;bottom:6px;font-size:12px;border:0;background:rgba(255,255,255,.92);padding:3px 8px;border-radius:99px;cursor:pointer}
+.th.empty{display:grid;place-items:center;color:#9AA59F;font-size:24px;border-style:dashed;background:transparent}
+.ai{margin-top:16px}
+.ai-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.spark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--mint);color:var(--primary);font-size:15px}
+.wait{display:flex;align-items:center;gap:12px;color:var(--muted);padding:16px 0 4px}
+.spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--high);border-top-color:var(--primary);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ghost{border:1px solid var(--line);background:var(--white);border-radius:99px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px;color:var(--primary)}
+.ghost:disabled{color:#9AA59F;cursor:not-allowed}
+.lblrow{display:flex;justify-content:space-between;align-items:baseline}
+
+.suggest{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--mint);border-radius:var(--r12);padding:10px 14px;margin-top:14px;font-size:14px}
+.suggest button{border:0;background:var(--primary);color:#fff;border-radius:99px;padding:6px 14px;font-weight:600;cursor:pointer;min-height:36px}
+.ex{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.ex td{padding:10px 0;border-top:1px solid var(--line)}
+.ex td:last-child{text-align:right;font-weight:600}
+.ex .off{color:var(--primary);font-size:13px;font-weight:600;margin-left:6px}
+.ex .was{color:var(--muted);text-decoration:line-through;font-weight:400;font-size:13px;margin-right:6px}
+
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}
+.cal-head b{font-size:16px}
+.navb{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--white);cursor:pointer;font-size:18px}
+.navb:disabled{opacity:.35;cursor:not-allowed}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:440px;margin:0 auto}
+.cal-head{max-width:440px;margin-left:auto!important;margin-right:auto!important}
+.dow{text-align:center;font-size:12px;color:var(--muted);font-weight:600;padding:4px 0}
+.day{aspect-ratio:1;min-height:40px;border:0;border-radius:10px;background:var(--mint);cursor:pointer;font-weight:500;font-size:15px;position:relative}
+.day:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--primary)}
+.day.closed{background:transparent;color:#A9B3AD;cursor:default}
+.day.blk{background:repeating-linear-gradient(135deg,#F1DCDC 0 6px,#FBEFEF 6px 12px);color:var(--err);text-decoration:line-through}
+.day.bid{background:var(--warn-bg);box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn-on)}
+.day.today::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.summary{display:flex;gap:12px;align-items:flex-start;background:var(--mint);border-radius:var(--r12);padding:14px 16px;font-size:15px;line-height:22px}
+.summary .ic{flex:none;width:24px;height:24px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:13px;margin-top:1px}
+
+.sug{list-style:none;margin:4px 0 0;padding:6px;border:1px solid var(--line);border-radius:var(--r12);background:#fff;box-shadow:0 8px 24px rgba(23,33,28,.1)}
+.sug li button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;cursor:pointer}
+.sug li button:hover,.sug li button:focus{background:var(--low)}
+.sug small{color:var(--muted)}
+.powered{font-size:12px;color:var(--muted);text-align:right;padding:4px 8px 2px}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.slot{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--low)}
+details.more{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+details.more summary{cursor:pointer;font-weight:600;color:var(--primary);min-height:32px;display:flex;align-items:center}
+input[type=range]{width:100%;accent-color:var(--primary);height:32px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+
+.rangebox{background:var(--low);border-radius:var(--r12);padding:16px;margin-top:16px}
+.rangetop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rangetop b{font-size:22px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.fact{background:var(--white);border:1px solid var(--line);border-radius:var(--r12);padding:12px 14px}
+.fact small{display:block;color:var(--muted);font-size:13px}
+.fact b{font-size:16px}
+.quick{display:flex;gap:8px;flex-wrap:wrap}
+.renter{border:1px dashed #BFC9C2;border-radius:var(--r12);padding:14px 16px;margin-top:14px;background:#fff}
+.renter .who{font-size:13px;color:var(--muted);margin-bottom:6px}
+.btn-bid{display:inline-block;margin-top:10px;margin-right:6px;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:600;background:var(--warn);color:#fff}
+.btn-now{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:600;border:1px solid var(--line)}
+.howto{margin:12px 0 0;padding-left:20px;font-size:14px;line-height:22px;color:var(--muted)}
+
+.rv{display:grid;grid-template-columns:130px 1fr auto;gap:12px;padding:14px 0;border-top:1px solid var(--line);align-items:start}
+.rv:first-child{border-top:0;padding-top:0}
+.rv dt{font-size:14px;color:var(--muted)}
+.rv dd{margin:0;font-size:15px;line-height:22px}
+.rv button{border:0;background:none;color:var(--primary);font-weight:600;cursor:pointer;min-height:32px}
+.note{display:flex;gap:12px;border-radius:var(--r12);padding:14px 16px;font-size:15px;line-height:22px;background:var(--mint);color:var(--primary-deep)}
+
+.aside{position:sticky;top:120px}
+.aside .ttl{font-size:14px;color:var(--muted);margin:0 0 8px}
+.lcard{background:#fff;border:1px solid var(--line);border-radius:var(--r16);overflow:hidden;box-shadow:0 6px 24px rgba(23,33,28,.06)}
+.lcard .img{aspect-ratio:4/3;background:var(--high);display:grid;place-items:center;color:#9AA59F;font-size:14px}
+.lcard .img img{width:100%;height:100%;object-fit:cover}
+.lcard .bd{padding:14px 16px 16px}
+.lcard h3{margin:0;font-size:17px;line-height:22px}
+.lcard .sub{font-size:14px;color:var(--muted);margin-top:2px}
+.lcard .pr{margin-top:10px;font-size:15px}.lcard .pr b{font-size:20px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--mint);color:var(--primary)}
+.tag.w{background:var(--warn-bg);color:var(--warn-on)}
+.pvnote{font-size:13px;color:var(--muted);margin-top:10px}
+
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line)}
+.foot-in{max-width:1120px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.foot .why{flex:1;font-size:14px;color:var(--muted);text-align:right;transition:color .2s}
+.btn{min-height:48px;padding:0 24px;border-radius:99px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.pri:hover{background:var(--primary-deep)}
+.btn.pri[aria-disabled=true]{background:#A9B8B0;border-color:#A9B8B0}
+.foot #next{margin-left:auto}
+.btn.skip{border:0;background:none;color:var(--primary)}
+.hide{display:none!important}
+
+.livebadge{display:inline-flex;align-items:center;gap:8px;background:var(--mint);color:var(--primary);font-weight:600;font-size:14px;padding:4px 12px;border-radius:99px;margin-bottom:12px}
+.livebadge i{width:8px;height:8px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 4px rgba(15,90,67,.18)}
+.livebadge.wait{background:var(--warn-bg);color:var(--warn-on)}.livebadge.wait i{background:var(--warn);box-shadow:0 0 0 4px rgba(183,106,30,.18)}
+.next{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+.next h2{margin:0}
+.nicon{width:44px;height:44px;border-radius:12px;background:var(--mint);color:var(--primary);display:grid;place-items:center}
+.next.on{border-color:var(--warn);background:var(--warn-bg)}
+.next.on .nicon{background:#fff;color:var(--warn)}
+.opt.multi{position:relative;padding-right:44px}
+.opt.multi::after{content:"";position:absolute;top:14px;right:14px;width:20px;height:20px;border-radius:6px;border:2px solid #BFC9C2;background:#fff}
+.opt.multi[aria-pressed=true]::after{border-color:var(--primary);background:var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+#hrs.off .opt{opacity:.45}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--primary-deep);color:#fff;padding:12px 18px;border-radius:99px;font-size:15px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:45;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.done{position:fixed;inset:0;z-index:40;background:rgba(23,33,28,.45);display:none;place-items:center;padding:16px}
+.done.on{display:grid}
+.done .box{background:#fff;border-radius:var(--r20);max-width:480px;width:100%;padding:28px;animation:in .3s ease}
+.done .check{width:56px;height:56px;border-radius:50%;background:var(--mint);color:var(--primary);display:grid;place-items:center;font-size:28px;margin-bottom:12px}
+.done .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:0}
+  .aside{display:none;position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;background:#fff;padding:20px 16px 96px;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.15);max-height:85vh;overflow:auto}
+  .aside.open{display:block}
+  .pvbtn{display:inline-flex}
+  .rv{grid-template-columns:1fr auto}.rv dt{grid-column:1/-1}
+  .foot .why{display:none}
+  .thumbs{grid-template-columns:repeat(2,1fr)}
+  .proto{display:none}
+  .next{grid-template-columns:auto 1fr}.next .btn{grid-column:1/-1}
+}
+@media (max-width:480px){h1{font-size:24px;line-height:30px}.card{padding:16px}.btn{padding:0 18px}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <span class="brand">YBuy</span>
+    <span class="proto">Prototype · nothing is saved</span>
+    <span class="sp"></span>
+    <button class="linkbtn pvbtn" id="pvToggle" aria-expanded="false">Preview</button>
+    <button class="linkbtn" id="saveExit">Save and exit</button>
+  </div>
+  <div class="progress">
+    <div class="bar" role="progressbar" aria-label="Listing progress" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>
+    <span class="ptext" id="ptext"></span>
+  </div>
+</header>
+
+<main class="wrap">
+<div>
+
+<section class="step" data-step="0" aria-labelledby="h0">
+  <h1 id="h0">Start with photos</h1>
+  <p class="lede">Add up to 4. We'll use them to write a title and description you can edit.</p>
+  <div class="drop" id="drop" role="button" tabindex="0" aria-describedby="dropHint">
+    <div class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></div>
+    <p class="big" id="dropBig">Drop photos here or tap to choose</p>
+    <p class="hint" id="dropHint">JPG, PNG or WebP, up to 3 MB each</p>
+  </div>
+  <input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  <p class="hint" style="margin-top:6px">No photos handy? <button class="linkbtn" id="sample" style="padding:0 4px">Use sample photos</button></p>
+  <p class="err" id="photoErr" role="alert"></p>
+  <div class="thumbs hide" id="thumbs"></div>
+  <div class="card ai hide" id="aiCard" aria-live="polite">
+    <div class="ai-head">
+      <div style="display:flex;gap:10px;align-items:center"><span class="spark" aria-hidden="true">✦</span><h2 style="margin:0">Your draft</h2></div>
+      <button class="ghost" id="regen">Write another draft</button>
+    </div>
+    <div class="wait" id="aiWait"><span class="spin" aria-hidden="true"></span>Looking at your photos…</div>
+    <div id="aiFields" class="hide">
+      <p class="hint" style="margin-top:8px">Written from your photos. Change anything that isn't right.</p>
+      <div class="field"><div class="lblrow"><label for="title" class="lbl">Title</label><span class="count" id="titleCount"></span></div>
+        <input class="input" id="title" maxlength="70"></div>
+      <div class="field"><div class="lblrow"><label for="desc" class="lbl">Description</label><span class="count" id="descCount"></span></div>
+        <textarea class="input" id="desc" maxlength="600"></textarea></div>
+      <p class="hint" id="regenLeft" style="margin-top:8px"></p>
+    </div>
+  </div>
+</section>
+
+<section class="step" data-step="1" aria-labelledby="h1x">
+  <h1 id="h1x">A couple of details</h1>
+  <p class="lede">These help renters find your item and keep it protected.</p>
+  <div class="card">
+    <h2>What kind of item is it?</h2>
+    <p class="hint" id="catHint">Pick the closest match.</p>
+    <div class="tiles" id="cats"></div>
+  </div>
+  <div class="card">
+    <h2><label for="value">What's it worth today?</label></h2>
+    <p class="hint">Roughly what it would cost to replace. Renters don't see this.</p>
+    <div class="field" style="max-width:240px"><div class="money"><span>$</span><input class="input" id="value" inputmode="decimal" placeholder="350"></div></div>
+    <p class="err" id="valueErr" role="alert">We can't list items of this value right now.</p>
+  </div>
+</section>
+
+<section class="step" data-step="2" aria-labelledby="h2x">
+  <h1 id="h2x">Set your price</h1>
+  <p class="lede">Charge per day. Renters can book from 1 to 30 days.</p>
+  <div class="card">
+    <div class="row">
+      <div class="field" style="flex:1;min-width:160px"><label for="rate">Price per day</label>
+        <div class="money"><span>$</span><input class="input" id="rate" inputmode="decimal"></div></div>
+      <div class="field" style="width:180px"><label for="qty">How many do you have?</label>
+        <div class="suffix"><input class="input" id="qty" inputmode="numeric"><span id="qtyUnit">units</span></div></div>
+    </div>
+    <div class="suggest hide" id="suggest"></div>
+    <p class="err" id="rateErr" role="alert"></p>
+  </div>
+  <div class="card">
+    <label class="sw"><span><h2>Discounts for longer rentals</h2><span class="hint">Longer bookings mean fewer handoffs for you.</span></span>
+      <input type="checkbox" id="discOn" checked><span class="track" aria-hidden="true"></span></label>
+    <div class="reveal on" id="discBox">
+      <div class="row">
+        <div class="field" style="flex:1;min-width:150px"><label for="wk">A week or longer (7+ days)</label>
+          <div class="suffix"><input class="input" id="wk" inputmode="numeric"><span>% off</span></div></div>
+        <div class="field" style="flex:1;min-width:150px"><label for="mo">A full month (30 days)</label>
+          <div class="suffix"><input class="input" id="mo" inputmode="numeric"><span>% off</span></div></div>
+      </div>
+      <p class="err" id="discErr" role="alert"></p>
+    </div>
+    <table class="ex" aria-label="What a renter pays"><tbody id="priceEx"></tbody></table>
+    <p class="hint" style="margin-top:8px">Renters pay a service fee on top. You get the full amount shown.</p>
+  </div>
+</section>
+
+<section class="step" data-step="3" aria-labelledby="h3x">
+  <h1 id="h3x">When can people rent it?</h1>
+  <p class="lede">Choose when your listing opens and for how long, up to 30 days. Then tap any days you're away.</p>
+  <div class="card">
+    <h2>Which days?</h2>
+    <div class="choice" id="dayMode">
+      <button class="opt" data-v="all"><strong>Any day</strong><small>Every day of the week</small></button>
+      <button class="opt" data-v="wk"><strong>Weekdays</strong><small>Monday to Friday</small></button>
+      <button class="opt" data-v="we"><strong>Weekends</strong><small>Saturday and Sunday</small></button>
+      <button class="opt" data-v="pick"><strong>Let me choose</strong><small>Pick the days</small></button>
+    </div>
+    <div class="chips hide" id="days" style="margin-top:12px" aria-label="Days of the week"></div>
+    <p class="err" id="daysErr" role="alert">Choose at least one day.</p>
+    <div class="field"><span class="lbl">When can rentals start?</span>
+      <div class="row"><div class="seg" id="fromSeg"><button data-v="now">Right away</button><button data-v="date">On a later date</button></div>
+      <input type="date" class="input hide" id="fromDate" style="width:auto" aria-label="First day renters can pick up"></div>
+      <p class="hint">Pick any date in the next 6 months.</p></div>
+    <div class="field"><span class="lbl">How long should it stay open?</span>
+      <div class="row"><div class="seg" id="lifeSeg"><button data-v="7">1 week</button><button data-v="14">2 weeks</button><button data-v="30">30 days</button><button data-v="date">Pick an end date</button></div>
+      <input type="date" class="input hide" id="endDate" style="width:auto" aria-label="Last day renters can pick up"></div>
+      <p class="hint" id="lifeHint"></p></div>
+    <div class="field"><span class="lbl">How much notice do you need?</span>
+      <div class="seg" id="noticeSeg"><button data-v="0">Same day</button><button data-v="1">1 day</button><button data-v="2">2 days</button></div>
+      <p class="hint" id="noticeHint"></p></div>
+  </div>
+  <div class="card">
+    <h2>Any days you're away?</h2>
+    <p class="hint">Tap a day to block it. Tap again to open it.</p>
+    <div class="cal-head"><button class="navb" id="prevM" aria-label="Previous month">‹</button><b id="mLabel" aria-live="polite"></b><button class="navb" id="nextM" aria-label="Next month">›</button></div>
+    <div class="cal" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:var(--mint)"></i>Open</span>
+      <span><i style="background:repeating-linear-gradient(135deg,#F1DCDC 0 3px,#FBEFEF 3px 6px)"></i>Blocked by you</span>
+      <span><i style="border:1px solid var(--line)"></i>Outside your schedule</span>
+      <span id="lgBid" class="hide"><i style="background:var(--warn-bg);box-shadow:inset 0 0 0 2px var(--warn)"></i>Open for bids</span>
+    </div>
+  </div>
+  <div class="summary" aria-live="polite"><span class="ic" aria-hidden="true">✓</span><span id="avSum"></span></div>
+</section>
+
+<section class="step" data-step="4" aria-labelledby="h4x">
+  <h1 id="h4x">How renters get it</h1>
+  <p class="lede">Renters pick a time that works for you. You'll both confirm with a PIN at handoff.</p>
+  <div class="card">
+    <h2><label for="addr">Where do they pick it up?</label></h2>
+    <p class="hint">Renters see your neighborhood only. The full address is shared after booking.</p>
+    <div class="field" style="position:relative">
+      <input class="input" id="addr" placeholder="Start typing your address" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="addrSug" aria-autocomplete="list">
+      <div id="addrBox" class="hide"><ul class="sug" id="addrSug" role="listbox"></ul></div></div>
+    <p class="err" id="addrErr" role="alert">Choose an address from the list.</p>
+  </div>
+  <div class="card">
+    <h2>What hours work for handoffs?</h2>
+    <p class="hint">On the days you're available: <span id="daysEcho"></span>.</p>
+    <p class="hint" style="margin-top:2px">Choose all that work.</p>
+    <div class="choice" id="hrs" role="group" aria-label="Times of day">
+      <button class="opt multi" data-v="morn"><strong>Mornings</strong><small>8 AM – 12 PM</small></button>
+      <button class="opt multi" data-v="aft"><strong>Afternoons</strong><small>12 PM – 5 PM</small></button>
+      <button class="opt multi" data-v="eve"><strong>Evenings</strong><small>5 PM – 9 PM</small></button>
+    </div>
+    <button class="linkbtn" id="customToggle" style="padding:8px 0;margin-top:4px"></button>
+    <div class="row hide" id="customHrs">
+      <div class="field"><label for="from">From</label><select class="input" id="from"></select></div>
+      <div class="field"><label for="to">To</label><select class="input" id="to"></select></div>
+    </div>
+    <p class="err" id="hrsErr" role="alert">"To" needs to be at least an hour after "From".</p>
+    <p class="hint" style="margin-top:14px">Renters choose a 1-hour pickup time:</p>
+    <div class="slots" id="pickSlots"></div>
+    <details class="more">
+      <summary>More options</summary>
+      <div class="field"><span class="lbl">Handoffs at the same time</span>
+        <div class="seg" id="capSeg"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+        <p class="hint">Raise this if you have several units and can meet more than one renter at once.</p></div>
+      <div class="field"><span class="lbl">Time between rentals</span>
+        <div class="seg" id="bufSeg"><button data-v="0">None</button><button data-v="1">1 day</button><button data-v="2">2 days</button></div>
+        <p class="hint">Gives you time to clean or charge the item before the next renter.</p></div>
+    </details>
+  </div>
+  <div class="card">
+    <label class="sw"><span><h2>Offer delivery</h2><span class="hint">You drop it off and pick it up again. One fee covers both trips.</span></span>
+      <input type="checkbox" id="dlv"><span class="track" aria-hidden="true"></span></label>
+    <div class="reveal" id="dlvBox">
+      <div class="field" style="max-width:220px"><label for="dfee">Delivery fee for both trips</label>
+        <div class="money"><span>$</span><input class="input" id="dfee" inputmode="decimal"></div></div>
+      <div class="field"><label for="rad">How far you'll go: <span id="radV"></span></label>
+        <input type="range" id="rad" min="1" max="25" step="1"><div class="scale"><span>1 mile</span><span>25 miles</span></div></div>
+      <p class="hint" style="margin-top:10px">Renters choose a 2-hour delivery window:</p>
+      <div class="slots" id="dSlots"></div>
+      <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
+        <label class="sw"><span><span class="lbl">Offer setup help</span><br><span class="hint">You set it up when you deliver it.</span></span>
+          <input type="checkbox" id="inst"><span class="track" aria-hidden="true"></span></label>
+        <div class="reveal" id="instBox"><div class="field" style="max-width:220px"><label for="instFee">Setup fee</label>
+          <div class="money"><span>$</span><input class="input" id="instFee" inputmode="decimal"></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="step" data-step="b" aria-labelledby="h5x">
+  <h1 id="h5x">Open dates for bids</h1>
+  <p class="lede">Good for busy dates like holidays. Renters offer a daily price, and the highest offer gets the dates. Your other dates stay bookable as usual.</p>
+  <div class="card">
+    <div id="bidBox">
+      <div class="field" style="margin-top:0"><span class="lbl">Which dates?</span>
+        <div class="quick" id="quick"></div>
+        <div class="row">
+          <div class="field" style="margin-top:8px"><label for="bStart">First day</label><input type="date" class="input" id="bStart"></div>
+          <div class="field" style="margin-top:8px"><label for="bEnd">Return day</label><input type="date" class="input" id="bEnd"></div>
+          <div class="field hide" id="bQtyWrap" style="margin-top:8px"><label for="bQty">Units</label><select class="input" id="bQty"></select></div>
+        </div>
+        <p class="hint" id="bidEarliest" style="margin-top:8px"></p>
+        <p class="err" id="bidErr" role="alert"></p>
+      </div>
+      <div class="rangebox">
+        <div class="rangetop"><span class="lbl">Lowest bid you'll accept</span><b id="bMinV"></b></div>
+        <input type="range" id="bMin" aria-label="Lowest bid you'll accept, per day">
+        <div class="scale"><span id="scLo"></span><span id="scHi"></span></div>
+        <p class="hint" id="bMinHint" style="margin-top:6px"></p>
+      </div>
+      <div class="facts" id="facts"></div>
+      <div class="renter">
+        <div class="who">What renters see</div>
+        <div id="renterTxt"></div>
+        <span class="btn-bid" aria-hidden="true">Place a bid</span><span class="btn-now" aria-hidden="true" id="nowBtn"></span>
+      </div>
+      <details class="more">
+        <summary>How bidding works</summary>
+        <ol class="howto">
+          <li>Bids are a price per day. Each new bid must beat the last by at least $1.</li>
+          <li>A bid in the last 2 minutes adds 2 more minutes, so nobody wins by sniping.</li>
+          <li>Bidding closes 24 hours before the first day. The highest bid wins and has 1 hour to pay.</li>
+          <li>Anyone can skip bidding and book right away at the "Book now" price.</li>
+          <li>If no one bids, the dates open for normal booking at your daily price.</li>
+          <li>Bid dates are pickup only, so delivery isn't offered on them.</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="step" data-step="5" aria-labelledby="h6x">
+  <h1 id="h6x">Check and publish</h1>
+  <p class="lede">Make sure everything looks right. You can change any of this later.</p>
+  <div class="card"><dl id="review" style="margin:0"></dl></div>
+  <div class="note"><span aria-hidden="true">ⓘ</span><span>To get paid, you'll add your bank details. Do it now or after your first booking. Your earnings wait safely until you do.</span></div>
+</section>
+
+<section class="step" data-step="l" aria-labelledby="hL">
+  <span class="livebadge" id="liveBadge"><i aria-hidden="true"></i>Live</span>
+  <h1 id="hL"></h1>
+  <p class="lede" id="liveP"></p>
+  <h2 style="margin:8px 0 12px">What's next</h2>
+  <div class="card next" id="bidOffer">
+    <span class="nicon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+    <div><h2 id="bidOfferH"></h2><p class="hint" id="bidOfferP"></p></div>
+    <button class="btn pri" id="openBid"></button>
+  </div>
+  <div class="card next">
+    <span class="nicon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span>
+    <div><h2>Set up payouts</h2><p class="hint">Add your bank details so your earnings reach you. Takes about 5 minutes. You can also do it after your first booking.</p></div>
+    <button class="btn" id="payNow">Set up payouts</button>
+  </div>
+  <div class="row" style="gap:4px"><button class="linkbtn" id="viewL">View your listing</button><button class="linkbtn" id="another">List another item</button></div>
+</section>
+</div>
+
+<aside class="aside" id="aside" aria-label="Listing preview">
+  <p class="ttl">How renters will see it</p>
+  <div class="lcard">
+    <div class="img" id="pvImg">Your cover photo</div>
+    <div class="bd">
+      <h3 id="pvTitle">Your item title</h3>
+      <div class="sub" id="pvSub">Category · your area</div>
+      <div class="pr"><b id="pvPrice">$—</b> / day</div>
+      <div class="tags" id="pvTags"></div>
+    </div>
+  </div>
+  <p class="pvnote">Updates as you go.</p>
+</aside>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <button class="btn" id="back">Back</button>
+    <span class="why" id="why" aria-live="polite"></span>
+    <button class="btn pri" id="next">Continue</button>
+  </div>
+</footer>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const DAY=864e5,today=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse=s=>s?new Date(s+"T00:00"):null;
+const fmt=(d,o={month:"short",day:"numeric"})=>d.toLocaleDateString("en-US",o);
+const money=n=>{const v=Math.round(n*100)/100;return"$"+v.toLocaleString("en-US",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2})};
+const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.]/g,""));return isNaN(n)?0:n};
+const hr=h=>(h%12||12)+" "+(h>=12?"PM":"AM");
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],WDL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],ORDER=[1,2,3,4,5,6,0];
+const MAX_DAYS=30,AHEAD=180,LIFE=30,MAX_VALUE=5000,REVIEW_FROM=1000.01;
+const STEPS=["Photos","Details","Price","Availability","Handoff","Review"];
+const CATS=[["🛠","Tools"],["⛺","Camping"],["📷","Cameras"],["🎉","Party"],["🚲","Bikes"],["🎮","Electronics"],["🏂","Sports"],["🧹","Home"]];
+const DRAFTS={
+  Tools:[["Cordless drill with 2 batteries and bit set","Compact 20V drill/driver with two charged batteries, a charger and a 30-piece bit set. Great for hanging shelves, building furniture and weekend DIY. Cleaned and checked after every rental."],
+         ["20V drill kit, ready for your next project","Lightweight drill that handles wood, drywall and light metal. Comes in a hard case with charger, two batteries and assorted bits. Easy to use, even for a first project."],
+         ["Drill/driver kit with fast charger","Everything you need to drill and drive: the drill, two batteries, a fast charger and bits. Batteries are fully charged before every pickup."]],
+  Camping:[["4-person dome tent, sets up in 10 minutes","Roomy tent with rainfly, stakes and carry bag. Color-coded poles make setup easy for first-timers. Dried and aired out after every trip."],
+           ["Waterproof family tent for 4","Sleeps four with room for bags. Includes rainfly, footprint and a repair kit, all packed in its bag."],
+           ["Easy-pitch 4-person camping tent","Two doors, mesh windows and a full rainfly. About 10 lb packed. Perfect for car camping."]]
+};
+const svgPhoto=(c1,c2,e)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${c1}'/><stop offset='1' stop-color='${c2}'/></linearGradient></defs><rect width='600' height='600' fill='url(#g)'/><ellipse cx='300' cy='470' rx='170' ry='26' fill='rgba(0,0,0,.12)'/><text x='300' y='360' font-size='240' text-anchor='middle'>${e}</text></svg>`);
+const SAMPLES=[svgPhoto("#F4E3C9","#E2C79E","🛠"),svgPhoto("#DDEBE4","#BFD8CB","🔋"),svgPhoto("#E9E4F2","#CFC5E2","🧰")];
+
+const S={step:0,photos:[],aiState:"idle",draftI:0,regenLeft:3,title:"",desc:"",cat:"",catAuto:false,value:"",
+  rate:"",rateTouched:false,qty:"1",discOn:true,wk:"10",mo:"25",
+  dayMode:"all",days:new Set(WD),from:"now",fromDate:"",life:"30",endDate:"",notice:0,blocked:new Set(),mOff:0,
+  addr:"",addrPicked:false,hrs:new Set(["morn","aft"]),custom:false,hFrom:9,hTo:17,cap:1,buf:0,
+  dlv:false,dfee:"15",rad:10,inst:false,instFee:"20",
+  bid:false,bidLive:false,bStart:"",bEnd:"",bQty:1,bMin:0,tried:new Set(),mode:"wizard",inReview:false};
+
+/* rules */
+function availStart(){return S.from==="date"&&S.fromDate&&parse(S.fromDate)>today?parse(S.fromDate):today}
+function bookStart(){const n=addDays(today,S.notice),a=availStart();return n>a?n:a}
+function lifeDays(){if(S.life==="date"){if(!S.endDate)return LIFE;const n=Math.round((parse(S.endDate)-availStart())/DAY)+1;return Math.max(1,Math.min(LIFE,n))}return +S.life}
+function availEnd(){return addDays(availStart(),lifeDays()-1)}
+const scheduled=()=>availStart()>today;
+function centerCal(){const st=availStart(),end=new Date(st.getFullYear(),st.getMonth()+1,0);S.mOff=(st.getFullYear()-today.getFullYear())*12+st.getMonth()-today.getMonth()}
+function closed(d){return d<bookStart()||d>availEnd()||!S.days.has(WD[d.getDay()])}
+function bidDays(){const a=parse(S.bStart),b=parse(S.bEnd);return a&&b?Math.round((b-a)/DAY):0}
+function inBid(d){if(!S.bid||bidDays()<1)return false;return d>=parse(S.bStart)&&d<parse(S.bEnd)}
+function disc(days){if(!S.discOn)return 0;if(days>=30)return num(S.mo);if(days>=7)return num(S.wk);return 0}
+const rate=()=>num(S.rate),bidLo=()=>Math.ceil(rate()*0.7),bidHi=()=>Math.max(bidLo(),Math.floor(rate()*1.3));
+function daysText(){
+  if(S.days.size===7)return"every day";
+  if(S.days.size===5&&!S.days.has("Sat")&&!S.days.has("Sun"))return"weekdays";
+  if(S.days.size===2&&S.days.has("Sat")&&S.days.has("Sun"))return"weekends";
+  return ORDER.filter(i=>S.days.has(WD[i])).map(i=>WD[i]).join(", ")||"no days";
+}
+const HRS={morn:[8,12],aft:[12,17],eve:[17,21]};
+function ranges(){if(S.custom)return S.hTo>S.hFrom?[[S.hFrom,S.hTo]]:[];
+  const r=["morn","aft","eve"].filter(k=>S.hrs.has(k)).map(k=>[...HRS[k]]),o=[];
+  r.forEach(x=>{const l=o[o.length-1];if(l&&l[1]===x[0])l[1]=x[1];else o.push(x)});return o}
+const hoursText=()=>ranges().map(([a,b])=>hr(a)+" – "+hr(b)).join(", ")||"No hours set";
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+function problem(step){
+  switch(step){
+    case 0:
+      if(!S.photos.length)return"Add at least one photo";
+      if(S.aiState==="loading")return"Writing your draft…";
+      if(S.title.trim().length<6)return"Add a title of at least a few words";
+      if(S.desc.trim().length<20)return"Add a few more words to the description";
+      return"";
+    case 1:
+      if(!S.cat)return"Pick a category";
+      if(!num(S.value))return"Enter roughly what it's worth";
+      if(num(S.value)>MAX_VALUE)return"This value can't be listed right now";
+      return"";
+    case 2:
+      if(rate()<1)return"Enter a daily price of at least $1";
+      if(num(S.qty)<1||!Number.isInteger(num(S.qty)))return"Enter how many you have";
+      if(S.discOn&&(num(S.wk)>50||num(S.mo)>50))return"Discounts can be up to 50%";
+      if(S.discOn&&num(S.mo)<num(S.wk))return"Make the monthly discount at least the weekly one";
+      return"";
+    case 3:
+      if(!S.days.size)return"Choose at least one day";
+      if(S.from==="date"&&!S.fromDate)return"Choose a start date";
+      if(S.life==="date"&&!S.endDate)return"Choose an end date";
+      if(S.life==="date"&&parse(S.endDate)<availStart())return"The end date needs to be on or after the start date";
+      if(S.life==="date"&&Math.round((parse(S.endDate)-availStart())/DAY)+1>LIFE)return"A listing can stay open for up to 30 days";
+      return"";
+    case 4:
+      if(!S.addrPicked)return"Choose your pickup address";
+      if(S.custom&&S.hTo-S.hFrom<1)return"Handoff hours need to be at least an hour";
+      if(!S.custom&&!S.hrs.size)return"Choose at least one time of day";
+      return"";
+    default:return"";
+  }
+}
+function bidProblem(){
+  if(!S.bStart||!S.bEnd)return"Choose the dates for bidding";
+  const a=parse(S.bStart),b=parse(S.bEnd),n=bidDays();
+  if(n<1)return"The return day needs to be after the first day";
+  if(n>MAX_DAYS)return"Bidding dates can cover up to 30 days";
+  if(a<addDays(today,2))return"Bidding needs to start at least 2 days from today";
+  for(let d=new Date(a);d<b;d=addDays(d,1))if(closed(d)||S.blocked.has(iso(d)))return d>availEnd()?`Bidding dates need to end by ${fmt(addDays(availEnd(),1))}, when your listing closes`:`${fmt(d,{weekday:"short",month:"short",day:"numeric"})} isn't open in your availability`;
+  return"";
+}
+
+/* nav */
+const screenKey=()=>S.mode==="wizard"?String(S.step):S.mode==="bid"?"b":"l";
+function focusTop(){window.scrollTo({top:0,behavior:"smooth"});const h=$(`.step[data-step="${screenKey()}"] h1`);h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}
+function go(n){S.step=Math.max(0,Math.min(STEPS.length-1,n));render();focusTop()}
+function setMode(m){S.mode=m;render();focusTop()}
+$("#back").onclick=()=>{if(S.mode==="bid"){S.bid=S.bidLive;setMode("live");return}go(S.step-1)};
+$("#next").onclick=()=>{
+  if(S.mode==="bid"){
+    if(bidProblem()){S.tried.add("b");render();flagWhy();return}
+    S.bidLive=true;S.bid=true;setMode("live");toast(`Bidding is open for ${fmt(parse(S.bStart))} – ${fmt(parse(S.bEnd))}`);return}
+  if(problem(S.step)){S.tried.add(S.step);render();flagWhy();return}
+  S.step===STEPS.length-1?publish():go(S.step+1);
+};
+function flagWhy(){const w=$("#why");w.style.color="var(--err)";setTimeout(()=>w.style.color="",1400);
+  const e=$(".step.on .err.on");if(e)e.scrollIntoView({block:"center",behavior:"smooth"})}
+let tT;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tT);tT=setTimeout(()=>t.classList.remove("on"),3200)}
+$("#saveExit").onclick=()=>alert("In the app, your draft is saved. Finish it any time from Your listings.");
+
+/* photos + AI draft */
+const fileIn=$("#file"),drop=$("#drop");
+drop.onclick=()=>S.photos.length<4&&fileIn.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();drop.click()}};
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+fileIn.onchange=()=>{addFiles(fileIn.files);fileIn.value=""};
+$("#sample").onclick=()=>{SAMPLES.slice(0,4-S.photos.length).forEach(u=>S.photos.push(u));afterPhotos()};
+function addFiles(list){
+  const err=[];
+  [...list].forEach(f=>{
+    if(S.photos.length>=4)return err.push("You can add up to 4 photos.");
+    if(!/image\/(jpeg|png|webp)/.test(f.type))return err.push(`${f.name} isn't a JPG, PNG or WebP.`);
+    if(f.size>3*1024*1024)return err.push(`${f.name} is over 3 MB. Try a smaller photo.`);
+    S.photos.push(URL.createObjectURL(f));
+  });
+  const e=$("#photoErr");e.textContent=[...new Set(err)].join(" ");e.classList.toggle("on",!!err.length);
+  afterPhotos();
+}
+function afterPhotos(){if(S.photos.length&&S.aiState==="idle")draft(false);render()}
+function draft(isRegen){
+  S.aiState="loading";if(isRegen)S.regenLeft--;render();
+  setTimeout(()=>{
+    if(!S.cat){S.cat="Tools";S.catAuto=true}
+    const list=DRAFTS[S.cat]||DRAFTS.Tools;S.draftI=isRegen?(S.draftI+1)%list.length:0;
+    [S.title,S.desc]=list[S.draftI];$("#title").value=S.title;$("#desc").value=S.desc;
+    S.aiState="ready";render();
+  },1100);
+}
+$("#regen").onclick=()=>{if(S.regenLeft>0&&S.aiState!=="loading")draft(true)};
+$("#title").oninput=e=>{S.title=e.target.value;render()};
+$("#desc").oninput=e=>{S.desc=e.target.value;render()};
+function renderPhotos(){
+  const t=$("#thumbs");t.innerHTML="";
+  for(let i=0;i<4;i++){
+    const d=document.createElement("div");d.className="th"+(S.photos[i]?"":" empty");
+    if(S.photos[i]){
+      d.innerHTML=`<img src="${S.photos[i]}" alt="Photo ${i+1}">${i===0?'<span class="cv">Cover</span>':'<button class="mk">Make cover</button>'}<button class="x" aria-label="Remove photo ${i+1}">×</button>`;
+      d.querySelector(".x").onclick=()=>{S.photos.splice(i,1);if(!S.photos.length){S.aiState="idle";S.title=S.desc=""}render()};
+      const mk=d.querySelector(".mk");if(mk)mk.onclick=()=>{const[p]=S.photos.splice(i,1);S.photos.unshift(p);render()};
+    }else{d.innerHTML='<span aria-hidden="true">+</span>';d.style.cursor="pointer";d.onclick=()=>drop.click()}
+    t.appendChild(d);
+  }
+  t.classList.toggle("hide",!S.photos.length);
+  const full=S.photos.length>=4;
+  $("#dropBig").textContent=full?"That's 4 photos, the most you can add":S.photos.length?`Add more photos (${S.photos.length} of 4)`:"Drop photos here or tap to choose";
+  drop.style.opacity=full?.6:1;
+  $("#aiCard").classList.toggle("hide",!S.photos.length);
+  $("#aiWait").classList.toggle("hide",S.aiState!=="loading");
+  $("#aiFields").classList.toggle("hide",S.aiState!=="ready");
+  $("#regen").disabled=S.regenLeft<=0||S.aiState==="loading";
+  $("#regen").textContent=S.regenLeft>0?"Write another draft":"No drafts left";
+  $("#regenLeft").textContent=S.regenLeft>0?`You can ask for ${S.regenLeft} more draft${S.regenLeft>1?"s":""}.`:"That was the last new draft. Edit this one however you like.";
+  $("#titleCount").textContent=`${S.title.length}/70`;$("#descCount").textContent=`${S.desc.length}/600`;
+}
+
+/* details */
+CATS.forEach(([e,n])=>{const b=document.createElement("button");b.className="tile";b.dataset.v=n;b.innerHTML=`<b aria-hidden="true">${e}</b><span>${n}</span>`;b.onclick=()=>{S.cat=n;S.catAuto=false;render()};$("#cats").appendChild(b)});
+$("#value").oninput=e=>{S.value=e.target.value;if(!S.rateTouched&&suggested()){S.rate=String(suggested());$("#rate").value=S.rate}render()};
+
+/* price */
+$("#rate").oninput=e=>{S.rate=e.target.value;S.rateTouched=true;render()};
+["qty","wk","mo"].forEach(k=>$("#"+k).oninput=e=>{S[k]=e.target.value;render()});
+$("#discOn").onchange=e=>{S.discOn=e.target.checked;render()};
+function suggested(){const v=num(S.value);return v?Math.max(5,Math.round(v*0.04)):0}
+function renderPrice(){
+  const s=suggested(),box=$("#suggest");
+  if(s){box.classList.remove("hide");box.innerHTML=`<span>Items like yours usually rent for about <strong>${money(s)}/day</strong>.</span>${rate()!==s?`<button id="useS">Use ${money(s)}</button>`:""}`;
+    const u=$("#useS");if(u)u.onclick=()=>{S.rate=String(s);$("#rate").value=s;render()}}else box.classList.add("hide");
+  $("#qtyUnit").textContent=num(S.qty)===1?"unit":"units";
+  $("#discBox").classList.toggle("on",S.discOn);
+  const r=rate();
+  $("#priceEx").innerHTML=r?`<tr><td colspan="2" class="hint" style="border:0;padding-top:4px">What a renter pays for 1 unit</td></tr>`+[[1,"1 day"],[7,"1 week"],[30,"30 days"]].map(([d,l])=>{
+    const full=r*d,p=disc(d);return`<tr><td>${l}${p?`<span class="off">${p}% off</span>`:""}</td><td>${p?`<span class="was">${money(full)}</span>`:""}${money(full*(1-p/100))}</td></tr>`}).join(""):"";
+}
+
+/* availability */
+const DAYSETS={all:WD,wk:["Mon","Tue","Wed","Thu","Fri"],we:["Sat","Sun"]};
+$$("#dayMode .opt").forEach(b=>b.onclick=()=>{S.dayMode=b.dataset.v;if(DAYSETS[S.dayMode])S.days=new Set(DAYSETS[S.dayMode]);render()});
+ORDER.forEach(i=>{const b=document.createElement("button");b.className="chip";b.textContent=WD[i];b.setAttribute("aria-label",WDL[i]);b.onclick=()=>{S.days.has(WD[i])?S.days.delete(WD[i]):S.days.add(WD[i]);render()};$("#days").appendChild(b)});
+const SEGS={fromSeg:"from",lifeSeg:"life",noticeSeg:"notice",capSeg:"cap",bufSeg:"buf"};
+Object.entries(SEGS).forEach(([id,key])=>$$(`#${id} button`).forEach(b=>b.onclick=()=>{S[key]=["notice","cap","buf"].includes(key)?+b.dataset.v:b.dataset.v;render()}));
+$("#fromDate").oninput=e=>{S.fromDate=e.target.value;centerCal();render()};
+$("#endDate").oninput=e=>{S.endDate=e.target.value;render()};
+$$("#fromSeg button, #noticeSeg button").forEach(b=>b.addEventListener("click",()=>{centerCal();render()}));
+$("#prevM").onclick=()=>{S.mOff--;render()};$("#nextM").onclick=()=>{S.mOff++;render()};
+function renderAvail(){
+  $$("#dayMode .opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===S.dayMode));
+  $("#days").classList.toggle("hide",S.dayMode!=="pick");
+  $$("#days .chip").forEach((b,k)=>b.setAttribute("aria-pressed",S.days.has(WD[ORDER[k]])));
+  $("#fromDate").classList.toggle("hide",S.from!=="date");
+  $("#endDate").classList.toggle("hide",S.life!=="date");
+  $("#endDate").min=iso(availStart());$("#endDate").max=iso(addDays(availStart(),LIFE-1));
+  const ld=lifeDays();
+  $("#lifeHint").innerHTML=`Open ${fmt(availStart())} – ${fmt(availEnd())}, ${ld} day${ld>1?"s":""}. Renters can rent for up to ${ld} day${ld>1?"s":""}.`+(()=>{const m=[];if(S.discOn&&num(S.wk)&&ld<7)m.push("weekly");if(S.discOn&&num(S.mo)&&ld<30)m.push("30-day");return m.length?` Your ${m.join(" and ")} discount${m.length>1?"s":""} won't apply.`:""})();
+  $("#fromDate").min=iso(today);$("#fromDate").max=iso(addDays(today,AHEAD));
+  $("#noticeHint").textContent={0:"Renters can book up to 2 hours before pickup.",1:"Renters need to book at least 1 day before pickup.",2:"Renters need to book at least 2 days before pickup."}[S.notice];
+  const last=availEnd(),maxOff=(last.getFullYear()-today.getFullYear())*12+last.getMonth()-today.getMonth();
+  const base=new Date(today.getFullYear(),today.getMonth()+S.mOff,1);
+  const minOff=(availStart().getFullYear()-today.getFullYear())*12+availStart().getMonth()-today.getMonth();$("#prevM").disabled=S.mOff<=minOff;$("#nextM").disabled=S.mOff>=maxOff;
+  $("#mLabel").textContent=base.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const cal=$("#cal");cal.innerHTML=ORDER.map(i=>`<div class="dow" aria-hidden="true">${WD[i].slice(0,2)}</div>`).join("");
+  for(let i=0;i<(base.getDay()+6)%7;i++)cal.insertAdjacentHTML("beforeend","<div></div>");
+  const dim=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
+  for(let n=1;n<=dim;n++){
+    const d=new Date(base.getFullYear(),base.getMonth(),n),k=iso(d),b=document.createElement("button"),isC=closed(d),isB=S.blocked.has(k);
+    b.className="day";b.textContent=n;if(+d===+today)b.classList.add("today");
+    let st="open";
+    if(isC){b.classList.add("closed");b.disabled=true;st="outside your schedule"}
+    else if(isB){b.classList.add("blk");st="blocked"}
+    else if(inBid(d)){b.classList.add("bid");st="open for bids"}
+    b.setAttribute("aria-label",`${fmt(d,{weekday:"long",month:"long",day:"numeric"})}, ${st}`);
+    if(!isC){b.setAttribute("aria-pressed",isB);b.onclick=()=>{isB?S.blocked.delete(k):S.blocked.add(k);render()}}
+    cal.appendChild(b);
+  }
+  $("#lgBid").classList.toggle("hide",!(S.bid&&bidDays()>0));
+  const st=bookStart(),en=availEnd(),blkN=[...S.blocked].filter(k=>!closed(parse(k))).length,long={weekday:"short",month:"short",day:"numeric"};
+  $("#avSum").innerHTML=S.days.size?`Renters can pick up <strong>${daysText()}</strong> from <strong>${fmt(st,long)} to ${fmt(en,long)}</strong>.${blkN?` ${blkN} day${blkN>1?"s":""} blocked.`:""} ${scheduled()?"Your listing shows in search as soon as you publish, so renters can book ahead.":""} When it closes, you can reopen it with one tap.`:"Choose at least one day so renters can book.";
+  $("#daysEcho").textContent=daysText();
+}
+
+/* handoff */
+const PLACES=[["1420 Maple Ave","Austin, TX 78704"],["1420 Maplewood St","Austin, TX 78722"],["1420 Mapleleaf Dr","Round Rock, TX 78664"],["14 Maple Ct","Cedar Park, TX 78613"]];
+function closeSug(){$("#addrBox").classList.add("hide");$("#addr").setAttribute("aria-expanded","false")}
+$("#addr").oninput=e=>{S.addr=e.target.value;S.addrPicked=false;
+  if(S.addr.trim().length<3){closeSug();render();return}
+  $("#addrSug").innerHTML=PLACES.map((p,i)=>`<li role="option"><button data-i="${i}"><strong>${p[0]}</strong><br><small>${p[1]}</small></button></li>`).join("")+'<li class="powered">Powered by Google</li>';
+  $("#addrBox").classList.remove("hide");$("#addr").setAttribute("aria-expanded","true");
+  $$("#addrSug button").forEach(b=>b.onclick=()=>{const p=PLACES[+b.dataset.i];S.addr=p[0]+", "+p[1];S.addrPicked=true;$("#addr").value=S.addr;closeSug();render()});
+  render();
+};
+$("#addr").onkeydown=e=>{if(e.key==="ArrowDown"){const f=$("#addrSug button");if(f){e.preventDefault();f.focus()}}if(e.key==="Escape")closeSug()};
+$$("#hrs .opt").forEach(b=>b.onclick=()=>{S.custom=false;const k=b.dataset.v;S.hrs.has(k)?S.hrs.delete(k):S.hrs.add(k);render()});
+$("#customToggle").onclick=()=>{S.custom=!S.custom;if(S.custom){const rr=["morn","aft","eve"].filter(k=>S.hrs.has(k));if(rr.length){S.hFrom=HRS[rr[0]][0];S.hTo=HRS[rr[rr.length-1]][1]}}render()};
+for(let h=6;h<=22;h++){$("#from").insertAdjacentHTML("beforeend",`<option value="${h}">${hr(h)}</option>`);$("#to").insertAdjacentHTML("beforeend",`<option value="${h}">${hr(h)}</option>`)}
+$("#from").onchange=e=>{S.hFrom=+e.target.value;render()};$("#to").onchange=e=>{S.hTo=+e.target.value;render()};
+$("#dlv").onchange=e=>{S.dlv=e.target.checked;render()};$("#inst").onchange=e=>{S.inst=e.target.checked;render()};
+$("#dfee").oninput=e=>{S.dfee=e.target.value;render()};$("#instFee").oninput=e=>{S.instFee=e.target.value;render()};
+$("#rad").oninput=e=>{S.rad=+e.target.value;render()};
+function windows(len){const o=[];ranges().forEach(([a,b])=>{for(let h=a;h+len<=b;h+=len)o.push(`${hr(h)}–${hr(h+len)}`)});return o}
+function renderHandoff(){
+  $$("#hrs .opt").forEach(b=>b.setAttribute("aria-pressed",!S.custom&&S.hrs.has(b.dataset.v)));
+  $("#hrs").classList.toggle("off",S.custom);
+  $("#customToggle").textContent=S.custom?"Use the time-of-day options instead":"Set my own hours instead";
+  $("#customHrs").classList.toggle("hide",!S.custom);$("#from").value=S.hFrom;$("#to").value=S.hTo;
+  const pk=windows(1),dl=windows(2);
+  $("#pickSlots").innerHTML=pk.length?pk.map(w=>`<span class="slot">${w}</span>`).join(""):'<span class="hint">Set your hours to see times.</span>';
+  $("#dSlots").innerHTML=dl.length?dl.map(w=>`<span class="slot">${w}</span>`).join(""):'<span class="hint">Your hours are too short for a 2-hour window.</span>';
+  $("#dlvBox").classList.toggle("on",S.dlv);$("#instBox").classList.toggle("on",S.inst);
+  $("#rad").value=S.rad;$("#radV").textContent=`${S.rad} mile${S.rad>1?"s":""}`;
+}
+
+/* bidding */
+$("#openBid").onclick=()=>{if(S.inReview)return;S.bid=true;if(!S.bStart)pickQuick(0);S.bMin=Math.max(S.bMin,bidLo());setMode("bid")};
+["bStart","bEnd"].forEach(k=>$("#"+k).oninput=e=>{S[k]=e.target.value;render()});
+$("#bQty").onchange=e=>{S.bQty=+e.target.value;render()};
+$("#bMin").oninput=e=>{S.bMin=+e.target.value;render()};
+function nextOpen(from,len){for(let d=new Date(from);d<=addDays(availEnd(),1-len);d=addDays(d,1)){let ok=true;for(let i=0;i<len;i++){const x=addDays(d,i);if(closed(x)||S.blocked.has(iso(x))){ok=false;break}}if(ok)return d}return null}
+function quickOptions(){
+  const o=[],start=addDays(today,2);let sat=new Date(start);while(sat.getDay()!==6)sat=addDays(sat,1);
+  for(let w=0;w<8;w++){const s=addDays(sat,w*7);if(nextOpen(s,2)&&+nextOpen(s,2)===+s){o.push(["Next weekend",s,2]);break}}
+  const t=nextOpen(start,3);if(t)o.push(["3 days",t,3]);
+  const w=nextOpen(start,7);if(w)o.push(["A week",w,7]);
+  return o;
+}
+function pickQuick(i){const q=quickOptions()[i];if(q){S.bStart=iso(q[1]);S.bEnd=iso(addDays(q[1],q[2]))}}
+function renderBid(){
+  const q=quickOptions();
+  $("#quick").innerHTML=q.map((o,i)=>`<button class="chip" data-i="${i}" aria-pressed="${S.bStart===iso(o[1])&&bidDays()===o[2]}">${o[0]}, from ${fmt(o[1])}</button>`).join("");
+  $$("#quick .chip").forEach(b=>b.onclick=()=>{pickQuick(+b.dataset.i);render()});
+  $("#bStart").value=S.bStart;$("#bEnd").value=S.bEnd;
+  const bMinD=addDays(today,2)>availStart()?addDays(today,2):availStart();
+  $("#bidEarliest").textContent=bMinD>availStart()?`The earliest first day is ${fmt(bMinD,{weekday:"short",month:"short",day:"numeric"})}. Bidding closes 24 hours before pickup, so dates need to be at least 2 days away to give renters time to bid.`:"";$("#bStart").min=iso(bMinD);$("#bStart").max=iso(availEnd());
+  if(S.bStart){$("#bEnd").min=iso(addDays(parse(S.bStart),1));$("#bEnd").max=iso(addDays(parse(S.bStart),MAX_DAYS))}
+  const qn=Math.max(1,Math.floor(num(S.qty)));$("#bQtyWrap").classList.toggle("hide",qn<2);
+  if($("#bQty").options.length!==qn)$("#bQty").innerHTML=Array.from({length:qn},(_,i)=>`<option value="${i+1}">${i+1} of ${qn}</option>`).join("");
+  if(S.bQty>qn)S.bQty=qn;$("#bQty").value=S.bQty;
+  const r=rate(),lo=bidLo(),hi=bidHi();
+  S.bMin=Math.min(Math.max(S.bMin,lo),hi);
+  const sl=$("#bMin");sl.min=lo;sl.max=hi;sl.value=S.bMin;
+  $("#bMinV").textContent=money(S.bMin)+"/day";
+  $("#scLo").textContent=`${money(lo)} lowest allowed`;$("#scHi").textContent=`${money(hi)} Book now`;
+  $("#bMinHint").textContent=!r?"":S.bMin<r?`Below your usual ${money(r)}/day. A lower start usually brings more bidders.`:S.bMin===r?"Same as your usual price, so you never earn less than a normal booking.":`Above your usual ${money(r)}/day. Fewer people may bid.`;
+  const n=bidDays(),a=parse(S.bStart),closes=a?addDays(a,-1):null,ok=n>0&&!bidProblem();
+  $("#facts").innerHTML=ok?[["Dates",`${fmt(a)} – ${fmt(parse(S.bEnd))}, ${n} day${n>1?"s":""}`],["Bidding closes",fmt(closes,{weekday:"short",month:"short",day:"numeric"})],["You get at least",money(S.bMin*n*S.bQty)],["If someone books now",money(hi*n*S.bQty)]]
+    .map(([l,v])=>`<div class="fact"><small>${l}</small><b>${v}</b></div>`).join(""):"";
+  $("#renterTxt").innerHTML=ok?`<strong>Open for bids: ${fmt(a)} – ${fmt(parse(S.bEnd))}</strong><br><span class="hint">Bids start at ${money(S.bMin)}/day. Bidding closes ${fmt(closes)}.</span>`:'<span class="hint">Choose dates to see this.</span>';
+  $("#nowBtn").textContent=`Book now, ${money(hi)}/day`;
+}
+
+/* review */
+function renderReview(){
+  const r=rate(),h=t=>`<br><span class="hint">${t}</span>`;
+  const rows=[
+    ["Photos",`${S.photos.length} photo${S.photos.length!==1?"s":""}`,0],
+    ["Title",S.title||"—",0],
+    ["Category",S.cat||"—",1],
+    ["Price",r?`${money(r)}/day${num(S.qty)>1?`, ${num(S.qty)} units`:""}${S.discOn&&(num(S.wk)||num(S.mo))?h(`${num(S.wk)}% off 7+ days, ${num(S.mo)}% off 30 days`):""}`:"—",2],
+    ["Availability",`${fmt(availStart())} – ${fmt(availEnd())}`+h(`${cap(daysText())}, ${S.notice===0?"same-day":S.notice+" day"} notice${S.blocked.size?`, ${S.blocked.size} day${S.blocked.size>1?"s":""} blocked`:""}`),3],
+    ["Pickup",`${S.addr||"—"}${h(hoursText())}`,4],
+    ["Delivery",S.dlv?`${money(num(S.dfee))} for both trips, up to ${S.rad} miles${S.inst?h(`Setup help ${money(num(S.instFee))}`):""}`:"Not offered",4]
+  ];
+  $("#review").innerHTML=rows.map(([k,v,s])=>`<div class="rv"><dt>${k}</dt><dd>${v}</dd><button data-go="${s}" aria-label="Edit ${k}">Edit</button></div>`).join("");
+  $$("#review [data-go]").forEach(b=>b.onclick=()=>go(+b.dataset.go));
+}
+
+/* preview */
+function renderPreview(){
+  $("#pvImg").innerHTML=S.photos[0]?`<img src="${S.photos[0]}" alt="">`:"Your cover photo";
+  $("#pvTitle").textContent=S.title||"Your item title";
+  const area=S.addrPicked?S.addr.split(",")[1].trim():"your area";
+  $("#pvSub").textContent=`${S.cat||"Category"} · ${area}`;
+  $("#pvPrice").textContent=rate()?money(rate()):"$—";
+  const t=[];
+  if(S.discOn&&num(S.wk)&&lifeDays()>=7)t.push(`<span class="tag">${num(S.wk)}% off weekly</span>`);
+  if(S.discOn&&num(S.mo)&&lifeDays()>=30)t.push(`<span class="tag">${num(S.mo)}% off monthly</span>`);
+  if(scheduled())t.push(`<span class="tag">Available from ${fmt(availStart())}</span>`);
+  if(S.dlv)t.push(`<span class="tag">Delivery</span>`);
+  if(S.bid&&bidDays()>0)t.push(`<span class="tag w">Open for bids</span>`);
+  $("#pvTags").innerHTML=t.join("");
+}
+$("#pvToggle").onclick=()=>{const o=$("#aside").classList.toggle("open");$("#pvToggle").setAttribute("aria-expanded",o);$("#pvToggle").textContent=o?"Close preview":"Preview"};
+
+/* inline errors (only after a Continue attempt, or when clearly wrong) */
+function renderErrors(){
+  const t=S.tried;
+  $("#valueErr").classList.toggle("on",num(S.value)>MAX_VALUE);
+  const rp=t.has(2)?problem(2):"",re=$("#rateErr");re.textContent=/price|how many/.test(rp)?rp+".":"";re.classList.toggle("on",!!re.textContent);
+  const dp=!S.discOn?"":num(S.wk)>50||num(S.mo)>50?"Discounts can be up to 50%.":num(S.mo)<num(S.wk)?"Make the monthly discount at least the weekly one.":"";
+  $("#discErr").textContent=dp;$("#discErr").classList.toggle("on",!!dp);
+  $("#daysErr").classList.toggle("on",!S.days.size);
+  $("#addrErr").classList.toggle("on",t.has(4)&&!S.addrPicked);
+  $("#hrsErr").textContent=S.custom?'"To" needs to be at least an hour after "From".':"Choose at least one time of day.";
+  $("#hrsErr").classList.toggle("on",S.custom?S.hTo-S.hFrom<1:!S.hrs.size);
+  const bp=S.bid&&(t.has("b")||(S.bStart&&S.bEnd))?bidProblem():"";$("#bidErr").textContent=bp?bp+".":"";$("#bidErr").classList.toggle("on",!!bp);
+}
+
+/* publish → live → offer bidding */
+function publish(){
+  S.inReview=num(S.value)>=REVIEW_FROM;S.mode="live";render();focusTop();
+  if(!S.inReview)confetti();
+}
+function renderLive(){
+  const b=$("#liveBadge");b.classList.toggle("wait",S.inReview);b.lastChild.textContent=S.inReview?"In review":"Live";
+  $("#hL").textContent=S.inReview?"Thanks! We're taking a quick look":"Your listing is live";
+  const win=`${fmt(availStart())} – ${fmt(availEnd())}`;
+  $("#liveP").textContent=S.inReview?"We check some listings before they go live. You'll get an email within 1 business day.":`Renters can now find "${S.title}" and book it for ${win}. We'll remind you before it closes so you can reopen it with one tap.`;
+  const off=$("#bidOffer"),btn=$("#openBid");
+  off.classList.toggle("on",S.bidLive);
+  if(S.bidLive){$("#bidOfferH").textContent=`Open for bids: ${fmt(parse(S.bStart))} – ${fmt(parse(S.bEnd))}`;
+    $("#bidOfferP").textContent=`Bids start at ${money(S.bMin)}/day. Bidding closes ${fmt(addDays(parse(S.bStart),-1),{weekday:"short",month:"short",day:"numeric"})}.`;btn.textContent="Change";btn.className="btn"}
+  else{$("#bidOfferH").textContent="Busy dates coming up?";
+    $("#bidOfferP").textContent=S.inReview?"Once your listing is live, you can let renters bid on dates like holidays.":"Let renters bid on dates like holidays or long weekends. The highest daily offer wins, and never below the lowest price you set.";
+    btn.textContent="Open dates for bids";btn.className="btn pri"}
+  const canBid=quickOptions().length>0||availEnd()>=addDays(today,3);
+  if(!S.bidLive&&!S.inReview&&!canBid){$("#bidOfferP").textContent="Bidding needs dates at least 2 days away, and your listing closes before then. Renters can still book it right away.";}
+  btn.disabled=S.inReview||(!S.bidLive&&!canBid);
+}
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const c=$("#confetti"),x=c.getContext("2d"),dpr=devicePixelRatio||1;c.width=innerWidth*dpr;c.height=innerHeight*dpr;x.scale(dpr,dpr);
+  const cols=["#0F5A43","#2E8B6A","#9ED3BC","#E3F1EA","#B76A1E","#F2C48D"],P=[];
+  for(let i=0;i<160;i++){const fromLeft=i%2===0;P.push({x:fromLeft?-10:innerWidth+10,y:innerHeight*.55+Math.random()*80,vx:(fromLeft?1:-1)*(6+Math.random()*8),vy:-(10+Math.random()*9),w:6+Math.random()*6,h:8+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.35,c:cols[i%cols.length]})}
+  const t0=performance.now();
+  (function f(t){x.clearRect(0,0,innerWidth,innerHeight);const age=t-t0;
+    P.forEach(p=>{p.vy+=.32;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.globalAlpha=Math.max(0,1-age/3200);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2)));x.restore()});
+    if(age<3200)requestAnimationFrame(f);else x.clearRect(0,0,innerWidth,innerHeight)})(t0);
+}
+$("#payNow").onclick=()=>alert("In the app, this opens a short Stripe form for your bank details.");
+$("#viewL").onclick=()=>alert("In the app, this opens your listing page.");
+$("#another").onclick=()=>location.reload();
+
+function render(){
+  const key=screenKey();
+  $$(".step").forEach(s=>s.classList.toggle("on",s.dataset.step===key));
+  $(".progress").classList.toggle("hide",S.mode!=="wizard");
+  $(".foot").classList.toggle("hide",S.mode==="live");
+  $("#saveExit").classList.toggle("hide",S.mode!=="wizard");
+  $(".pvnote").textContent=S.mode==="wizard"?"Updates as you go.":S.inReview?"Goes live after review.":"Live now.";
+  const left=STEPS.length-1-S.step,pct=Math.round((S.step+1)/STEPS.length*100);
+  $("#barFill").style.width=pct+"%";$(".bar").setAttribute("aria-valuenow",pct);
+  $("#ptext").textContent=`Step ${S.step+1} of ${STEPS.length}: ${STEPS[S.step]}${left?`, about ${left} min left`:""}`;
+  Object.entries(SEGS).forEach(([id,key])=>$$(`#${id} button`).forEach(b=>b.setAttribute("aria-pressed",String(S[key])===b.dataset.v)));
+  $$("#cats .tile").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===S.cat));
+  $("#catHint").textContent=S.catAuto?"We picked one from your photos. Change it if it's wrong.":"Pick the closest match.";
+  renderPhotos();renderPrice();renderAvail();renderHandoff();renderBid();renderReview();renderPreview();renderErrors();renderLive();
+  const p=S.mode==="bid"?bidProblem():problem(S.step);
+  $("#next").setAttribute("aria-disabled",!!p);
+  $("#next").textContent=S.mode==="bid"?(S.bidLive?"Save bid dates":"Open for bids"):S.step===STEPS.length-1?"Publish listing":"Continue";
+  $("#why").textContent=p;
+  $("#back").textContent=S.mode==="bid"?"Not now":"Back";
+  $("#back").style.visibility=S.mode==="wizard"&&S.step===0?"hidden":"visible";
+}
+centerCal();
+$("#qty").value=S.qty;$("#wk").value=S.wk;$("#mo").value=S.mo;$("#dfee").value=S.dfee;$("#instFee").value=S.instFee;
+render();
+</script>
+</body>
+</html>

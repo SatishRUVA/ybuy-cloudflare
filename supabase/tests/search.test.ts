@@ -38,7 +38,13 @@ function client(): RpcClient {
           fn === "search_listings" ? `select * from ${call}` : `select ${call} as data`,
           names.map((n) => args[n]),
         );
-        return { data: fn === "search_listings" ? rows : rows[0]?.data, error: null };
+        // PostgREST sends dates as YYYY-MM-DD strings; PGlite hands back Date objects.
+        const asJson = rows.map((r) =>
+          Object.fromEntries(
+            Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]),
+          ),
+        );
+        return { data: fn === "search_listings" ? asJson : rows[0]?.data, error: null };
       } catch (e) {
         return { data: null, error: { message: String(e) } };
       }
@@ -421,5 +427,49 @@ describe("search_filter_options", () => {
       maxDailyRateCents: 6000,
     });
     expect(o.defaultCenter.label).toBe("Omaha, NE");
+  });
+});
+
+describe("search: Available from (listings that open later)", () => {
+  const dayOffset = (n: number) =>
+    `(current_date + ${n})`;
+  // Listings are written as the table owner; searching happens as anon again afterwards.
+  const admin = async (sql: string, params: unknown[]) => {
+    await db.exec("reset role");
+    await db.query(sql, params);
+    await db.exec("set role anon");
+  };
+  const setWindow = (key: string, opens: number, closes: number) =>
+    admin(`update public.listings set opens_on = ${dayOffset(opens)}, closes_on = ${dayOffset(closes)} where id = $1`, [
+      ids[key],
+    ]);
+
+  it("returns the opening date when it is still ahead, and null otherwise", async () => {
+    await setWindow("1", 30, 59); // opens next month
+    await setWindow("2", 0, 29); // open now
+    await setWindow("3", -5, 24); // already open
+    const { results } = await search();
+    const by = Object.fromEntries(results.map((r) => [r.title, r.availableFrom]));
+    const expected = (await db.query<{ d: string }>(`select to_char(current_date + 30, 'YYYY-MM-DD') as d`)).rows[0]
+      ?.d;
+    expect(by["Cordless drill"]).toBe(expected);
+    expect(by["Pressure washer"]).toBeNull();
+    expect(by["Camping tent"]).toBeNull();
+  });
+
+  it("keeps listings without a window (legacy) as available now", async () => {
+    const { results } = await search();
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((r) => r.availableFrom === null)).toBe(true);
+  });
+
+  it("shows a listing that opens later as soon as it is published, but not a closed one", async () => {
+    await setWindow("1", 30, 59);
+    await admin(`update public.listings set status = 'closed', opens_on = ${dayOffset(-39)}, closes_on = ${dayOffset(-10)} where id = $1`, [
+      ids["2"],
+    ]);
+    const found = await titles();
+    expect(found).toContain("Cordless drill");
+    expect(found).not.toContain("Pressure washer");
   });
 });

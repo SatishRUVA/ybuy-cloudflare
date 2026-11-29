@@ -8,13 +8,14 @@ import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { errorMessage } from "@/lib/api/schemas/owner-listing";
 import type { DashboardListingStatus } from "@/lib/dashboard/schema";
 
-type Action = "pause" | "resume" | "archive" | "delete";
+type Action = "pause" | "resume" | "archive" | "delete" | "reopen";
 
 const REQUESTS: Record<Action, { url: (id: string) => string; method: string; body?: object }> = {
   pause: { url: (id) => `/api/owner/listings/${id}/pause`, method: "POST", body: { paused: true } },
   resume: { url: (id) => `/api/owner/listings/${id}/pause`, method: "POST", body: { paused: false } },
   archive: { url: (id) => `/api/owner/listings/${id}/archive`, method: "POST" },
   delete: { url: (id) => `/api/owner/listings/${id}`, method: "DELETE" },
+  reopen: { url: (id) => `/api/owner/listings/${id}/reopen`, method: "POST" },
 };
 
 const LABEL: Record<Action, string> = {
@@ -22,6 +23,7 @@ const LABEL: Record<Action, string> = {
   resume: "Resume",
   archive: "Archive",
   delete: "Delete draft",
+  reopen: "Reopen",
 };
 
 /** Which actions a status offers; the server still decides and explains any refusal. */
@@ -30,6 +32,7 @@ function actionsFor(status: DashboardListingStatus): Action[] {
   if (status === "published") return ["pause", "archive"];
   if (status === "paused") return ["resume", "archive"];
   if (status === "pending_review") return ["archive"];
+  if (status === "closed") return ["reopen", "archive"];
   return [];
 }
 
@@ -91,9 +94,12 @@ export function OwnerRowActions({ id, title, status }: { id: string; title: stri
               data-ready={ready ? "true" : undefined}
               disabled={busy}
               aria-label={`${LABEL[a]} ${title}`}
+              loading={a === "reopen" && busy}
               onClick={() => {
                 setError(null);
-                setConfirm(a);
+                // Reopening is one tap: it only starts a new window and changes nothing else.
+                if (a === "reopen") void run(a);
+                else setConfirm(a);
               }}
             >
               {LABEL[a]}

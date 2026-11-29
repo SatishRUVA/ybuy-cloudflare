@@ -13,6 +13,7 @@ import { usePlaceBid } from "@/lib/queries/use-auction";
 import { formatDailyRate } from "@/lib/search/format";
 import { cn } from "@/lib/utils/cn";
 import { PayNowLink } from "@/components/payments/pay-now-link";
+import { formatClockTime } from "./countdown";
 
 /**
  * Daily-rate bid with a confirmation step. The minimum, the bids left and every rule come from
@@ -32,6 +33,10 @@ export function BidForm({
   const [error, setError] = useState<string | undefined>();
   const [balanceDue, setBalanceDue] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // "Book now" is a bid at the Book now price: it ends bidding and the bidder pays straight away.
+  const [bookNow, setBookNow] = useState(false);
+  const bookNowCents = state.maxBidCents;
+  const canBookNow = bookNowCents !== null && (state.highestBidCents ?? 0) < bookNowCents;
   const bid = usePlaceBid(state.id);
 
   // Follow the live minimum until the bidder types their own amount.
@@ -39,7 +44,7 @@ export function BidForm({
     if (!dirty && min !== null) setValue(centsToInput(min));
   }, [min, dirty]);
 
-  const amount = parseDollarsToCents(value);
+  const amount = bookNow && bookNowCents !== null ? bookNowCents : parseDollarsToCents(value);
   const remaining = viewer?.bidsRemaining ?? 0;
   const max = state.rules.maxBidsPerBidder;
 
@@ -57,6 +62,13 @@ export function BidForm({
       return;
     }
     setError(undefined);
+    setBookNow(false);
+    setConfirming(true);
+  };
+
+  const startBookNow = () => {
+    setError(undefined);
+    setBookNow(true);
     setConfirming(true);
   };
 
@@ -99,7 +111,7 @@ export function BidForm({
         hint={
           <>
             {min !== null ? <>Minimum next bid {formatDailyRate(min)}</> : null}
-            {state.maxBidCents !== null ? <> · up to {formatDailyRate(state.maxBidCents)}</> : null}
+            {state.maxBidCents !== null ? <> · Book now price {formatDailyRate(state.maxBidCents)}</> : null}
           </>
         }
         error={error}
@@ -146,10 +158,21 @@ export function BidForm({
       <Button type="submit" size="lg" className="w-full">
         Place bid
       </Button>
+      {canBookNow ? (
+        <Button type="button" size="lg" variant="secondary" className="w-full" onClick={startBookNow}>
+          Book now, {formatDailyRate(bookNowCents)}
+        </Button>
+      ) : null}
+      {state.capCents != null ? (
+        <p className="text-body-md text-muted-foreground">
+          Pickup only on these dates, so delivery isn&apos;t offered. Bidding closes{" "}
+          <span suppressHydrationWarning>{formatClockTime(state.endsAt)}</span>.
+        </p>
+      ) : null}
 
       <Dialog open={confirming} onOpenChange={(open) => !bid.isPending && setConfirming(open)}>
         <DialogContent
-          title="Confirm your bid"
+          title={bookNow ? "Book now" : "Confirm your bid"}
           description={`${amount !== null ? formatDailyRate(amount) : ""} for ${formatDateSpan(state.startDate, state.endDate)} · ${state.quantity} unit${state.quantity === 1 ? "" : "s"}`}
           footer={
             <>
@@ -164,11 +187,18 @@ export function BidForm({
             </>
           }
         >
+          {bookNow ? (
+            <ul className="flex list-disc flex-col gap-2 pl-5 text-body-md text-foreground">
+              <li>Bidding ends right away and the dates are yours.</li>
+              <li>You&apos;ll pay next, at the Book now price. It uses 1 of your {remaining} remaining bids.</li>
+            </ul>
+          ) : (
           <ul className="flex list-disc flex-col gap-2 pl-5 text-body-md text-foreground">
             <li>You&apos;re only charged if you win.</li>
             <li>A bid can&apos;t be withdrawn. This uses 1 of your {remaining} remaining bids.</li>
             <li>If you win, you have a limited time to pay before the offer moves on.</li>
           </ul>
+          )}
         </DialogContent>
       </Dialog>
     </form>

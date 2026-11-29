@@ -22,7 +22,10 @@ export const AuctionStateSchema = z.object({
   serverNow: z.string(),
   highestBidCents: z.number().int().nullable(),
   minNextBidCents: z.number().int().nullable(),
+  /** Book now price (the per-auction cap); a bid at this amount ends bidding at once. */
   maxBidCents: z.number().int().nullable(),
+  floorCents: z.number().int().nullish(),
+  capCents: z.number().int().nullish(),
   bidCount: z.number().int(),
   rules: z.object({
     maxBidsPerBidder: z.number().int(),

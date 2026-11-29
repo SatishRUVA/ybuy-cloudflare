@@ -121,6 +121,10 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
       setProblem(`Add at least ${limits.min} photo${limits.min === 1 ? "" : "s"}.`);
       return;
     }
+    if (title.trim().length < 3) {
+      setProblem("Add a title of at least 3 characters.");
+      return;
+    }
     carryText(data.id, { title, description, categoryId });
     void save("photos", { paths: items.map((i) => i.path), expectedUpdatedAt: data.updatedAt });
   }
@@ -195,6 +199,7 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
           <input
             ref={input}
             id="photo-input"
+            aria-label="Choose photos"
             type="file"
             multiple
             accept={limits.acceptedTypes.join(",")}
@@ -252,7 +257,7 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
               {aiProblem}
             </p>
           ) : null}
-          <FormField label="Title" optional>
+          <FormField label="Title" required>
             {(c) => (
               <Input
                 {...c}

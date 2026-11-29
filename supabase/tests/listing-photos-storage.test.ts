@@ -74,6 +74,34 @@ describe("listing-photos bucket policies", () => {
     expect(await visible()).toEqual([`${PUB}/p1/w640.webp`, `${THEIRS}/p1/w640.webp`]);
   });
 
+  it("shows photos of closed listings to renters (both folder layouts), not paused or draft ones", async () => {
+    const CLOSED = "30000000-0000-4000-8000-000000000005";
+    const PAUSED = "30000000-0000-4000-8000-000000000006";
+    for (const [id, status] of [
+      [CLOSED, "closed"],
+      [PAUSED, "paused"],
+    ] as const) {
+      await db.query(
+        `insert into public.listings (id, owner_id, category_id, title, status, approx_area)
+         values ($1, $2, '10000000-0000-4000-8000-000000000001', 'Item', $3, 'Dundee')`,
+        [id, OWNER, status],
+      );
+    }
+    await db.exec(`
+      insert into storage.objects (bucket_id, name) values
+        ('listing-photos', '${CLOSED}/p1/w640.webp'),
+        ('listing-photos', '${PAUSED}/p1/w640.webp'),
+        ('listing-photos', '${OWNER}/${CLOSED}/p1/w640.webp'),
+        ('listing-photos', '${OWNER}/${PAUSED}/p1/w640.webp');
+    `);
+    await as("anon");
+    const names = await visible();
+    expect(names).toContain(`${CLOSED}/p1/w640.webp`);
+    expect(names).toContain(`${OWNER}/${CLOSED}/p1/w640.webp`);
+    expect(names).not.toContain(`${PAUSED}/p1/w640.webp`);
+    expect(names).not.toContain(`${OWNER}/${PAUSED}/p1/w640.webp`);
+  });
+
   it("keeps draft photos from other signed-in users, and shows them to the owner", async () => {
     await as("authenticated", OTHER);
     expect(await visible()).toEqual([`${PUB}/p1/w640.webp`, `${THEIRS}/p1/w640.webp`]);

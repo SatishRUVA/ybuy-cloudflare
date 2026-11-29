@@ -110,6 +110,71 @@ test("auctions show status, current bid and end time; empty states render", asyn
   await expect(row).toContainText("Current bid $13.00 · 3 bids");
   await expect(row).toContainText("Ends");
   await expect(page.getByTestId("stat-Auctions running")).toHaveText("1");
-  await nav.getByRole("link", { name: "Bookings" }).click();
+  await clickUntilUrl(page, nav.getByRole("link", { name: "Bookings" }), /section=bookings/);
   await expect(page.getByRole("heading", { name: "No bookings yet" })).toBeVisible();
+});
+
+const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("en-CA");
+
+test("a closed listing shows Reopen; one tap makes it live again for the same length", async ({ page, request }) => {
+  const { id: ownerId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  const res = await request.post(`${MOCK}/__mock/owner-listing`, {
+    data: { ownerId, title: "Old canoe", status: "closed", opensOn: isoIn(-15), closesOn: isoIn(-1) },
+  });
+  const { id } = (await res.json()) as { id: string };
+  await signInWithEmailCode(page, request, EMAIL, "/owner");
+  await waitForHeader(page);
+
+  const canoe = page.getByRole("article", { name: "Old canoe" });
+  await expect(canoe).toContainText("Closed");
+  await expect(canoe).toContainText("This listing closed. Reopen it for another window with the same details.");
+  await expect(canoe.getByRole("link", { name: "Open dates for bids" })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+
+  await clickReady(canoe.getByRole("button", { name: "Reopen Old canoe" }));
+  // No confirmation dialog: reopening only starts a new window.
+  await expectAfterRefresh(page, () =>
+    expect(page.getByRole("article", { name: "Old canoe" })).toContainText("Published", { timeout: 3_000 }),
+  );
+  const state = (await (await request.get(`${MOCK}/__mock/owner-state`)).json()) as {
+    listings: { id: string; status: string; opens_on: string; closes_on: string }[];
+  };
+  const l = state.listings.find((x) => x.id === id);
+  expect(l?.status).toBe("published");
+  expect(l?.opens_on).toBe(isoIn(0));
+  expect(l?.closes_on).toBe(isoIn(14)); // the old window was 15 days long
+});
+
+test("a live listing offers bidding; held earnings show a payout banner", async ({ page, request }) => {
+  const { id: ownerId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  const res = await request.post(`${MOCK}/__mock/owner-listing`, {
+    data: { ownerId, title: "Cordless drill", status: "published", payouts: false },
+  });
+  const { id } = (await res.json()) as { id: string };
+  await request.post(`${MOCK}/__mock/earnings`, {
+    data: {
+      userId: ownerId,
+      summary: {
+        pendingCents: 0, scheduledCents: 0, nextEligibleAt: null, accruingCents: 8000, onHoldCents: 0,
+        paidCents: 0, paidLast30Cents: 0, deductionsCents: 0, payoutsEnabled: false, cancelReview: false,
+      },
+    },
+  });
+  await signInWithEmailCode(page, request, EMAIL, "/owner");
+  await waitForHeader(page);
+  await expect(page.getByText("$80.00 is waiting for you")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up payouts" })).toBeVisible();
+  await page
+    .getByRole("article", { name: "Cordless drill" })
+    .getByRole("link", { name: "Open dates for bids" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/owner/listings/${id}/bidding`));
+  await expect(page.getByRole("heading", { name: "Open dates for bids" })).toBeVisible();
+  await expect(page).toHaveTitle(/Open dates for bids/);
+  await expectNoA11yViolations(page);
+});
+
+test("no payout banner when nothing is waiting", async ({ page, request }) => {
+  await openOwner(page, request);
+  await expect(page.getByText(/is waiting for you/)).toHaveCount(0);
 });

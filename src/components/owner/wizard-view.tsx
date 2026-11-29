@@ -1,18 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { ListingActions } from "@/components/owner/listing-actions";
 import { StepAvailability } from "@/components/owner/step-availability";
 import { StepBasics } from "@/components/owner/step-basics";
-import { StepBidding } from "@/components/owner/step-bidding";
+import { ListingPreview, type PreviewState } from "@/components/owner/listing-preview";
 import { StepHandoff } from "@/components/owner/step-handoff";
 import { StepPhotos } from "@/components/owner/step-photos";
 import { StepPricing } from "@/components/owner/step-pricing";
 import { StepReview } from "@/components/owner/step-review";
 import { saveWizardStep } from "@/components/owner/wizard-client";
-import type { StepProps } from "@/components/owner/step-shell";
+import type { PreviewPatch, StepProps } from "@/components/owner/step-shell";
 import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { Stepper, type Step } from "@/components/ui/stepper";
 import {
   WIZARD_STEPS,
@@ -25,11 +26,10 @@ import {
 
 const LABELS: Record<WizardStepId, string> = {
   photos: "Photos",
-  basics: "Item",
-  pricing: "Pricing",
+  basics: "Details",
+  pricing: "Price",
   availability: "Availability",
   handoff: "Handoff",
-  bidding: "Bidding",
   review: "Review",
 };
 
@@ -39,7 +39,6 @@ const FORMS = {
   pricing: StepPricing,
   availability: StepAvailability,
   handoff: StepHandoff,
-  bidding: StepBidding,
 } satisfies Record<SaveStepId, React.ComponentType<StepProps>>;
 
 /** Plain-language names of what the edit locks currently freeze. */
@@ -74,6 +73,27 @@ export function WizardView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<StepError | null>(null);
   const step = initialStep;
+  const [previewState, setPreviewState] = useState<PreviewState>(() => ({
+    coverUrl: data.photos[0]?.url ?? null,
+    title: data.title,
+    categoryName: config.categories.find((c) => c.id === data.categoryId)?.name ?? null,
+    area: data.handoff?.area ?? "",
+    dailyRateCents: data.pricing?.dailyRateCents ?? 0,
+    weeklyBps: data.pricing?.weeklyDiscountBps ?? 0,
+    monthlyBps: data.pricing?.monthlyDiscountBps ?? 0,
+    windowDays: data.window
+      ? Math.round((Date.parse(data.window.closesOn) - Date.parse(data.window.opensOn)) / 86_400_000) + 1
+      : null,
+    opensOn: data.window && data.window.opensOn > new Date().toISOString().slice(0, 10) ? data.window.opensOn : null,
+    delivery: data.handoff?.deliveryEnabled ?? false,
+  }));
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const preview = useCallback((patch: PreviewPatch) => {
+    setPreviewState((cur) => {
+      const next = { ...cur, ...patch };
+      return (Object.keys(patch) as (keyof PreviewState)[]).every((k) => cur[k] === next[k]) ? cur : next;
+    });
+  }, []);
   const index = WIZARD_STEPS.indexOf(step);
   const href = (s: WizardStepId) => `/owner/listings/${data.id}/edit?step=${s}`;
   const goTo = (s: WizardStepId) => startNav(() => router.push(href(s)));
@@ -107,8 +127,11 @@ export function WizardView({
 
   const Form = step === "review" ? null : FORMS[step];
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6" aria-busy={navigating || undefined}>
+    <div className="mx-auto flex max-w-5xl flex-col gap-6" aria-busy={navigating || undefined}>
       <h1 className="text-headline-md text-foreground">List an item</h1>
+      <p className="text-label-lg text-muted-foreground" aria-live="polite">
+        Step {index + 1} of {WIZARD_STEPS.length}: {LABELS[step]}
+      </p>
       <Stepper steps={steps} label="Listing steps" />
       {connectResult === "complete" ? (
         <Banner tone="success" title="Payouts are set up" />
@@ -124,6 +147,7 @@ export function WizardView({
           description={`Locked so existing ${data.locks.upcomingBookings > 0 ? "bookings" : "bids"} stay valid: ${lockedFields(data.locks).join(", ")}. Price changes apply to new bookings only.`}
         />
       ) : null}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div key={`${step}-${data.updatedAt}`}>
         {Form ? (
           <Form
@@ -133,6 +157,7 @@ export function WizardView({
             saving={saving || navigating}
             save={save}
             back={back}
+            preview={preview}
           />
         ) : (
           <StepReview
@@ -143,6 +168,25 @@ export function WizardView({
             back={back}
           />
         )}
+      </div>
+        <aside aria-label="Listing preview" className="flex flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+          <Button
+            type="button"
+            variant="secondary"
+            className="lg:hidden"
+            aria-expanded={previewOpen}
+            onClick={() => setPreviewOpen((o) => !o)}
+          >
+            {previewOpen ? "Close preview" : "Preview"}
+          </Button>
+          <div className={previewOpen ? "block" : "hidden lg:block"}>
+            <ListingPreview
+              state={previewState}
+              weeklyMinDays={config.pricing.weeklyMinDays}
+              monthlyMinDays={config.pricing.monthlyMinDays}
+            />
+          </div>
+        </aside>
       </div>
       <ListingActions data={data} />
     </div>

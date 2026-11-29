@@ -125,7 +125,7 @@ for (const a of accounts.filter((x) => x.role === "owner")) {
     "sync account",
   );
   u.payoutsEnabled = Boolean(live.details_submitted && live.payouts_enabled);
-  // Owner 2 stays un-onboarded on purpose (payouts disabled, listings paused).
+  // Owner 2 stays un-onboarded on purpose: live listings, earnings held until payouts are set up.
   if (!u.payoutsEnabled && a.key !== "owner2") {
     const link = await stripe.accountLinks.create({
       account: live.id,
@@ -154,8 +154,10 @@ const rows = buildListings(
 );
 const owned = (k) => rows.filter((r) => r.listing.owner_id === users[k].id);
 const plan = [];
-for (const r of owned("owner1")) plan.push({ ...r, status: "published" });
-for (const r of owned("owner2").slice(0, 3)) plan.push({ ...r, status: users.owner2.payoutsEnabled ? "published" : "paused" });
+// Owner 1 also has a listing that opens next month and one that has closed (see SCENARIOS).
+for (const r of owned("owner1")) plan.push({ ...r, status: r.listing.status });
+// Publishing never needs payouts: owner 2 is live without them and earnings are held.
+for (const r of owned("owner2").slice(0, 3)) plan.push({ ...r, status: "published" });
 for (const r of owned("owner3").slice(0, 2)) plan.push({ ...r, status: "draft" });
 const pendingBase = owned("owner4")[0];
 plan.push({
@@ -167,10 +169,7 @@ for (const r of owned("owner5").slice(0, 4)) plan.push({ ...r, status: "publishe
 
 for (const r of plan) {
   const id = r.listing.id;
-  const { data: existing } = await db.from("listings").select("status").eq("id", id).maybeSingle();
-  // Keep a state that already moved on (e.g. a listing resumed after onboarding).
-  const status = existing && existing.status !== r.status && r.status === "paused" && users.owner2.payoutsEnabled ? existing.status : r.status;
-  ok(await db.from("listings").upsert({ ...r.listing, status }), `listing ${id}`);
+  ok(await db.from("listings").upsert({ ...r.listing, status: r.status }), `listing ${id}`);
   ok(await db.from("listing_private_address").upsert(r.address), `address ${id}`);
   ok(await db.from("listing_pricing").upsert(r.pricing), `pricing ${id}`);
   ok(await db.from("listing_discount_tiers").upsert(r.discounts), `discounts ${id}`);
@@ -231,26 +230,25 @@ const cron = async (name) => {
     const id = auctionListing.listing.id;
     const { data: open } = await db.from("auctions").select("id").eq("listing_id", id).in("status", ["open", "offered"]);
     if (!open?.length) {
+      // Same call as the bidding screen: per-day bids, dates at least 2 days out, closes 24h before pickup.
       const owner = await as("owner5");
-      const { error } = await owner.rpc("create_auction", {
+      const { error } = await owner.rpc("listing_save_bidding", {
         target: id,
+        p_enabled: true,
         p_start_date: day(6),
         p_end_date: day(8),
         p_quantity: 1,
-        p_starting_price_cents: auctionListing.pricing.daily_rate_cents,
-        p_starts_at: ago(1),
-        p_ends_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-        p_pickup_cutoff: new Date(Date.now() + 4 * 86_400_000).toISOString(),
+        p_min_bid_cents: null,
       });
       if (error) log(`! auction not created: ${error.message}`);
-      else log("Auction: live on owner 5's bidding listing.");
+      else log("Auction: open for bids on owner 5's bidding listing.");
     }
-    const { data: a } = await db.from("auctions").select("id").eq("listing_id", id).eq("status", "open").maybeSingle();
+    const { data: a } = await db.from("auctions").select("id, starting_price_cents").eq("listing_id", id).eq("status", "open").maybeSingle();
     if (a) {
       const { count } = await db.from("bids").select("id", { count: "exact", head: true }).eq("auction_id", a.id);
       if (!count) {
         const bidder = await as("renter1");
-        const { error } = await bidder.rpc("place_bid", { target: a.id, p_amount_cents: auctionListing.pricing.daily_rate_cents + 500 });
+        const { error } = await bidder.rpc("place_bid", { target: a.id, p_amount_cents: a.starting_price_cents + 100 });
         if (error) log(`! bid not placed: ${error.message}`);
       }
     }

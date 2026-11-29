@@ -222,6 +222,29 @@ describe("delivery pricing", () => {
       body: { error: "delivery_unavailable", reason: "trip_fee_over_max" },
     });
   });
+
+  it("a round-trip listing charges its one fee for both ways and refuses one-way delivery", () => {
+    const data = inputs({ deliveryRoundTrip: true, roundTripDiscountBps: null });
+    const q = ok(quote("delivery", { deliveryType: "both_ways" }, data));
+    expect(amount(q, "delivery")).toBe(1500);
+    expect(JSON.stringify(q)).toContain('"bothWaysCents":1500');
+    expect(quote("delivery", { deliveryType: "drop_off" }, data)).toMatchObject({
+      ok: false,
+      status: 400,
+      body: { error: "delivery_unavailable", reason: "round_trip_only" },
+    });
+  });
+});
+
+describe("listing rules (bookingRuleError)", () => {
+  it("refuses dates the server says break a listing rule", () => {
+    expect(quote("pickup", undefined, inputs({ bookingRuleError: "outside_window" }))).toMatchObject({
+      ok: false,
+      status: 409,
+      body: { error: "dates_unavailable", reason: "outside_window" },
+    });
+    expect(ok(quote("pickup", undefined, inputs({ bookingRuleError: null })))).toBeTruthy();
+  });
 });
 
 describe("tax base from config", () => {

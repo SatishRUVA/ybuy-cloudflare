@@ -30,21 +30,33 @@ export async function seed() {
   });
 
   // Owner: listings in several states (the search catalog's listings stay bookable by the renter).
+  // Olivia has not set up payouts: her listings are live anyway and earnings wait (banner on /owner).
   const ownerListings = [
-    ["Cordless drill", "published"],
-    ["Two person kayak", "published"],
-    ["Folding tables", "published"],
-    ["Camping tent", "draft"],
-    ["Paused ladder", "paused"],
+    ["Cordless drill", "published", {}],
+    ["Two person kayak", "published", {}],
+    ["Folding tables", "published", {}],
+    ["Lawn aerator", "published", { opensOn: day(30), closesOn: day(59) }], // opens next month
+    ["Old canoe", "closed", { opensOn: day(-40), closesOn: day(-11) }], // window ended: Reopen
+    ["Camping tent", "draft", { complete: false }],
+    ["Paused ladder", "paused", {}],
   ];
-  for (const [title, status] of ownerListings) {
-    await post("/__mock/owner-listing", { ownerId, title, status, payouts: true, valueCents: 20000 });
+  for (const [title, status, extra] of ownerListings) {
+    await post("/__mock/owner-listing", { ownerId, title, status, payouts: false, valueCents: 20000, ...extra });
   }
+  await post("/__mock/earnings", {
+    userId: ownerId,
+    summary: {
+      pendingCents: 0, scheduledCents: 0, nextEligibleAt: null, accruingCents: 17670, onHoldCents: 0,
+      paidCents: 0, paidLast30Cents: 0, deductionsCents: 0, payoutsEnabled: false, cancelReview: false,
+    },
+  });
 
   // One live auction on the kayak (bidding enabled), with a rival bid already placed.
   const { id: auctionId } = await post("/__mock/auction", {
     listingId: lid(6),
     startingPriceCents: 2000,
+    floorCents: 2000,
+    capCents: 5850, // Book now: 130% of the $45 daily price
     endsIn: 3 * 86_400,
   });
   await post("/__mock/auction/bid", { auctionId, amountCents: 2500 });

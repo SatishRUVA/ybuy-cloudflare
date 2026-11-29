@@ -48,6 +48,15 @@ export default async function LiveBiddingPage({ params }: Props) {
   const { id } = await params;
   const listing = await getListingDetail(id);
   if (!listing) notFound();
+  if (listing.status === "closed") {
+    return (
+      <NoAuction
+        listingId={listing.id}
+        title="This listing isn't available"
+        description="Its listing period has ended, so there's no bidding right now."
+      />
+    );
+  }
 
   const client = await getSupabaseServerClient();
   if (!client) {

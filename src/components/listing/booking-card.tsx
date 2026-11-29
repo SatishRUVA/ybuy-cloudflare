@@ -31,6 +31,8 @@ export type BookingCardProps = {
   blockedRanges: DateRange[];
   /** Longest rental in days (config). */
   maxRentalDays: number;
+  /** ISO date when the listing opens, only when that is still ahead ("Available from"). */
+  availableFrom?: string | null;
 };
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -204,6 +206,18 @@ export function BookingCard(props: BookingCardProps) {
         </h2>
         <p className="text-price-md text-foreground">{formatDailyRate(dailyRateCents)}</p>
       </div>
+
+      {props.availableFrom ? (
+        <p className="rounded-md bg-surface-low px-3 py-2 text-body-md text-foreground" data-testid="available-from">
+          Available from{" "}
+          {new Date(`${props.availableFrom}T00:00:00Z`).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          })}
+          . You can book ahead.
+        </p>
+      ) : null}
 
       <FormField label="Dates" required error={dateError}>
         {(control) => (
