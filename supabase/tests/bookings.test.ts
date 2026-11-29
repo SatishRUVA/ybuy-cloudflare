@@ -321,7 +321,7 @@ describe("server rules", () => {
     await as("service_role");
     await expect(book({ target: DRAFT })).rejects.toThrow(/listing_not_found/);
     await expect(book({ start: "2099-03-12", end: "2099-03-10" })).rejects.toThrow(/invalid_dates/);
-    await expect(book({ start: "2020-01-01", end: "2020-01-02" })).rejects.toThrow(/invalid_dates/);
+    await expect(book({ start: "2020-01-01", end: "2020-01-02" })).rejects.toThrow(/start_in_past/);
     await expect(book({ start: "2099-03-01", end: "2099-05-01" })).rejects.toThrow(/invalid_dates/);
     await expect(book({ quantity: 4 })).rejects.toThrow(/insufficient_quantity/);
     await expect(book({ start: "2099-04-02", end: "2099-04-04" })).rejects.toThrow(

@@ -28,6 +28,8 @@ export const SearchResultSchema = z.object({
   /** Revealed reviews only; null or absent when there are none. */
   ratingAvg: z.number().nullable().optional(),
   ratingCount: z.number().int().optional(),
+  /** ISO date when the listing opens, only when that is still ahead. */
+  availableFrom: z.string().nullable().optional(),
 });
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 
@@ -64,6 +66,7 @@ const RowSchema = z.object({
   photo_path: z.string().nullable(),
   rating_avg: z.coerce.number().nullable().default(null),
   rating_count: z.coerce.number().int().default(0),
+  available_from: z.string().nullable().default(null),
   total_count: z.coerce.number().int(),
 });
 
@@ -121,6 +124,7 @@ export async function searchListings(
       photoPath: r.photo_path,
       ratingAvg: r.rating_avg,
       ratingCount: r.rating_count,
+      availableFrom: r.available_from,
     })),
     total: rows[0]?.total_count ?? 0,
     page: filters.page ?? 1,

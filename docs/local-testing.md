@@ -32,11 +32,11 @@ push and seed again. Stripe test objects can be cleared in the Stripe dashboard 
 ## Which account for which flow
 | Account | Use for |
 |---|---|
-| Maya Lindqvist (owner 1) | Published listings, owner dashboard, also rents (booking) |
-| Dre Whitaker (owner 2) | Payouts disabled, paused listings, Connect banner |
-| Sofia Brandt (owner 3) | Drafts, publish flow |
+| Maya Lindqvist (owner 1) | Published listings, one opening next month ("Available from"), one closed (Reopen), owner dashboard, also rents (booking) |
+| Dre Whitaker (owner 2) | No payouts yet: live listings, earnings held, "Set up payouts" prompts |
+| Sofia Brandt (owner 3) | Drafts, publish flow (no payout setup needed), live screen, open dates for bids |
 | Marcus Okafor (owner 4) | Pending-review listing |
-| Priya Nair (owner 5) | Live auction |
+| Priya Nair (owner 5) | Listing open for bids (per-day bids, Book now) |
 | Tyler Hansen (renter 1) | Upcoming booking; bid on the auction |
 | Alicia Moreno (renter 2) | Active rental, return handoff due |
 | Jordan Pierce (renter 3) | Completed, awaiting review |

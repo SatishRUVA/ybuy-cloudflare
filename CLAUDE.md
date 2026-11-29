@@ -13,9 +13,10 @@ Dev: Claude Code on Windows (PowerShell). Local Supabase on Podman via `pnpm sup
 - Never edit a migration that has been applied to any hosted database; add a new migration.
 - Do not touch /design.
 - One account, two capabilities (renter, owner). The Renting/Owning switch changes UI only, never permissions.
-- Users cannot book their own listings or bid on their own auctions. Ratings are kept per role. Owners must finish Stripe Connect onboarding before publishing (drafts allowed).
+- Users cannot book their own listings or bid on their own auctions. Ratings are kept per role. Owners can publish without payout setup; Stripe Connect setup is required before the first payout, and earnings are held until then.
 - Sign-in: Google and email only. Facebook and Apple stay disabled via config.
-- Auctions are pickup-only.
+- Listing, availability, handoff and bidding rules live in docs/listing-rules.md; the reference UI is public/ybuy-list-item-prototype.html. Never show owners internal value tiers or limits.
+- Bidding is opened only on live listings, never in the wizard. Auctions are pickup-only.
 - Address entry uses the shared AddressAutocomplete component; the Google key is server-only.
 
 ## Working rules (token budget)

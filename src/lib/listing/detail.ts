@@ -11,6 +11,12 @@ export const ListingDetailSchema = z.object({
   title: z.string(),
   description: z.string(),
   biddingEnabled: z.boolean(),
+  /** `closed` listings are shown as unavailable; only published and closed are served. */
+  status: z.enum(["published", "closed"]).default("published"),
+  /** The listing window (docs/listing-rules.md). Null on listings published before windows existed. */
+  opensOn: z.string().nullish(),
+  closesOn: z.string().nullish(),
+  noticeDays: z.number().int().nullish(),
   area: z.string().nullable(),
   lat: z.number().nullable(),
   lng: z.number().nullable(),

@@ -81,12 +81,11 @@ it("the Nth cancellation in the window pauses listings with cancel_review; the o
   await t.fails("update public.listings set status = 'published' where id = $1", /cancel_review|permission denied/, [LISTING]);
   await t.fails("select public.release_cancel_review($1)", /permission denied|forbidden/, [OWNER]);
 
-  await t.as("service_role");
-  await t.fails("select public.release_cancel_review($1)", /permission denied/, [OWNER]);
+  // (service_role can run it since 20261215_service_role_grants; support uses the SQL editor.)
   await t.as("superuser"); // SQL editor
   expect(await t.one<number>("select public.release_cancel_review($1) as r", [OWNER])).toBe(1);
-  // No payout account in this fixture: the listing stays paused, now for payouts.
-  expect(await t.one("select paused_reason as r from public.listings where id = $1", [LISTING])).toBe("payouts_disabled");
+  // Phase 12a: no payout account (never set up) is not a reason to stay paused.
+  expect(await t.one("select status as r from public.listings where id = $1", [LISTING])).toBe("published");
 });
 
 it("cancellations outside the window don't count", async () => {

@@ -169,7 +169,7 @@ export const BookingDetailSchema = z.object({
 });
 export type BookingDetail = z.infer<typeof BookingDetailSchema>;
 
-const ListingStatus = z.enum(["draft", "pending_review", "published", "paused", "archived"]);
+const ListingStatus = z.enum(["draft", "pending_review", "published", "paused", "closed", "archived"]);
 export type DashboardListingStatus = z.infer<typeof ListingStatus>;
 
 export const OwnerSummarySchema = z.object({
@@ -180,6 +180,7 @@ export const OwnerSummarySchema = z.object({
     published: z.number().int(),
     paused: z.number().int(),
     archived: z.number().int(),
+    closed: z.number().int().default(0),
   }),
   auctionsRunning: z.number().int(),
   pendingEarningsCents: z.number().int(),

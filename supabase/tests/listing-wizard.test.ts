@@ -113,7 +113,7 @@ const handoff = (id: string, o: Record<string, unknown> = {}) => ({
 });
 const delivery = (o: Record<string, unknown> = {}) => ({
   p_delivery_enabled: true,
-  p_trip_fee_cents: 1500,
+  p_delivery_fee_cents: 1500,
   p_delivery_radius_miles: 10,
   p_delivery_days: [0, 1, 2, 3, 4, 5, 6],
   p_delivery_start: "09:00",
@@ -129,7 +129,7 @@ async function draft(value = 50_000) {
     `${OWNER}/${id}/${PHOTO}/w640.webp`,
   ]);
   await rpc(OWNER, "listing_photos_commit", { target: id, p_paths: [`${OWNER}/${id}/${PHOTO}`] });
-  await rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: 3, p_tiers: [] });
+  await rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: 3 });
   await rpc(OWNER, "listing_save_handoff", handoff(id));
   return id;
 }
@@ -161,16 +161,16 @@ async function booking(
   return b!.id;
 }
 
-const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
-const bidding = (id: string, o: Record<string, unknown> = {}) => ({
+/** The listing's local date n days from today. */
+const day = async (id: string, n: number) =>
+  (await sql<{ d: string }>("select (public.listing_today($1) + $2::int)::text as d", [id, n]))[0]!.d;
+/** Bidding on days 3..5 of the listing window (daily rate 500: floor 350, cap 650). */
+const bidding = async (id: string, o: Record<string, unknown> = {}) => ({
   target: id,
   p_enabled: true,
-  p_start_date: "2099-03-10",
-  p_end_date: "2099-03-12",
+  p_start_date: await day(id, 3),
+  p_end_date: await day(id, 5),
   p_quantity: 1,
-  p_starting_price_cents: 300,
-  p_ends_at: inMinutes(24 * 60),
-  p_pickup_cutoff: inMinutes(26 * 60),
   ...o,
 });
 
@@ -180,7 +180,7 @@ describe("ownership", () => {
     const calls: [string, Record<string, unknown>][] = [
       ["listing_save_basics", basics(id)],
       ["listing_photos_commit", { target: id, p_paths: [] }],
-      ["listing_save_pricing", { target: id, p_daily_rate_cents: 1, p_quantity: 1, p_tiers: [] }],
+      ["listing_save_pricing", { target: id, p_daily_rate_cents: 1, p_quantity: 1 }],
       ["listing_save_availability", { target: id, p_ranges: [] }],
       ["listing_save_handoff", handoff(id)],
       ["listing_save_bidding", { target: id, p_enabled: false }],
@@ -261,25 +261,36 @@ describe("photos", () => {
 });
 
 describe("pricing", () => {
-  const save = (id: string, tiers: unknown[]) =>
-    rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: 2, p_tiers: tiers });
+  const save = (id: string, weekly: number, monthly: number) =>
+    rpc(OWNER, "listing_save_pricing", {
+      target: id,
+      p_daily_rate_cents: 500,
+      p_quantity: 2,
+      p_weekly_discount_bps: weekly,
+      p_monthly_discount_bps: monthly,
+    });
 
-  it("accepts rising discounts up to 50% and rejects the rest", async () => {
+  it("weekly and monthly discounts: each up to 50%, monthly at least weekly; tiers are not written", async () => {
     const { id } = await rpc(OWNER, "listing_draft_create");
-    await save(id, [
-      { minDays: 7, percentOffBps: 2000 },
-      { minDays: 3, percentOffBps: 1000 },
-      { minDays: 30, percentOffBps: 5000 },
+    await rpc(OWNER, "listing_save_basics", basics(id, 50_000));
+    const res = await save(id, 1000, 2500);
+    expect(res.suggestedDailyCents).toBe(2000); // 4% of $500
+    expect(await sql("select weekly_discount_bps, monthly_discount_bps from public.listing_pricing")).toEqual([
+      { weekly_discount_bps: 1000, monthly_discount_bps: 2500 },
     ]);
-    expect(await code(save(id, [{ minDays: 3, percentOffBps: 5001 }]))).toBe("discount_over_max");
-    expect(
-      await code(save(id, [{ minDays: 3, percentOffBps: 2000 }, { minDays: 7, percentOffBps: 1000 }])),
-    ).toBe("discount_not_rising");
-    expect(await code(save(id, [{ minDays: 31, percentOffBps: 1000 }]))).toBe("invalid_discount_days");
-    expect(await code(save(id, [{ minDays: 1, percentOffBps: 1000 }]))).toBe("invalid_discount_days");
-    expect(
-      await code(save(id, [2, 3, 4, 5].map((d) => ({ minDays: d, percentOffBps: d * 100 })))),
-    ).toBe("too_many_tiers");
+    expect(await sql("select count(*)::int as n from public.listing_discount_tiers")).toEqual([{ n: 0 }]);
+    expect(await code(save(id, 0, 5001))).toBe("discount_over_max");
+    expect(await code(save(id, 2000, 1000))).toBe("monthly_below_weekly");
+    expect(await code(save(id, -1, 0))).toBe("invalid_discount");
+    expect(await code(save(id, 5000, 5000))).toBe("ok");
+    // Direct draft writes hit the same rules.
+    await as("authenticated", OWNER);
+    await expect(
+      db.query("update public.listing_pricing set monthly_discount_bps = 6000 where listing_id = $1", [id]),
+    ).rejects.toThrow(/discount cannot exceed/);
+    await expect(
+      db.query("update public.listing_pricing set weekly_discount_bps = 100, monthly_discount_bps = 0 where listing_id = $1", [id]),
+    ).rejects.toThrow(/listing_pricing_monthly_ge_weekly/);
     expect(
       await code(rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 0, p_quantity: 1 })),
     ).toBe("invalid_rate");
@@ -316,10 +327,10 @@ describe("handoff", () => {
   it("enforces fee, radius, capacity, hours and installation caps from config", async () => {
     const { id } = await rpc(OWNER, "listing_draft_create");
     const save = (o: Record<string, unknown>) => code(rpc(OWNER, "listing_save_handoff", handoff(id, delivery(o))));
-    expect(await save({ p_trip_fee_cents: 2501 })).toBe("fee_over_max");
+    expect(await save({ p_delivery_fee_cents: 2501 })).toBe("fee_over_max");
     expect(await save({ p_delivery_radius_miles: 25.5 })).toBe("radius_over_max");
     expect(await save({ p_slot_capacity: 11 })).toBe("capacity_over_max");
-    expect(await save({ p_delivery_end: "11:00" })).toBe("invalid_delivery_hours");
+    expect(await save({ p_delivery_end: "10:00" })).toBe("invalid_delivery_hours");
     expect(await save({ p_delivery_days: [] })).toBe("invalid_delivery_days");
     expect(await save({ p_installation_offered: true, p_installation_fee_cents: 10_001 })).toBe(
       "installation_fee_over_max",
@@ -331,18 +342,18 @@ describe("handoff", () => {
     ).toBe("installation_requires_delivery");
     expect(await code(rpc(OWNER, "listing_save_handoff", handoff(id, { p_zip: "99999" })))).toBe("unknown_zip");
     expect(
-      await save({ p_trip_fee_cents: 2500, p_delivery_radius_miles: 25, p_slot_capacity: 10, p_installation_offered: true, p_installation_fee_cents: 10_000 }),
+      await save({ p_delivery_fee_cents: 2500, p_delivery_radius_miles: 25, p_slot_capacity: 10, p_installation_offered: true, p_installation_fee_cents: 10_000 }),
     ).toBe("ok");
     expect(
       await sql("select approx_area, approx_lat, approx_lng from public.listings where id = $1", [id]),
     ).toEqual([{ approx_area: "Dundee", approx_lat: "41.26", approx_lng: "-95.93" }]);
   });
 
-  it("generates 3-hour windows idempotently and keeps reserved windows when hours change", async () => {
+  it("generates 2-hour windows idempotently and keeps reserved windows when hours change", async () => {
     const id = await published();
     const res = await rpc(OWNER, "listing_save_handoff", handoff(id, delivery()));
     const horizon = (await sql<{ d: number }>("select delivery_horizon_days as d from public.platform_config"))[0]!.d;
-    expect(res.deliverySlots).toBe((horizon + 1) * 2);
+    expect(res.deliverySlots).toBe((horizon + 1) * 3);
     const before = await sql<{ id: string }>("select id from public.delivery_slots order by id");
     await rpc(OWNER, "listing_save_handoff", handoff(id, delivery()));
     expect(await sql("select id from public.delivery_slots order by id")).toEqual(before);
@@ -364,41 +375,28 @@ describe("handoff", () => {
   });
 });
 
-describe("bidding", () => {
-  it("auction duration and the end-to-cutoff gap come from config", async () => {
+describe("bidding (12a: live listings only, see listing-rules-v2.test.ts)", () => {
+  it("is refused on a draft and keeps delivery on for other dates", async () => {
     const id = await draft();
-    const save = (o: Record<string, unknown>) => code(rpc(OWNER, "listing_save_bidding", bidding(id, o)));
-    expect(await save({ p_ends_at: inMinutes(30), p_pickup_cutoff: inMinutes(200) })).toBe("invalid_duration");
-    expect(await save({ p_ends_at: inMinutes(8 * 24 * 60), p_pickup_cutoff: inMinutes(9 * 24 * 60) })).toBe(
-      "invalid_duration",
-    );
-    expect(await save({ p_pickup_cutoff: inMinutes(24 * 60 + 60) })).toBe("cutoff_too_close");
-    expect(await save({ p_quantity: 4 })).toBe("insufficient_quantity");
-    await sql("update public.platform_config set auction_min_duration_minutes = 20");
-    expect(await save({ p_ends_at: inMinutes(30), p_pickup_cutoff: inMinutes(125) })).toBe("ok");
-  });
-
-  it("an auction forces pickup-only and the auction starts on publish", async () => {
-    const id = await draft();
+    expect(await code(rpc(OWNER, "listing_save_bidding", await bidding(id)))).toBe("not_published");
     await rpc(OWNER, "listing_save_handoff", handoff(id, delivery()));
-    await rpc(OWNER, "listing_save_bidding", bidding(id));
+    expect((await rpc(OWNER, "listing_publish", { target: id })).status).toBe("published");
+    const res = await rpc(OWNER, "listing_save_bidding", await bidding(id));
+    expect(res.auction).toMatchObject({ phase: "live", startingPriceCents: 350 });
     expect(
-      await sql("select l.pickup_only, h.delivery_enabled from public.listings l join public.listing_handoff h on h.listing_id = l.id"),
-    ).toEqual([{ pickup_only: true, delivery_enabled: false }]);
-    expect(await sql("select count(*)::int as n from public.delivery_slots where generated")).toEqual([{ n: 0 }]);
-    expect(await code(rpc(OWNER, "listing_save_handoff", handoff(id, delivery())))).toBe("pickup_only");
-    const res = await rpc(OWNER, "listing_publish", { target: id });
-    expect(res).toMatchObject({ status: "published", auction: { phase: "live", startingPriceCents: 300 } });
+      await sql("select l.bidding_enabled, h.delivery_enabled from public.listings l join public.listing_handoff h on h.listing_id = l.id"),
+    ).toEqual([{ bidding_enabled: true, delivery_enabled: true }]);
   });
 });
 
 describe("publish", () => {
-  it("is blocked until Connect onboarding is done; drafts are still allowed", async () => {
-    await payouts(false);
+  it("does not need payouts; a draft without a window opens today for 30 days", async () => {
+    await sql("delete from public.owner_payout_accounts");
     const id = await draft();
-    expect(await code(rpc(OWNER, "listing_publish", { target: id }))).toBe("connect_required");
-    await payouts(true);
-    expect((await rpc(OWNER, "listing_publish", { target: id })).status).toBe("published");
+    expect(await rpc(OWNER, "listing_publish", { target: id })).toMatchObject({ status: "published", payoutsReady: false });
+    expect(
+      await sql("select closes_on - opens_on + 1 as days, opens_on = public.listing_today(id) as today from public.listings"),
+    ).toEqual([{ days: 30, today: true }]);
   });
 
   it("reports missing sections", async () => {
@@ -428,7 +426,7 @@ describe("edit locks", () => {
       archiveBlockedBy: "has_upcoming_bookings",
     });
     const price = (q: number) =>
-      code(rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: q, p_tiers: [] }));
+      code(rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: q }));
     expect(await price(1)).toBe("locked_quantity");
     expect(await price(2)).toBe("ok");
     expect(
@@ -452,7 +450,7 @@ describe("edit locks", () => {
   it("new quotes use a new price while existing bookings keep their snapshot", async () => {
     const id = await published();
     const b = await booking(id);
-    await rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 900, p_quantity: 3, p_tiers: [] });
+    await rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 900, p_quantity: 3 });
     const [q] = await sql<{ r: { dailyRateCents: number } }>(
       "select public.get_quote_inputs($1, '2099-04-01', '2099-04-03') as r",
       [id],
@@ -463,16 +461,19 @@ describe("edit locks", () => {
 
   it("an auction with bids locks auction fields, quantity, its dates and archiving", async () => {
     const id = await published();
-    const res = await rpc(OWNER, "listing_save_bidding", bidding(id));
+    const res = await rpc(OWNER, "listing_save_bidding", await bidding(id));
     expect(res.auction).toMatchObject({ phase: "live" });
     await rpc(RENTER, "place_bid", { target: res.auction.id, p_amount_cents: 400 });
-    expect(await code(rpc(OWNER, "listing_save_bidding", bidding(id)))).toBe("locked_auction");
+    expect(await code(rpc(OWNER, "listing_save_bidding", await bidding(id)))).toBe("locked_auction");
     expect(
-      await code(rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: 2, p_tiers: [] })),
+      await code(rpc(OWNER, "listing_save_pricing", { target: id, p_daily_rate_cents: 500, p_quantity: 2 })),
     ).toBe("locked_quantity");
     expect(
       await code(
-        rpc(OWNER, "listing_save_availability", { target: id, p_ranges: [{ startsOn: "2099-03-10", endsOn: "2099-03-10" }] }),
+        rpc(OWNER, "listing_save_availability", {
+          target: id,
+          p_ranges: [{ startsOn: await day(id, 3), endsOn: await day(id, 3) }],
+        }),
       ),
     ).toBe("locked_dates");
     expect(await code(rpc(OWNER, "listing_archive", { target: id }))).toBe("auction_open");
@@ -531,7 +532,14 @@ describe("platform review (approve_listing / reject_listing)", () => {
     expect(await code(rpc("service", "approve_listing", { target: id }))).toBe("not_pending_review");
   });
 
-  it("approve while payouts are off pauses it until payouts return", async () => {
+  it("approve publishes when payouts were never set up", async () => {
+    await sql("delete from public.owner_payout_accounts");
+    const id = await draft(200_000);
+    await rpc(OWNER, "listing_publish", { target: id });
+    expect((await rpc("service", "approve_listing", { target: id })).status).toBe("published");
+  });
+
+  it("approve after payouts were turned off pauses it until payouts return", async () => {
     const id = await draft(200_000);
     await rpc(OWNER, "listing_publish", { target: id });
     await payouts(false);

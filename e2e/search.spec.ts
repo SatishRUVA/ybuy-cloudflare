@@ -259,3 +259,13 @@ test("results page and filter sheet pass axe", async ({ page }) => {
     await expectNoA11yViolations(page);
   }
 });
+
+test("a listing that opens later shows Available from; closed listings stay out", async ({ page }) => {
+  await gotoHydrated(page, "/search?q=hedge");
+  const card = cards(page).filter({ hasText: "Hedge trimmer" });
+  await expect(card.getByTestId("available-from")).toHaveText(/^Available from [A-Z][a-z]{2} \d{1,2}$/);
+  await gotoHydrated(page, "/search?q=canoe");
+  await expect(cards(page)).toHaveCount(0);
+  await gotoHydrated(page, "/search?q=drill");
+  await expect(cards(page).first().getByTestId("available-from")).toHaveCount(0);
+});

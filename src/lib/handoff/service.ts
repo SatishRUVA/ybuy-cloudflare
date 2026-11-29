@@ -303,7 +303,7 @@ export const PickupHoursSchema = z.strictObject({
         capacity: z.number().int().min(1).optional(),
       }),
     )
-    .max(21),
+    .max(42),
   expectedUpdatedAt: z.string().nullable().optional(),
 });
 

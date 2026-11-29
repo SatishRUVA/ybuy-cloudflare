@@ -83,6 +83,15 @@ const TAX_BASE_LABEL: Record<TaxBase, string> = {
   rental_service_fee_and_delivery: "the rental, service fee and delivery",
 };
 
+/** Copy for the listing-rule codes from get_quote_inputs.bookingRuleError. */
+const RULE_MESSAGES: Record<string, string> = {
+  start_in_past: "Pick a pickup date from today on.",
+  outside_window: "These dates are outside when this item is available. Try different dates.",
+  closed_day: "The owner doesn't hand off on that day. Pick another pickup date.",
+  notice_required: "The owner needs more notice. Pick a later pickup date.",
+  too_soon: "It's too late to pick up today. Pick another date.",
+};
+
 const DELIVERY_TYPE_LABEL: Record<DeliveryType, string> = {
   drop_off: "Drop-off",
   return_pickup: "Return pickup",
@@ -91,19 +100,22 @@ const DELIVERY_TYPE_LABEL: Record<DeliveryType, string> = {
 
 /**
  * Delivery for a booking: one trip for drop-off or return pickup, two for both ways. The
- * round-trip discount applies only to both ways, and only if the owner set one.
+ * round-trip discount applies only to both ways, and only if the owner set one. A round-trip
+ * listing (listing rules v2) charges its one fee for both trips.
  */
 export function deliveryPrice(
   tripFeeCents: number,
   type: DeliveryType,
   roundTripDiscountBps: number | null,
+  roundTrip = false,
 ): number {
-  if (type !== "both_ways") return tripFeeCents;
+  if (roundTrip || type !== "both_ways") return tripFeeCents;
   const twoTrips = tripFeeCents * 2;
   return twoTrips - (roundTripDiscountBps ? applyBps(twoTrips, roundTripDiscountBps) : 0);
 }
 
-function deliveryDetail(tripFee: number, type: DeliveryType, bps: number | null): string {
+function deliveryDetail(tripFee: number, type: DeliveryType, bps: number | null, roundTrip = false): string {
+  if (roundTrip) return "Drop-off and pickup, one fee";
   if (type !== "both_ways") return `One trip at ${formatCents(tripFee)}`;
   const base = `2 trips at ${formatCents(tripFee)}`;
   return bps ? `${base}, ${formatBps(bps)} round-trip discount` : base;
@@ -192,6 +204,14 @@ export function computeQuote(
       message: "Delivery isn't available for this listing right now. Choose pickup instead.",
     });
   }
+  const roundTrip = inputs.deliveryRoundTrip === true;
+  if (req.handoff === "delivery" && roundTrip && deliveryType && deliveryType !== "both_ways") {
+    return fail(400, {
+      error: "delivery_unavailable",
+      reason: "round_trip_only",
+      message: "This owner delivers and picks the item up again. Choose delivery both ways.",
+    });
+  }
   if (req.handoff === "delivery" && extras.deliveryZip) {
     const check = inputs.deliveryZipCheck;
     if (!check || !check.known) {
@@ -238,6 +258,13 @@ export function computeQuote(
       blockedRanges: inputs.blockedRanges,
     });
   }
+  if (inputs.bookingRuleError) {
+    return fail(409, {
+      error: "dates_unavailable",
+      reason: inputs.bookingRuleError,
+      message: RULE_MESSAGES[inputs.bookingRuleError] ?? "These dates aren't available. Try different dates.",
+    });
+  }
   if (inputs.unitsAvailable === 0) {
     return fail(409, {
       error: "sold_out",
@@ -265,7 +292,7 @@ export function computeQuote(
     req.handoff !== "delivery"
       ? 0
       : deliveryType
-        ? deliveryPrice(tripFee, deliveryType, inputs.roundTripDiscountBps)
+        ? deliveryPrice(tripFee, deliveryType, inputs.roundTripDiscountBps, roundTrip)
         : tripFee;
   const protectionOfferCents =
     config.protectionPricingMode === "item_value_bps"
@@ -319,14 +346,16 @@ export function computeQuote(
         ? {
             kind: "delivery",
             label: `Delivery (${DELIVERY_TYPE_LABEL[deliveryType]})`,
-            detail: deliveryDetail(tripFee, deliveryType, inputs.roundTripDiscountBps),
+            detail: deliveryDetail(tripFee, deliveryType, inputs.roundTripDiscountBps, roundTrip),
             amountCents: deliveryCents,
             isFromPrice: false,
           }
         : {
             kind: "delivery",
             label: "Delivery",
-            detail: "Starting fee for one trip; confirmed on the next page",
+            detail: roundTrip
+              ? "Drop-off and pickup, one fee; confirmed on the next page"
+              : "Starting fee for one trip; confirmed on the next page",
             amountCents: deliveryCents,
             isFromPrice: true,
           },
@@ -368,13 +397,14 @@ export function computeQuote(
     inputs.deliveryEnabled && deliveryFee !== null
       ? {
           tripFeeCents: deliveryFee,
-          dropOffCents: deliveryPrice(deliveryFee, "drop_off", inputs.roundTripDiscountBps),
+          dropOffCents: deliveryPrice(deliveryFee, "drop_off", inputs.roundTripDiscountBps, roundTrip),
           returnPickupCents: deliveryPrice(
             deliveryFee,
             "return_pickup",
             inputs.roundTripDiscountBps,
+            roundTrip,
           ),
-          bothWaysCents: deliveryPrice(deliveryFee, "both_ways", inputs.roundTripDiscountBps),
+          bothWaysCents: deliveryPrice(deliveryFee, "both_ways", inputs.roundTripDiscountBps, roundTrip),
           roundTripDiscountBps: inputs.roundTripDiscountBps,
         }
       : null;

@@ -128,9 +128,12 @@ done; this is what stands between it and real customers. Details live in
 
 Use live mode with two real accounts (A owns, B rents) and small amounts. Tick each.
 
-1. A signs in with Google, completes onboarding, switches to Owning, finishes Stripe Express setup.
-2. A creates a listing with photos, pickup hours and a price; publishes. A $1,000.01+ item goes to
-   review: approve it in the SQL editor (`approve_listing`).
+1. A signs in with Google, completes onboarding, switches to Owning. **No payout setup yet.**
+2. A creates a listing (photos, AI draft, price with weekly/monthly discount, open right away for
+   30 days, same-day notice, handoff times) and publishes without payout setup: confetti and the
+   live screen. A $1,000.01+ item goes to review: approve it in the SQL editor (`approve_listing`).
+   A second listing opening next month shows "Available from" in search. When a window ends the
+   listing closes (photos stay visible, it shows as unavailable); the owner reopens it with one tap.
 3. B signs in with email code, searches by ZIP, saves the listing (heart), opens it, sees the rating
    area and approximate location only.
 4. B books for tomorrow with the damage waiver; pays by card at Checkout. Booking is **confirmed by the
@@ -138,11 +141,13 @@ Use live mode with two real accounts (A owns, B rents) and small amounts. Tick e
 5. B tries to book A's listing as A, and A tries to book their own: both refused.
 6. Message each other; a phone number in a message is hidden.
 7. Handoff: windows chosen, hold placed (3-D Secure card too), pickup PIN works, condition photos taken.
-8. Return, owner review, completed. Payout is scheduled; after the delay A receives it in Stripe.
+8. Return, owner review, completed. The payout is held until A finishes Stripe Express setup (from
+   the live screen or dashboard); then A receives it in Stripe.
 9. Both leave a review; neither is visible until both are in; both appear together.
 10. Cancel a second booking in each tier (more than 48 h, 24-48 h, under 24 h); refunds match the
     quote shown. Owner cancels one: full refund.
-11. Auction: A lists a bidding item, B and a third account bid, auction ends, winner pays within the window.
+11. Bidding: from the live screen A opens dates 2+ days out for bids; B and a third account bid per
+    day; bidding closes 24 h before pickup; winner pays within the window. Book now ends it at once.
 12. Late return charge and a damage claim on a test booking; renter accepts one, disputes another;
     resolve the dispute in the SQL editor (runbook).
 13. Request an item as B; A (nearby) replies with the listing; B sees the reply and gets the notice.

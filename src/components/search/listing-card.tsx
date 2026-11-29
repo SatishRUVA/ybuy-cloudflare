@@ -11,6 +11,9 @@ import { formatDailyRate, formatDistance, formatMoney } from "@/lib/search/forma
 import type { SearchResult } from "@/lib/search/service";
 import { HeartButton } from "./heart-button";
 
+const formatOpenDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
 /** Live bid line for a bidding card; time left uses server time (device clock + offset). */
 function LiveBid({ auction, offsetMs }: { auction: ListingAuction; offsetMs: number }) {
   const now = useNow(15_000) + offsetMs;
@@ -94,6 +97,11 @@ export function ListingCard({
             {listing.title}
           </Link>
         </h3>
+        {listing.availableFrom ? (
+          <p className="text-label-md text-foreground" data-testid="available-from">
+            Available from {formatOpenDate(listing.availableFrom)}
+          </p>
+        ) : null}
         {auction ? <LiveBid auction={auction} offsetMs={clockOffsetMs} /> : null}
         <p className="text-body-md text-muted-foreground">
           {bidding ? "Pickup only" : "Free pickup"}

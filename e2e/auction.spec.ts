@@ -11,7 +11,7 @@ const BID_URL = `/listings/${KAYAK}/bid`;
 
 async function createAuction(
   request: APIRequestContext,
-  o: { endsIn?: number; startsIn?: number; startingPriceCents?: number } = {},
+  o: { endsIn?: number; startsIn?: number; startingPriceCents?: number; capCents?: number; floorCents?: number } = {},
 ) {
   const res = await request.post(`${MOCK}/__mock/auction`, { data: { listingId: KAYAK, ...o } });
   return ((await res.json()) as { id: string }).id;
@@ -167,4 +167,31 @@ test("homepage Live bidding cards show the current bid and time left", async ({ 
   await expect(card.getByText("Pickup only").first()).toBeVisible();
   await expect(card.getByText("Delivery", { exact: true })).toHaveCount(0);
   await expect(card.getByRole("link", { name: "Two person kayak" })).toHaveAttribute("href", BID_URL);
+});
+
+test("the listing page shows the dates open for bids, Book now and pickup only", async ({ page, request }) => {
+  await createAuction(request, { startingPriceCents: 3200, capCents: 6000, floorCents: 3200 });
+  await gotoHydrated(page, `/listings/${KAYAK}`);
+  const card = page.getByTestId("bid-dates-card");
+  await expect(card).toContainText("Open for bids: Mar 10 – Mar 12", { timeout: 15_000 });
+  await expect(card).toContainText("Bids start at $32/day");
+  await expect(card).toContainText("Book now $60/day");
+  await expect(card).toContainText("Bidding closes");
+  await expect(card).toContainText("Pickup only on these dates");
+  await expect(card.getByRole("link", { name: "See live bidding" })).toHaveAttribute("href", BID_URL);
+});
+
+test("Book now ends bidding at once and the bidder wins at the Book now price", async ({ page, request }) => {
+  await createAuction(request, { startingPriceCents: 3200, capCents: 6000, floorCents: 3200 });
+  await signInToAuction(page, request, "booknow@example.com");
+  await expect(page.getByText(/Book now price \$60\/day/)).toBeVisible();
+  await expect(page.getByText(/Pickup only on these dates/)).toBeVisible();
+  await page.getByRole("button", { name: "Book now, $60/day" }).click();
+  const dialog = page.getByRole("dialog", { name: "Book now" });
+  await expect(dialog).toContainText("Bidding ends right away and the dates are yours.");
+  await dialog.getByRole("button", { name: "Confirm bid" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("You won at $60/day")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay now" })).toBeVisible();
 });

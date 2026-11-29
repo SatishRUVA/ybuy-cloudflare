@@ -1,159 +1,168 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { SwitchField } from "@/components/ui/switch";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
-import {
-  bpsToPercent,
-  centsToDollars,
-  dollarsToCents,
-  percentToBps,
-} from "@/components/owner/wizard-client";
+import { centsToDollars, dollarsToCents, percentToBps } from "@/components/owner/wizard-client";
+import { suggestedDailyCents } from "@/lib/listing/window";
+import { formatCents } from "@/lib/search/format";
 
-type Tier = { days: string; percent: string };
+const pct = (bps: number) => String(Math.round(bps / 100));
 
-/** Step 3 (07b): daily rate, units, multi-day discounts. */
-export function StepPricing({ data, config, error, saving, save, back }: StepProps) {
+/** Step 3: daily price, units, weekly and monthly discounts, with what a renter would pay. */
+export function StepPricing({ data, config, error, saving, save, back, preview }: StepProps) {
   const p = data.pricing;
-  const [rate, setRate] = useState(p ? centsToDollars(p.dailyRateCents) : "");
+  const { pricing: rules } = config;
+  const suggested = suggestedDailyCents(data.itemValueCents, rules.suggestedRateBps, rules.suggestedRateMinCents);
+  const maxPct = Math.floor(rules.maxDiscountBps / 100);
+  // Defaults that let owners continue: the suggested price and the suggested discounts.
+  const [rate, setRate] = useState(p ? centsToDollars(p.dailyRateCents) : suggested ? centsToDollars(suggested) : "");
   const [quantity, setQuantity] = useState(String(p?.quantity ?? 1));
-  const [tiers, setTiers] = useState<Tier[]>(
-    (p?.tiers ?? []).map((t) => ({ days: String(t.minDays), percent: bpsToPercent(t.percentOffBps) })),
-  );
-  const [local, setLocal] = useState<Record<string, string>>({});
+  const [discountsOn, setDiscountsOn] = useState(p ? p.weeklyDiscountBps > 0 || p.monthlyDiscountBps > 0 : true);
+  const [weekly, setWeekly] = useState(p ? pct(p.weeklyDiscountBps) : String(Math.min(10, maxPct)));
+  const [monthly, setMonthly] = useState(p ? pct(p.monthlyDiscountBps) : String(Math.min(25, maxPct)));
+  const [tried, setTried] = useState(false);
   const minQty = data.locks.minQuantity;
 
+  const cents = dollarsToCents(rate);
+  const qty = /^\d+$/.test(quantity) ? Number(quantity) : null;
+  const weeklyBps = discountsOn ? (percentToBps(weekly) ?? 0) : 0;
+  const monthlyBps = discountsOn ? (percentToBps(monthly) ?? 0) : 0;
+
+  const problems = useMemo(() => {
+    const out: Record<string, string> = {};
+    if (cents == null || cents < 100) out.rate = "Enter a daily price of at least $1.";
+    if (qty == null || qty < 1) out.quantity = "Enter how many you have.";
+    else if (qty < minQty) out.quantity = `At least ${minQty} (already booked).`;
+    if (discountsOn) {
+      if (percentToBps(weekly) == null || percentToBps(monthly) == null)
+        out.discounts = "Enter a discount as a whole number, or turn discounts off.";
+      else if (weeklyBps > rules.maxDiscountBps || monthlyBps > rules.maxDiscountBps)
+        out.discounts = `Discounts can be up to ${maxPct}%.`;
+      else if (monthlyBps < weeklyBps) out.discounts = "Make the monthly discount at least the weekly one.";
+    }
+    return out;
+  }, [cents, qty, minQty, discountsOn, weekly, monthly, weeklyBps, monthlyBps, rules.maxDiscountBps, maxPct]);
+  const why = Object.values(problems)[0];
+
+  useEffect(() => {
+    preview({ dailyRateCents: cents ?? 0, weeklyBps, monthlyBps });
+  }, [cents, weeklyBps, monthlyBps, preview]);
+
   function submit() {
-    const next: Record<string, string> = {};
-    const cents = dollarsToCents(rate);
-    const qty = /^\d+$/.test(quantity) ? Number(quantity) : null;
-    if (cents == null || cents <= 0) next.rate = "Enter a daily rate above $0.";
-    if (qty == null || qty < 1) next.quantity = "Enter at least 1 unit.";
-    const parsed = tiers.map((t) => ({
-      minDays: /^\d+$/.test(t.days) ? Number(t.days) : null,
-      percentOffBps: percentToBps(t.percent),
-    }));
-    if (parsed.some((t) => t.minDays == null || t.percentOffBps == null))
-      next.tiers = "Fill in the days and percent for each discount, or remove it.";
-    setLocal(next);
-    if (Object.keys(next).length > 0 || cents == null || qty == null) return;
+    setTried(true);
+    if (why || cents == null || qty == null) return;
     void save("pricing", {
       dailyRateCents: cents,
       quantity: qty,
-      tiers: parsed as { minDays: number; percentOffBps: number }[],
+      weeklyDiscountBps: weeklyBps,
+      monthlyDiscountBps: monthlyBps,
       expectedUpdatedAt: data.updatedAt,
     });
   }
 
+  const example = (days: number, label: string) => {
+    if (!cents) return null;
+    const off = days >= rules.monthlyMinDays ? monthlyBps : days >= rules.weeklyMinDays ? weeklyBps : 0;
+    const full = cents * days;
+    const net = Math.round((full * (10_000 - off)) / 10_000);
+    return (
+      <tr key={days}>
+        <td className="py-1.5 pr-4 text-foreground">
+          {label}
+          {off ? <span className="ml-2 text-label-md text-primary">{off / 100}% off</span> : null}
+        </td>
+        <td className="py-1.5 text-right text-foreground">
+          {off ? <s className="mr-2 text-muted-foreground">{formatCents(full)}</s> : null}
+          {formatCents(net)}
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <StepShell
-      title="Pricing & quantity"
-      description="Renters see your daily rate. Fees and the refundable hold are added at checkout."
+      title="Set your price"
+      description="Renters pay a service fee on top. You get the full amount you set."
       error={error}
       saving={saving}
       onBack={back}
       onSubmit={submit}
+      why={why}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          label="Daily rate ($/day)"
-          required
-          error={local.rate ?? fieldError(error, ["invalid_rate", "invalid_price"])}
-        >
-          {(c) => (
-            <Input {...c} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
-          )}
-        </FormField>
-        <FormField
-          label="Units available"
-          required
-          hint={minQty > 1 ? `At least ${minQty} (already booked).` : undefined}
-          error={local.quantity ?? fieldError(error, ["invalid_quantity", "locked_quantity"])}
-        >
-          {(c) => (
-            <Input
-              {...c}
-              inputMode="numeric"
-              value={quantity}
-              disabled={data.locks.quantityLocked}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          )}
-        </FormField>
-      </div>
-
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-title-md text-foreground">
-          Multi-day discounts <span className="font-normal text-muted-foreground">(optional)</span>
-        </legend>
-        <p className="text-body-md text-muted-foreground">
-          Longer rentals need a bigger discount.
-        </p>
-        {tiers.map((t, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-3">
-            <FormField label={`Discount ${i + 1}: days`} className="w-28">
-              {(c) => (
-                <Input
-                  {...c}
-                  inputMode="numeric"
-                  value={t.days}
-                  onChange={(e) =>
-                    setTiers((cur) => cur.map((x, j) => (j === i ? { ...x, days: e.target.value } : x)))
-                  }
-                />
-              )}
-            </FormField>
-            <FormField label="% off" className="w-28">
-              {(c) => (
-                <Input
-                  {...c}
-                  inputMode="decimal"
-                  value={t.percent}
-                  onChange={(e) =>
-                    setTiers((cur) =>
-                      cur.map((x, j) => (j === i ? { ...x, percent: e.target.value } : x)),
-                    )
-                  }
-                />
-              )}
-            </FormField>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={`Remove discount ${i + 1}`}
-              onClick={() => setTiers((cur) => cur.filter((_, j) => j !== i))}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
-        ))}
-        {local.tiers ??
-        fieldError(error, [
-          "too_many_tiers",
-          "invalid_discount",
-          "invalid_discount_days",
-          "discount_not_rising",
-          "discount_over_max",
-        ]) ? (
-          <p role="alert" className="text-body-md text-destructive">
-            {local.tiers ?? error?.message}
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            label="Price per day ($)"
+            required
+            error={(tried ? problems.rate : undefined) ?? fieldError(error, ["invalid_rate", "invalid_price"])}
+          >
+            {(c) => <Input {...c} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
+          </FormField>
+          <FormField
+            label="How many do you have?"
+            required
+            error={(tried ? problems.quantity : undefined) ?? fieldError(error, ["invalid_quantity", "locked_quantity"])}
+          >
+            {(c) => (
+              <Input
+                {...c}
+                inputMode="numeric"
+                value={quantity}
+                disabled={data.locks.quantityLocked}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+            )}
+          </FormField>
+        </div>
+        {suggested > 0 ? (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-body-md text-foreground">
+            Items like yours usually rent for about <strong>{formatCents(suggested)}/day</strong>.
+            {cents !== suggested ? (
+              <Button type="button" size="sm" variant="secondary" onClick={() => setRate(centsToDollars(suggested))}>
+                Use {formatCents(suggested)}
+              </Button>
+            ) : null}
           </p>
         ) : null}
-        {tiers.length < config.maxDiscountTiers ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="self-start"
-            onClick={() => setTiers((cur) => [...cur, { days: "", percent: "" }])}
-          >
-            <Plus aria-hidden="true" />
-            Add discount
-          </Button>
+      </div>
+
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+        <SwitchField
+          label="Discounts for longer rentals"
+          description="Longer bookings mean fewer handoffs for you."
+          checked={discountsOn}
+          onCheckedChange={setDiscountsOn}
+        />
+        {discountsOn ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label={`A week or longer (${rules.weeklyMinDays}+ days), % off`}>
+              {(c) => <Input {...c} inputMode="numeric" value={weekly} onChange={(e) => setWeekly(e.target.value)} />}
+            </FormField>
+            <FormField label={`A full month (${rules.monthlyMinDays} days), % off`}>
+              {(c) => <Input {...c} inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value)} />}
+            </FormField>
+          </div>
         ) : null}
-      </fieldset>
+        {(tried ? problems.discounts : undefined) ?? fieldError(error, ["invalid_discount", "discount_over_max", "monthly_below_weekly"]) ? (
+          <p role="alert" className="text-body-md text-destructive">
+            {(tried ? problems.discounts : undefined) ?? error?.message}
+          </p>
+        ) : null}
+        {cents ? (
+          <table aria-label="What a renter pays" className="w-full text-body-md">
+            <caption className="pb-1 text-left text-body-md text-muted-foreground">What a renter pays for 1 unit</caption>
+            <tbody>
+              {example(1, "1 day")}
+              {example(rules.weeklyMinDays, `${rules.weeklyMinDays} days`)}
+              {example(rules.monthlyMinDays, `${rules.monthlyMinDays} days`)}
+            </tbody>
+          </table>
+        ) : null}
+      </div>
     </StepShell>
   );
 }

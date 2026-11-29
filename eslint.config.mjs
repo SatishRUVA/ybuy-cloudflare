@@ -9,6 +9,7 @@ const config = [
     ignores: [
       "node_modules/**",
       ".next/**",
+      ".next-e2e/**",
       "design/**",
       "public/maplibre/**",
       "playwright-report/**",

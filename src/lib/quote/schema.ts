@@ -68,6 +68,10 @@ export const QuoteInputsSchema = z.object({
   tripFeeCents: z.number().int().nonnegative().nullable(),
   /** Off the two trips of a both-ways delivery; null when the owner set none. */
   roundTripDiscountBps: z.number().int().min(1).max(10_000).nullable(),
+  /** Phase 12a: `tripFeeCents` is one fee for both trips; only both-ways delivery is offered. */
+  deliveryRoundTrip: z.boolean().optional(),
+  /** Phase 12a: listing-rule result for the dates (window, weekday, notice, same-day lead); null = ok. */
+  bookingRuleError: z.string().nullable().optional(),
   installationOffered: z.boolean(),
   installationFeeCents: z.number().int().nonnegative().nullable(),
   /** Present when the request carried a delivery ZIP. */

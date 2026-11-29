@@ -24,3 +24,4 @@ supabase/.branches/
 # check logs
 .logs/
 public/maplibre/
+.next-e2e/

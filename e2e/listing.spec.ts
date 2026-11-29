@@ -149,3 +149,20 @@ test("listing page has no axe violations (with an estimate showing)", async ({ p
   await expect(total(page)).toBeVisible();
   await expectNoA11yViolations(page);
 });
+
+test("a listing that opens later says when it is available", async ({ page }) => {
+  await gotoHydrated(page, `/listings/${lid(14)}`);
+  await expect(page.getByText(/^Available from [A-Z][a-z]{2} \d{1,2}$/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hedge trimmer" })).toBeVisible();
+});
+
+test("a closed listing shows as unavailable and can't be booked", async ({ page }) => {
+  await gotoHydrated(page, `/listings/${lid(15)}`);
+  await expect(page.getByRole("heading", { name: "Vintage canoe" })).toBeVisible();
+  await expect(page.getByText("Not available", { exact: true })).toBeVisible();
+  await expect(page.getByText("This listing isn't available right now")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Find something similar" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Booking" })).toHaveCount(0);
+  await expect(book(page)).toHaveCount(0);
+  await expectNoA11yViolations(page);
+});

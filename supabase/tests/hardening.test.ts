@@ -66,6 +66,10 @@ describe("security audit", () => {
       "get_support_email", "submit_public_support_request",
       // Config or availability reads with no caller data (listing_delivery_zip_check only answers for published listings).
       "hold_for_item_value", "listing_tz", "listing_units_available", "protection_available", "listing_delivery_zip_check",
+      // Phase 12a: listing rules and calendar for published listings (get_quote_inputs runs as the caller).
+      "listing_booking_rule_error", "listing_discount_tiers_json", "listing_no_pickup_days", "listing_unavailable_days",
+      // Phase 12d: storage policy helper; answers only whether a listing's photos are public (published or closed).
+      "listing_photos_are_public",
     ]);
     const unexpected = rows.filter((r) => !reviewed.has(r));
     expect(unexpected).toEqual([]);

@@ -60,6 +60,7 @@ export function SummaryCards({ s }: { s: OwnerSummary }) {
       ["published", by.published],
       ["pending_review", by.pending_review],
       ["paused", by.paused],
+      ["closed", by.closed],
       ["draft", by.draft],
       ["archived", by.archived],
     ] as const
@@ -100,6 +101,11 @@ export function OwnerListingRow({ l }: { l: OwnerListing }) {
             {status.label}
           </StatusPill>
         </div>
+        {l.status === "closed" ? (
+          <p className="text-body-md text-muted-foreground">
+            This listing closed. Reopen it for another window with the same details. Existing bookings aren&apos;t affected.
+          </p>
+        ) : null}
         {l.reviewNote && l.status === "draft" ? (
           <p className="text-body-md text-muted-foreground">Review note: {l.reviewNote}</p>
         ) : null}
@@ -110,6 +116,14 @@ export function OwnerListingRow({ l }: { l: OwnerListing }) {
                 Edit
               </Link>
             </Button>
+          ) : null}
+          {l.status === "published" && !l.biddingEnabled ? (
+            <Link
+              href={`/owner/listings/${l.id}/bidding`}
+              className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline"
+            >
+              Open dates for bids
+            </Link>
           ) : null}
           {l.status === "published" ? (
             <Link href={`/listings/${l.id}`} className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline">

@@ -669,8 +669,11 @@ describe("live bidding support", () => {
 });
 
 describe("create_auction", () => {
+  // create_auction is internal (callable only from listing_save_bidding), so run it as the table
+  // owner with the caller's JWT claims; auth.uid() still identifies the user.
   async function create(user: string) {
-    await as("authenticated", user);
+    await as("superuser");
+    await db.exec(`select set_config('request.jwt.claims', '{"role":"authenticated","sub":"${user}"}', false);`);
     return one(
       `select public.create_auction($1, '2099-03-10', '2099-03-12', 1, 300, now(),
          now() + interval '1 day', now() + interval '2 days') as r`,
@@ -691,7 +694,8 @@ describe("create_auction", () => {
 
   it("the auction must end at least 90 minutes (config) before the pickup cutoff", async () => {
     const make = async (cutoffMinutesAfterEnd: number) => {
-      await as("authenticated", OWNER);
+      await as("superuser");
+      await db.exec(`select set_config('request.jwt.claims', '{"role":"authenticated","sub":"${OWNER}"}', false);`);
       return one(
         `select public.create_auction($1, '2099-03-10', '2099-03-12', 1, 300, now(), now() + interval '1 day',
            now() + interval '1 day' + make_interval(mins => $2)) as r`,
@@ -703,6 +707,21 @@ describe("create_auction", () => {
     };
     expect(await make(89)).toBe("invalid_times");
     expect(await make(90)).toBe("ok");
+  });
+});
+
+describe("create_auction access", () => {
+  it("authenticated and anon cannot call it directly", async () => {
+    for (const [role, sub] of [["authenticated", OWNER], ["anon", undefined]] as const) {
+      await as(role, sub);
+      await expect(
+        db.query(
+          `select public.create_auction($1, '2099-03-10', '2099-03-12', 1, 300, now(),
+             now() + interval '1 day', now() + interval '2 days')`,
+          [LISTING],
+        ),
+      ).rejects.toThrow(/permission denied/);
+    }
   });
 });
 
@@ -733,7 +752,7 @@ describe("RLS", () => {
 
   it("nobody writes bids or auction state directly", async () => {
     await auction();
-    for (const [role, sub] of [["authenticated", A], ["authenticated", OWNER], ["service_role", undefined]] as const) {
+    for (const [role, sub] of [["authenticated", A], ["authenticated", OWNER], ["anon", undefined]] as const) {
       await as(role, sub);
       await expect(
         db.query(`insert into public.bids (auction_id, bidder_id, amount_cents) values ($1, $2, 999)`, [AUCTION, A]),

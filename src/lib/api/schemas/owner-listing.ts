@@ -11,7 +11,6 @@ export const WIZARD_STEPS = [
   "pricing",
   "availability",
   "handoff",
-  "bidding",
   "review",
 ] as const;
 export type WizardStepId = (typeof WIZARD_STEPS)[number];
@@ -21,7 +20,6 @@ export const SAVE_STEPS = [
   "pricing",
   "availability",
   "handoff",
-  "bidding",
 ] as const;
 export type SaveStepId = (typeof SAVE_STEPS)[number];
 
@@ -44,17 +42,22 @@ export const PhotosInputSchema = z.object({
 export const PricingInputSchema = z.object({
   dailyRateCents: cents,
   quantity: z.number().int().min(0).max(100_000),
-  tiers: z.array(
-    z.object({
-      minDays: z.number().int().min(0).max(1000),
-      percentOffBps: z.number().int().min(0).max(100_000),
-    }),
-  ),
+  weeklyDiscountBps: z.number().int().min(0).max(100_000),
+  monthlyDiscountBps: z.number().int().min(0).max(100_000),
   expectedUpdatedAt: token,
 });
 export const AvailabilityInputSchema = z.object({
   ranges: z.array(z.object({ startsOn: isoDate, endsOn: isoDate })).max(500),
+  opensOn: isoDate,
+  closesOn: isoDate,
+  noticeDays: z.number().int().min(0).max(30),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
   expectedUpdatedAt: token,
+});
+const pickupHours = z.object({
+  weekday: z.number().int().min(0).max(6),
+  open: clock,
+  close: clock,
 });
 export const HandoffInputSchema = z.object({
   area: z.string().max(200),
@@ -65,27 +68,17 @@ export const HandoffInputSchema = z.object({
   city: z.string().max(60).optional(),
   state: z.string().max(2).optional(),
   placeId: z.string().max(300).optional(),
+  /** Handoff times: preset ids from config, or custom ranges (one per open weekday). */
+  presets: z.array(z.string().min(1).max(40)).max(10).nullable(),
+  customHours: z.array(pickupHours).max(42).nullable(),
+  timezone: z.string().min(1).max(64).nullable(),
+  capacity: z.number().int().min(1).max(1000),
+  turnaroundDays: z.number().int().min(0).max(30),
   deliveryEnabled: z.boolean(),
-  tripFeeCents: cents.nullable(),
-  roundTripDiscountBps: z.number().int().min(0).max(100_000).nullable(),
+  deliveryFeeCents: cents.nullable(),
   radiusMiles: z.number().min(0).max(1000).nullable(),
-  days: z.array(z.number().int().min(0).max(6)).max(7).nullable(),
-  start: clock.nullable(),
-  end: clock.nullable(),
-  capacity: z.number().int().min(0).max(1000).nullable(),
   installationOffered: z.boolean(),
   installationFeeCents: cents.nullable(),
-  expectedUpdatedAt: token,
-});
-export const BiddingInputSchema = z.object({
-  enabled: z.boolean(),
-  startDate: isoDate.nullable(),
-  endDate: isoDate.nullable(),
-  quantity: z.number().int().min(0).max(100_000).nullable(),
-  startingPriceCents: cents.nullable(),
-  startsAt: z.string().nullable(),
-  endsAt: z.string().nullable(),
-  pickupCutoff: z.string().nullable(),
   expectedUpdatedAt: token,
 });
 
@@ -95,14 +88,12 @@ export const StepInputSchemas = {
   pricing: PricingInputSchema,
   availability: AvailabilityInputSchema,
   handoff: HandoffInputSchema,
-  bidding: BiddingInputSchema,
 } as const;
 export type BasicsInput = z.infer<typeof BasicsInputSchema>;
 export type PhotosInput = z.infer<typeof PhotosInputSchema>;
 export type PricingInput = z.infer<typeof PricingInputSchema>;
 export type AvailabilityInput = z.infer<typeof AvailabilityInputSchema>;
 export type HandoffInput = z.infer<typeof HandoffInputSchema>;
-export type BiddingInput = z.infer<typeof BiddingInputSchema>;
 
 /** Messages for the error codes the 6a RPCs raise (raise_code). Limits come back in `detail`. */
 export const ERROR_MESSAGES: Record<string, string> = {
@@ -120,11 +111,17 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invalid_price: "Enter a price above $0.",
   invalid_quantity: "Enter a quantity of at least 1.",
   locked_quantity: "You can't go below the units that are already booked.",
-  too_many_tiers: "You've added more discounts than allowed.",
-  invalid_discount: "Enter a discount between 1% and the maximum.",
-  invalid_discount_days: "Discount days must be 2 or more, and each one different.",
-  discount_not_rising: "Longer rentals need a bigger discount.",
+  invalid_discount: "Enter a discount of 0% or more.",
   discount_over_max: "That discount is above the maximum.",
+  monthly_below_weekly: "Make the monthly discount at least the weekly one.",
+  invalid_open_date: "Choose an opening date that isn't in the past or too far ahead.",
+  invalid_window: "Check your dates: a listing can only stay open for a limited number of days.",
+  invalid_notice: "Choose one of the notice options.",
+  invalid_weekdays: "Choose at least one day of the week.",
+  invalid_preset: "Choose at least one time of day.",
+  invalid_hours: "Handoff hours need to be at least an hour long and not overlap.",
+  invalid_timezone: "We couldn't read your time zone. Try again.",
+  invalid_turnaround: "That time between rentals isn't allowed.",
   too_many_ranges: "You've blocked more date ranges than allowed.",
   invalid_range: "Each blocked range must end on or after it starts.",
   range_in_past: "Blocked dates can't be in the past.",
@@ -143,15 +140,15 @@ export const ERROR_MESSAGES: Record<string, string> = {
   installation_fee_over_max: "That installation fee is above the maximum.",
   locked_delivery: "Delivery can't be turned off while bookings use it.",
   locked_installation: "Installation can't be turned off while bookings use it.",
-  pickup_only: "Listings with live bidding are pickup only.",
-  pricing_required: "Set your pricing before enabling bidding.",
-  insufficient_quantity: "Auction quantity can't exceed the units you have.",
-  invalid_dates: "Choose a valid rental range that isn't in the past.",
-  invalid_duration: "The auction length is outside the allowed range.",
-  cutoff_too_close: "The pickup cutoff must be later after the auction ends.",
-  dates_unavailable: "Those dates are blocked or already booked.",
   locked_auction: "This auction has bids and can't be changed.",
-  connect_required: "Finish payout setup before publishing.",
+  listing_closed: "This listing has closed. Reopen it from your dashboard.",
+  not_closed: "Only closed listings can be reopened.",
+  window_too_short: "Bidding needs dates at least 2 days away, and this listing closes before then.",
+  too_soon: "Bidding needs a first day at least 2 days away so renters have time to bid.",
+  invalid_dates: "Check the bid dates: the return day must be after the first day.",
+  min_bid_out_of_range: "Choose a lowest bid between the lowest allowed and the Book now price.",
+  insufficient_quantity: "Choose how many units to open for bids.",
+  closed_window: "Those dates fall outside your listing window.",
   incomplete: "Some steps still need details.",
   listing_paused: "This listing is paused.",
   listing_archived: "This listing is archived.",
@@ -175,9 +172,6 @@ export const StepErrorSchema = z.object({
 });
 export type StepError = z.infer<typeof StepErrorSchema>;
 
-export const TierOutcomeSchema = z.enum(["publish", "review", "reject"]);
-export type TierOutcome = z.infer<typeof TierOutcomeSchema>;
-
 export const ListingLocksSchema = z.object({
   upcomingBookings: z.number().int(),
   minQuantity: z.number().int(),
@@ -193,19 +187,28 @@ export type ListingLocks = z.infer<typeof ListingLocksSchema>;
 
 export const PublishResultSchema = z.object({
   status: z.enum(["published", "pending_review", "draft", "paused"]),
-  outcome: TierOutcomeSchema.optional(),
-  tierLabel: z.string().optional(),
+  /** Whether the owner can be paid out yet; publishing never depends on it. */
+  payoutsReady: z.boolean().optional(),
 });
 export type PublishResult = z.infer<typeof PublishResultSchema>;
+
+export const BiddingInputSchema = z.object({
+  enabled: z.boolean(),
+  startDate: isoDate.nullish(),
+  endDate: isoDate.nullish(),
+  quantity: z.number().int().min(1).max(100_000).nullish(),
+  minBidCents: z.number().int().min(1).max(100_000_000).nullish(),
+  expectedUpdatedAt: token,
+});
+export type BiddingInput = z.infer<typeof BiddingInputSchema>;
 
 /** What the wizard renders. Prices are cents, dates ISO. */
 export type WizardData = {
   id: string;
-  status: "draft" | "pending_review" | "published" | "paused" | "archived";
+  status: "draft" | "pending_review" | "published" | "paused" | "closed" | "archived";
   wizardStep: number;
   updatedAt: string;
   reviewNote: string | null;
-  biddingEnabled: boolean;
   title: string;
   description: string;
   categoryId: string | null;
@@ -214,9 +217,15 @@ export type WizardData = {
   pricing: {
     dailyRateCents: number;
     quantity: number;
-    tiers: { minDays: number; percentOffBps: number }[];
+    weeklyDiscountBps: number;
+    monthlyDiscountBps: number;
   } | null;
+  /** Null until the owner has saved the availability step. */
+  window: { opensOn: string; closesOn: string; noticeDays: number; weekdays: number[] } | null;
   blocked: { startsOn: string; endsOn: string }[];
+  timezone: string | null;
+  pickupHours: { weekday: number; open: string; close: string; capacity: number }[];
+  turnaroundDays: number;
   handoff: {
     area: string;
     pickupArea: string;
@@ -227,29 +236,18 @@ export type WizardData = {
     state: string;
     placeId: string;
     deliveryEnabled: boolean;
-    tripFeeCents: number | null;
-    roundTripDiscountBps: number | null;
+    deliveryFeeCents: number | null;
     radiusMiles: number | null;
-    days: number[];
-    start: string | null;
-    end: string | null;
     capacity: number | null;
     installationOffered: boolean;
     installationFeeCents: number | null;
   } | null;
-  auction: {
-    startDate: string;
-    endDate: string;
-    quantity: number;
-    startingPriceCents: number;
-    startsAt: string | null;
-    endsAt: string;
-    pickupCutoff: string;
-  } | null;
   locks: ListingLocks;
 };
 
-/** Business limits the forms read (platform_config, categories, value tiers, payout account). */
+export type HandoffPreset = { id: string; label: string; open: string; close: string };
+
+/** Business limits the forms read (get_app_config.listing, categories, payout account). */
 export type WizardConfig = {
   ownerId: string;
   photos: {
@@ -259,28 +257,45 @@ export type WizardConfig = {
     minEdgePx: number;
     acceptedTypes: string[];
   };
-  maxRentalDays: number;
-  maxDiscountTiers: number;
-  maxDiscountBps: number;
-  maxBlockedRanges: number;
-  maxDeliveryFeeCents: number;
-  defaultRadiusMiles: number;
-  maxRadiusMiles: number;
-  slotMinutes: number;
-  defaultSlotCapacity: number;
-  maxSlotCapacity: number;
-  maxInstallationFeeCents: number;
-  auctionMinMinutes: number;
-  auctionMaxMinutes: number;
-  auctionCutoffGapMinutes: number;
+  pricing: {
+    maxRentalDays: number;
+    weeklyMinDays: number;
+    monthlyMinDays: number;
+    maxDiscountBps: number;
+    suggestedRateBps: number;
+    suggestedRateMinCents: number;
+  };
+  window: {
+    maxAdvanceDays: number;
+    maxOpenDays: number;
+    noticeOptions: number[];
+    sameDayMinLeadMinutes: number;
+    closeReminderDays: number;
+    maxBlockedRanges: number;
+  };
+  handoff: {
+    presets: HandoffPreset[];
+    pickupSlotMinutes: number;
+    deliverySlotMinutes: number;
+    defaultSlotCapacity: number;
+    maxSlotCapacity: number;
+    maxTurnaroundDays: number;
+    maxDeliveryFeeCents: number;
+    defaultRadiusMiles: number;
+    maxRadiusMiles: number;
+    maxInstallationFeeCents: number;
+  };
+  bidding: {
+    minStartDays: number;
+    floorBps: number;
+    capBps: number;
+    incrementCents: number;
+    closeBeforePickupHours: number;
+    antiSnipeWindowSeconds: number;
+    antiSnipeExtensionSeconds: number;
+    antiSnipeMaxSeconds: number;
+    paymentMinutes: number;
+  };
   categories: { id: string; name: string }[];
-  valueTiers: {
-    label: string;
-    minValueCents: number;
-    maxValueCents: number | null;
-    outcome: TierOutcome;
-  }[];
-  /** Starting-bid bounds as basis points of the daily rate; null when that bound is switched off. */
-  auctionBounds: { floorBps: number | null; capBps: number | null };
   payouts: { detailsSubmitted: boolean; payoutsEnabled: boolean };
 };

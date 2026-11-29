@@ -67,8 +67,8 @@ beforeEach(async () => {
     );
   }
   await db.exec(`
-    insert into public.listing_discount_tiers (listing_id, min_days, percent_off_bps) values
-      ('${PUB}', 7, 1000), ('${PUB}', 3, 500);
+    update public.listing_pricing set weekly_discount_bps = 1000, monthly_discount_bps = 2500
+     where listing_id = '${PUB}';
     insert into public.listing_availability (listing_id, starts_on, ends_on, kind) values
       ('${PUB}', '2099-03-10', '2099-03-12', 'blocked'),
       ('${PUB}', '2099-04-01', '2099-04-30', 'available');
@@ -95,9 +95,10 @@ describe("get_quote_inputs", () => {
       deliveryEnabled: true,
       tripFeeCents: 1500,
       blockedRanges: [],
+      // Phase 12a: weekly and monthly discounts in the tier shape.
       discountTiers: [
-        { minDays: 3, percentOffBps: 500 },
         { minDays: 7, percentOffBps: 1000 },
+        { minDays: 30, percentOffBps: 2500 },
       ],
     });
   });

@@ -72,11 +72,27 @@ const pad = (n) => String(n).padStart(12, "0");
 /** Stable ids so re-running the seed updates rows instead of duplicating them. */
 export const listingId = (i) => `5eed0000-0000-4000-8000-${pad(i + 1)}`;
 
+const isoDay = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+/** Demo listings open today for 30 days (the platform maximum, `listing_max_open_days`). */
+const SEED_WINDOW = { opens_on: isoDay(0), closes_on: isoDay(29) };
+
+/**
+ * Listing-rules states worth seeing in the app, by item index:
+ *  - opens next month: published now, shows "Available from <date>" in search;
+ *  - closed: its window ended, shown as unavailable with a Reopen button for the owner.
+ * (Open for bids is a live auction, created by the seed script that has the owner's session.)
+ */
+export const SCENARIOS = {
+  20: { label: "opens next month", window: { opens_on: isoDay(30), closes_on: isoDay(59) }, status: "published" },
+  25: { label: "closed", window: { opens_on: isoDay(-40), closes_on: isoDay(-11) }, status: "closed" },
+};
+
 /** Fully shaped rows per listing, ready to upsert. */
 export function buildListings(ownerIds, categoryIdBySlug) {
   return ITEMS.map(([slug, title, rate, value, delivery, bidding, install], i) => {
     const [area, zip, lat, lng] = SPOTS[i % SPOTS.length];
     const id = listingId(i);
+    const scenario = SCENARIOS[i];
     return {
       listing: {
         id,
@@ -85,7 +101,8 @@ export function buildListings(ownerIds, categoryIdBySlug) {
         title,
         description: `${title}. Clean, well kept and ready to pick up in ${area}. Ask about longer rentals.`,
         item_value_cents: value * 100,
-        status: "published",
+        status: scenario?.status ?? "published",
+        ...(scenario?.window ?? SEED_WINDOW),
         bidding_enabled: bidding,
         approx_area: area,
       },
