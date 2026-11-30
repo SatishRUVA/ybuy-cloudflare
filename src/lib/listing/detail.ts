@@ -46,6 +46,7 @@ export const ListingDetailSchema = z.object({
       memberSince: z.string(),
     })
     .nullable(),
+  /** Hold for one unit; the quote multiplies it by the units booked. */
   holdAmountCents: z.number().int().nonnegative(),
   maxRentalDays: z.number().int().positive(),
   similar: z.array(

@@ -31,6 +31,12 @@
   --color-selected: #e3f1ea;
   --color-selected-foreground: #0f5a43;
 
+  /* Homepage hero (YBuy homepage redesign). Deep green field, soft copy and accents. */
+  --color-hero: #0c4a37;
+  --color-hero-muted: #cfe7db;
+  --color-hero-subtle: #9fc9b5;
+  --color-hero-accent: #8cd6b4;
+
   --color-muted-foreground: #5b6a62;
   --color-border: #dce2dd; /* decorative hairline (cards, dividers) */
   --color-input: #8a978f; /* form-field boundary, 3.0:1 on white */
@@ -50,6 +56,10 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --text-*: initial;
+  --text-display-xl: 4.75rem;
+  --text-display-xl--line-height: 4.625rem;
+  --text-display-xl--letter-spacing: -0.045em;
+  --text-display-xl--font-weight: 800;
   --text-display-lg: 2.75rem;
   --text-display-lg--line-height: 3.125rem;
   --text-display-lg--letter-spacing: -0.025em;
@@ -102,6 +112,8 @@
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2rem;
   --radius-full: 9999px;
 
   --shadow-*: initial;
@@ -113,6 +125,10 @@
   --shadow-preview: 0 6px 24px rgb(20 32 27 / 0.06);
   --shadow-thumb: 0 1px 3px rgb(0 0 0 / 0.25);
   --shadow-bottom-sheet: 0 -8px 30px rgb(0 0 0 / 0.15);
+  /* Homepage hero: the search panel, the story photo and the floating cards on it. */
+  --shadow-hero: 0 24px 60px rgb(0 0 0 / 0.28);
+  --shadow-story: 0 40px 80px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 18px 40px rgb(0 0 0 / 0.22);
 
   --ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.3, 0, 1, 1);
@@ -135,6 +151,11 @@
   --animate-sheet-up: sheet-up 220ms var(--ease-enter);
   --animate-spin: spin 1s linear infinite;
   --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  /* Hero story tabs: the active tab's bar fills over one story (see hero-stories.tsx). */
+  --animate-story-progress: story-progress 6s linear forwards;
+  /* Hero story photo and the cards floating on it, on each change. */
+  --animate-story-in: story-in 0.8s ease both;
+  --animate-float-in: float-in 0.5s ease both;
 
   @keyframes enter {
     from {
@@ -161,6 +182,34 @@
   @keyframes pulse {
     50% {
       opacity: 0.5;
+    }
+  }
+  @keyframes story-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes story-in {
+    from {
+      opacity: 0;
+      transform: scale(1.04);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes float-in {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
     }
   }
 }

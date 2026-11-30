@@ -61,7 +61,7 @@ export const QuoteInputsSchema = z.object({
   dailyRateCents: z.number().int().positive(),
   totalUnits: z.number().int().nonnegative(),
   unitsAvailable: z.number().int().nonnegative(),
-  /** The owner's declared item value (caps damage liability; picks the hold tier). */
+  /** The owner's declared item value per unit (caps damage liability; hold = hold_bps of this). */
   itemValueCents: z.number().int().nonnegative(),
   discountTiers: z.array(DiscountTierSchema),
   deliveryEnabled: z.boolean(),
@@ -86,6 +86,7 @@ export const QuoteInputsSchema = z.object({
     taxBase: TaxBaseSchema,
     taxIncludesProtection: z.boolean(),
     taxIncludesInstallation: z.boolean(),
+    /** Hold for one unit; the quote multiplies it by the units booked. */
     holdAmountCents: z.number().int().nonnegative(),
     maxRentalDays: z.number().int().positive(),
     maxDeliveryFeeCents: z.number().int().nonnegative(),

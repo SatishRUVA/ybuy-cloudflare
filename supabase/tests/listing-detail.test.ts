@@ -127,7 +127,7 @@ describe("get_quote_inputs", () => {
       taxBase: "rental_and_service_fee",
       taxIncludesProtection: false,
       taxIncludesInstallation: false,
-      holdAmountCents: 1500,
+      holdAmountCents: 6000,
       maxRentalDays: 30,
       maxDeliveryFeeCents: 2500,
       protectionRateBps: 1000,

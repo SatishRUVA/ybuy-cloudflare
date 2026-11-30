@@ -9,6 +9,7 @@ const twMerge = extendTailwindMerge({
       "font-size": [
         {
           text: [
+            "display-xl",
             "display-lg",
             "display-sm",
             "headline-lg",
@@ -25,7 +26,7 @@ const twMerge = extendTailwindMerge({
           ],
         },
       ],
-      shadow: [{ shadow: ["card", "raised", "sheet", "segment", "preview", "thumb", "bottom-sheet"] }],
+      shadow: [{ shadow: ["card", "raised", "sheet", "segment", "preview", "thumb", "bottom-sheet", "hero", "story", "float"] }],
     },
   },
 });

@@ -49,7 +49,7 @@ export function ListingSection({
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 id={headingId} className="text-headline-md text-foreground">
+          <h2 id={headingId} className="text-headline-lg text-foreground">
             {title}
           </h2>
           {description ? (
