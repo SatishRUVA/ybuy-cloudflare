@@ -318,6 +318,11 @@ describe("POST /api/quote: hold", () => {
     expect(a.total).toEqual(b.total);
     expect(a.lines.some((l) => /hold/i.test(l.label))).toBe(false);
   });
+
+  it("is per unit: the hold is multiplied by the units booked", async () => {
+    const q = await quote({ quantity: 3 });
+    expect(q.hold.amountCents).toBe(4500);
+  });
 });
 
 describe("POST /api/quote: invalid requests", () => {

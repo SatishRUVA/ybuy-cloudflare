@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -154,7 +155,9 @@ export function BookingCard(props: BookingCardProps) {
     : rejection?.error === "insufficient_quantity" || rejection?.error === "invalid_request"
       ? rejection.message
       : undefined;
+  // The quote holds for the units booked; before dates are picked we know one unit's hold.
   const holdCents = quote?.hold.amountCents ?? props.holdAmountCents;
+  const holdSuffix = quote || totalUnits === 1 ? "" : " per unit";
 
   const bookHref = request
     ? `/book/${listingId}/review?${new URLSearchParams({
@@ -240,17 +243,27 @@ export function BookingCard(props: BookingCardProps) {
 
       <FormField
         label="Quantity"
-        hint={`${totalUnits} ${totalUnits === 1 ? "unit" : "units"} listed`}
+        hint={totalUnits === 1 ? "This listing has one unit." : `${totalUnits} units listed`}
         error={quantityError}
       >
-        {(control) => (
-          <NumberInput
-            {...control}
-            maxLength={3}
-            value={quantityText}
-            onValueChange={setQuantityText}
-          />
-        )}
+        {(control) =>
+          totalUnits === 1 ? (
+            <Input
+              {...control}
+              value="1"
+              readOnly
+              aria-readonly="true"
+              className="bg-surface-low text-muted-foreground"
+            />
+          ) : (
+            <NumberInput
+              {...control}
+              maxLength={3}
+              value={quantityText}
+              onValueChange={setQuantityText}
+            />
+          )
+        }
       </FormField>
 
       <div className="flex flex-col gap-2">
@@ -291,7 +304,8 @@ export function BookingCard(props: BookingCardProps) {
       </div>
 
       <p className="text-label-md text-muted-foreground">
-        A refundable {formatCents(holdCents)} hold is placed on your card and released after return.
+        A refundable {formatCents(holdCents)}
+        {holdSuffix} hold is placed on your card and released after return.
       </p>
 
       <StickyActionBar label="Booking actions">

@@ -62,9 +62,9 @@ export function HeroSearch() {
       aria-label="Find a rental"
       noValidate
       onSubmit={(e) => void submit(e)}
-      className="grid gap-3 rounded-xl border border-border bg-card p-4 shadow-card md:grid-cols-2 lg:grid-cols-6 lg:items-start"
+      className="grid gap-3 rounded-2xl bg-card p-4 shadow-hero sm:grid-cols-2"
     >
-      <div className="flex flex-col gap-1 md:col-span-2 lg:col-span-2">
+      <div className="flex flex-col gap-1 sm:col-span-2">
         <label htmlFor={`${uid}-q`} className="text-label-md text-muted-foreground">
           What do you need?
         </label>
@@ -104,7 +104,7 @@ export function HeroSearch() {
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-1 md:col-span-2 lg:col-span-2">
+      <div className="flex flex-col gap-1">
         <label htmlFor={`${uid}-dates`} className="text-label-md text-muted-foreground">
           Pickup and return
         </label>
@@ -121,7 +121,7 @@ export function HeroSearch() {
           }}
         />
       </div>
-      <Button type="submit" size="lg" loading={busy} className="md:col-span-2 lg:col-span-1 lg:mt-6">
+      <Button type="submit" size="lg" loading={busy} className="sm:col-span-2">
         <Search aria-hidden="true" />
         Search
       </Button>
@@ -129,7 +129,7 @@ export function HeroSearch() {
         <p
           id={errorId("dates")}
           role="alert"
-          className="text-label-md text-destructive-foreground md:col-span-2 lg:col-span-6"
+          className="text-label-md text-destructive-foreground sm:col-span-2"
         >
           {errors.dates}
         </p>

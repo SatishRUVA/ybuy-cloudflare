@@ -153,7 +153,7 @@ describe("extras: every combination", () => {
     expect(q.total.amountCents).toBe(want.total);
     expect(q.lines.reduce((s, l) => s + l.amountCents, 0)).toBe(want.total);
     expect(q.lines.every((l) => !l.isFromPrice)).toBe(true);
-    expect(q.hold.amountCents).toBe(1500);
+    expect(q.hold.amountCents).toBe(4500); // 1500 per unit × 3 units
     expect(q.extras).toEqual({ deliveryType: deliveryType ?? null, installation, protection });
   });
 
@@ -344,7 +344,7 @@ describe("quoteAmounts", () => {
       protectionCents: 150,
       taxCents: 116,
       totalCents: 5616,
-      holdCents: 1500,
+      holdCents: 4500,
     });
     expect(
       a.rentalCents -

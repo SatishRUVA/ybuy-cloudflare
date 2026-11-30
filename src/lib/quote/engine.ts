@@ -421,7 +421,11 @@ export function computeQuote(
       currency: "usd",
       lines,
       total: { label: "Estimated total", amountCents: totalCents },
-      hold: { label: "Refundable hold", amountCents: config.holdAmountCents },
+      hold: {
+        label: "Refundable hold",
+        // Per unit (hold_bps of the declared item value); the renter sees the total for their units.
+        amountCents: config.holdAmountCents * req.quantity,
+      },
       unitsAvailable: inputs.unitsAvailable,
       extras: { deliveryType, installation: wantsInstallation, protection: wantsProtection },
       protection: {

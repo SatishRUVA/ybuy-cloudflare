@@ -138,7 +138,7 @@ describe("POST /api/bookings", () => {
         protectionCents: 0,
         taxCents: 116,
         totalCents: 5466,
-        holdCents: 1500,
+        holdCents: 4500,
       },
     });
     expect(res.json.booking).toEqual({

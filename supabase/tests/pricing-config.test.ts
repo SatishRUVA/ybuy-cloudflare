@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { LISTING, RENTER, buildSnapshot, book, isoDate, openDb, type Db } from "./helpers/handoff-db";
 
-/** Phase 9b: hold tiers and pricing config read by get_quote_inputs; bookings keep their snapshot. */
+/** Phase 9b/12g: the refundable hold (hold_bps of the declared item value, per unit) and the rest of
+ * the pricing config read by get_quote_inputs; bookings keep their snapshot. */
 let snapshot: File | Blob;
 let t: Db;
 beforeAll(async () => {
@@ -27,29 +28,29 @@ const inputs = async () => {
 };
 const value = (cents: number) =>
   t.db.query("update public.listings set item_value_cents = $2 where id = $1", [LISTING, cents]);
+const holdBps = (bps: number) =>
+  t.db.query("update public.platform_config set hold_bps = $1", [bps]);
 
-it("flat default: one tier, any value gives 1500; minimum service fee 150", async () => {
-  expect((await t.db.query("select * from public.hold_amount_tiers")).rows).toEqual([
-    { min_item_value_cents: 0, hold_cents: 1500 },
-  ]);
-  expect((await inputs()).config).toMatchObject({ holdAmountCents: 1500, serviceFeeMinCents: 150 });
+it("hold: 30% of the item value by default, rounded half up; minimum service fee 150", async () => {
+  await value(20000);
+  expect((await inputs()).config).toMatchObject({ holdAmountCents: 6000, serviceFeeMinCents: 150 });
+  await value(3333); // 999.9 → 1000
+  expect((await inputs()).config.holdAmountCents).toBe(1000);
+  await value(0);
+  expect((await inputs()).config.holdAmountCents).toBe(0);
 });
 
-it("hold tier boundaries: the highest tier at or below the item value", async () => {
-  await t.db.query("insert into public.hold_amount_tiers values (50000, 5000), (100000, 10000)");
-  await value(49999);
-  expect((await inputs()).config.holdAmountCents).toBe(1500);
-  await value(50000);
-  expect((await inputs()).config.holdAmountCents).toBe(5000);
-  await value(100000);
-  const r = await inputs();
-  expect(r.config.holdAmountCents).toBe(10000);
-  expect(r.itemValueCents).toBe(100000);
+it("hold follows platform_config.hold_bps", async () => {
+  await value(20000);
+  await holdBps(5000);
+  expect((await inputs()).config.holdAmountCents).toBe(10000);
+  await holdBps(0);
+  expect((await inputs()).config.holdAmountCents).toBe(0);
 });
 
 it("existing bookings keep their hold and fees when config changes", async () => {
   const id = await book(t);
-  await t.db.query("update public.hold_amount_tiers set hold_cents = 9999");
+  await holdBps(9999);
   await t.db.query("update public.platform_config set service_fee_min_cents = 9999");
   expect(
     await t.one(
@@ -57,10 +58,4 @@ it("existing bookings keep their hold and fees when config changes", async () =>
       [id],
     ),
   ).toEqual({ hold: 5000, fee: 100 });
-});
-
-it("anyone can read the hold tiers; clients cannot change them", async () => {
-  await t.as("authenticated", RENTER);
-  expect((await t.db.query("select * from public.hold_amount_tiers")).rows).toHaveLength(1);
-  await t.fails("update public.hold_amount_tiers set hold_cents = 1", /permission denied/);
 });

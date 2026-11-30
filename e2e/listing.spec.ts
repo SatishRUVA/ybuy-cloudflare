@@ -3,11 +3,11 @@ import { expectNoA11yViolations } from "./a11y";
 import { MOCK, gotoHydrated, pickRange, resetMock } from "./helpers";
 
 // Mock fixtures (e2e/mock-supabase/server.mjs): service fee 10%, tax 7% on rental + fee,
-// hold $15, tiers 5% (3+ days) / 10% (7+ days). Days = return date − pickup date, minimum 1.
+// hold is per unit ($15 for the drill), tiers 5% (3+ days) / 10% (7+ days). Days = return date − pickup date, minimum 1.
 const lid = (n: number) => `5eed0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const DRILL = lid(1); // $15/day, 3 units, pickup only
 const WASHER = lid(2); // blocked 2027-03-10 → 2027-03-12
-const LADDER = lid(4); // $25/day, delivery from $15
+const LADDER = lid(4); // $25/day, 1 unit, delivery from $15
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request);
@@ -67,6 +67,9 @@ test("booking card prices from POST /api/quote and updates on every change", asy
 
 test("delivery adds a from-priced trip fee", async ({ page }) => {
   await gotoHydrated(page, `/listings/${LADDER}`);
+  // One unit: no quantity to choose.
+  await expect(page.getByLabel("Quantity")).toHaveValue("1");
+  await expect(page.getByLabel("Quantity")).not.toBeEditable();
   await pickDates(page, "2027-03-10", "2027-03-11");
   await expect(total(page)).toHaveText("$29.43"); // 2500 + 250 + 193 (7% of 2750 = 192.5)
   await page.getByRole("radio", { name: /Delivery/ }).click();

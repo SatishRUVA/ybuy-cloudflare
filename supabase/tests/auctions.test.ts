@@ -417,7 +417,7 @@ describe("closing and offers", () => {
 describe("winner payment with extras", () => {
   const AMOUNTS = (rental: number) => ({
     rentalCents: rental, discountCents: 0, serviceFeeCents: 60, deliveryCents: 0, installationCents: 0,
-    protectionCents: 60, taxCents: 46, totalCents: rental + 166, holdCents: 1500,
+    protectionCents: 60, taxCents: 46, totalCents: rental + 166, holdCents: 6000,
   });
 
   async function offered() {

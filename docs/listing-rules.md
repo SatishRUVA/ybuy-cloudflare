@@ -35,9 +35,11 @@ Bidding is never part of the wizard. It is offered only after the listing is liv
 | Monthly discount | applies to 30-day rentals, suggested 25% | `monthly_discount_min_days` |
 | Discount limits | each 0 to 50%; monthly >= weekly | `max_discount_bps` |
 | Suggested daily price | about 4% of the item value, at least $5 (a hint, not a rule) | `suggested_rate_bps`, `suggested_rate_min_cents` |
+| Refundable hold | 30% of the declared item value, per unit (× units booked) | `hold_bps` |
 
 The two discounts replace the generic discount tiers. Renters pay the service fee on top; the
-owner keeps the full listed price.
+owner keeps the full listed price. The refundable hold is shown separately, never added to the
+total, and released after the item comes back.
 
 ## Listing window (availability)
 
