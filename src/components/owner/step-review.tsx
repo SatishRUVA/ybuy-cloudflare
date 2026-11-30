@@ -1,12 +1,13 @@
 "use client";
 
-import { Info } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { WizardFooter } from "@/components/owner/step-shell";
+import { rangesToDays } from "@/components/owner/blocked-calendar";
 import { publishWizard } from "@/components/owner/wizard-client";
+import { Card, Note, StepHeading, pillButton } from "@/components/owner/wizard-ui";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
 import {
   errorMessage,
   type StepError,
@@ -15,7 +16,7 @@ import {
   type WizardStepId,
 } from "@/lib/api/schemas/owner-listing";
 import { daysText, mergeRanges, rangeLabel } from "@/lib/listing/window";
-import { formatCents, formatDailyRate } from "@/lib/search/format";
+import { formatMoney, formatDailyRate } from "@/lib/search/format";
 
 const STEP_OF_SECTION: Record<string, WizardStepId> = {
   basics: "basics",
@@ -40,13 +41,17 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-border py-3 last:border-0">
-      <dt className="text-label-md text-muted-foreground">{title}</dt>
-      <dd className="flex items-start justify-between gap-4 text-body-md text-foreground">
+    <div className="grid grid-cols-1 items-start gap-x-3 gap-y-1 border-t border-border py-3.5 first:border-t-0 first:pt-0 split:grid-cols-[130px_1fr]">
+      <dt className="text-body-md text-muted-foreground split:pt-px">{title}</dt>
+      <dd className="m-0 flex min-w-0 items-start justify-between gap-3 text-label-lg leading-[1.375rem] font-normal text-foreground">
         <span className="min-w-0">{children}</span>
-        <Button type="button" variant="link" onClick={() => onEdit(step)}>
+        <button
+          type="button"
+          onClick={() => onEdit(step)}
+          className="min-h-8 shrink-0 cursor-pointer text-label-lg text-primary hover:underline"
+        >
           Edit<span className="sr-only"> {title}</span>
-        </Button>
+        </button>
       </dd>
     </div>
   );
@@ -80,6 +85,7 @@ export function StepReview({
   const w = data.window;
   const h = data.handoff;
   const firstDay = w?.weekdays[0];
+  const blockedDays = rangesToDays(data.blocked).size;
   const hours = mergeRanges(
     data.pickupHours.filter((x) => x.weekday === firstDay).map((x) => ({ open: x.open, close: x.close })),
   );
@@ -99,18 +105,18 @@ export function StepReview({
 
   if (live) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-xl border border-border bg-card p-6">
-        <h2 id="step-title" tabIndex={-1} className="text-headline-sm text-foreground">
-          {data.status === "pending_review" ? "We're taking a quick look" : "This listing is live"}
-        </h2>
-        <p className="text-body-lg text-muted-foreground">Changes you save here apply to new bookings.</p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button asChild>
-            <Link href={`/owner/listings/${data.id}/live`}>What&apos;s next</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/owner">Go to owner dashboard</Link>
-          </Button>
+      <div className="animate-enter">
+        <StepHeading
+          title={data.status === "pending_review" ? "We're taking a quick look" : "This listing is live"}
+          lede="Changes you save here apply to new bookings."
+        />
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/owner/listings/${data.id}/live`} className={pillButton(true)}>
+            What&apos;s next
+          </Link>
+          <Link href="/owner" className={pillButton()}>
+            Go to owner dashboard
+          </Link>
         </div>
       </div>
     );
@@ -118,18 +124,16 @@ export function StepReview({
 
   const missing = Array.isArray(error?.detail?.missing) ? (error.detail.missing as string[]) : [];
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h2 id="step-title" tabIndex={-1} className="text-headline-sm text-foreground">
-          Check and publish
-        </h2>
-        <p className="text-body-md text-muted-foreground">
-          Make sure everything looks right. You can change any of this later.
-        </p>
-      </header>
+    <div className="animate-enter">
+      <StepHeading title="Check and publish" lede="Make sure everything looks right. You can change any of this later." />
 
-      {data.reviewNote ? <Banner tone="warning" title="Changes requested" description={data.reviewNote} /> : null}
+      {data.reviewNote ? (
+        <div className="mb-4">
+          <Banner tone="warning" title="Changes requested" description={data.reviewNote} />
+        </div>
+      ) : null}
       {error ? (
+        <div className="mb-4">
         <Banner
           tone="error"
           title={error.message || errorMessage(error.error)}
@@ -153,9 +157,11 @@ export function StepReview({
             ) : undefined
           }
         />
+        </div>
       ) : null}
 
-      <dl className="rounded-xl border border-border bg-card px-4">
+      <Card>
+      <dl className="m-0">
         <Row title="Photos" step="photos" onEdit={onEdit}>
           {data.photos.length} photo{data.photos.length === 1 ? "" : "s"}
         </Row>
@@ -186,8 +192,8 @@ export function StepReview({
             <>
               {fmt(w.opensOn)} – {fmt(w.closesOn)}
               <Sub>
-                {daysText(w.weekdays)}, {w.noticeDays === 0 ? "same-day" : `${w.noticeDays}-day`} notice
-                {data.blocked.length ? `, ${data.blocked.length} blocked range${data.blocked.length === 1 ? "" : "s"}` : ""}
+                {daysText(w.weekdays).replace(/^./, (c) => c.toUpperCase())}, {w.noticeDays === 0 ? "same-day" : `${w.noticeDays}-day`} notice
+                {blockedDays ? `, ${blockedDays} day${blockedDays === 1 ? "" : "s"} blocked` : ""}
               </Sub>
             </>
           ) : (
@@ -197,7 +203,7 @@ export function StepReview({
         <Row title="Pickup" step="handoff" onEdit={onEdit}>
           {h ? (
             <>
-              {[h.street, h.city].filter(Boolean).join(", ") || h.area}
+              {[h.street, h.city, [h.state, h.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") || h.area}
               <Sub>{hours.length ? hours.map(rangeLabel).join(", ") : "No hours set"}</Sub>
             </>
           ) : (
@@ -207,9 +213,9 @@ export function StepReview({
         <Row title="Delivery" step="handoff" onEdit={onEdit}>
           {h?.deliveryEnabled && h.deliveryFeeCents != null ? (
             <>
-              {formatCents(h.deliveryFeeCents)} for both trips, up to {h.radiusMiles} miles
+              {formatMoney(h.deliveryFeeCents)} for both trips, up to {h.radiusMiles} miles
               {h.installationOffered && h.installationFeeCents != null ? (
-                <Sub>Setup help {formatCents(h.installationFeeCents)}</Sub>
+                <Sub>Setup help {formatMoney(h.installationFeeCents)}</Sub>
               ) : null}
             </>
           ) : (
@@ -217,24 +223,16 @@ export function StepReview({
           )}
         </Row>
       </dl>
+      </Card>
 
       {!payoutsReady ? (
-        <p className="flex items-start gap-2 rounded-xl bg-surface-low px-4 py-3 text-body-md text-foreground">
-          <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+        <Note>
           To get paid, you&apos;ll add your bank details. Do it now or after your first booking. Your earnings wait safely
           until you do.
-        </p>
+        </Note>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-border bg-card px-4 pt-3 pb-safe-3 shadow-sheet lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-        <Button type="button" variant="secondary" onClick={back} disabled={busy}>
-          Back
-        </Button>
-        <Button type="button" loading={busy} onClick={() => void publish()} className="flex-1 lg:flex-none">
-          Publish listing
-        </Button>
-      </div>
-      <div aria-hidden="true" className="h-20 lg:hidden" />
+      <WizardFooter onBack={back} continueLabel="Publish listing" busy={busy} onContinue={() => void publish()} />
     </div>
   );
 }

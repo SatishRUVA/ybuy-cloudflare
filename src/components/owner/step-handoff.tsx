@@ -2,11 +2,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { SwitchField } from "@/components/ui/switch";
+import { Input, fieldClasses } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Choice } from "@/components/owner/choice";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
+import {
+  Card,
+  CardTitle,
+  ErrorText,
+  Field,
+  Group,
+  Hint,
+  More,
+  Slots,
+  SwitchRow,
+  linkButton,
+  rangeInput,
+} from "@/components/owner/wizard-ui";
+import { cn } from "@/lib/utils/cn";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
 import {
   DAY_SETS,
@@ -138,18 +151,19 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
       onSubmit={submit}
       why={why}
     >
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-        <h3 className="text-title-md text-foreground">Where do they pick it up?</h3>
-        <p className="text-body-md text-muted-foreground">
+      <Card>
+        <CardTitle>Where do they pick it up?</CardTitle>
+        <Hint>
           Renters see your neighborhood only. The full address is shared after booking. Pick a suggestion to fill the rest.
-        </p>
-        <FormField label="Street address" required error={e("address") ?? fieldError(error, ["invalid_address"])}>
+        </Hint>
+        <Field label="Street address" required error={e("address") ?? fieldError(error, ["invalid_address"])}>
           {(c) => (
             <AddressAutocomplete
               {...c}
               kind="address"
               value={street}
               maxLength={200}
+              placeholder="Start typing your address"
               onValueChange={(text) => {
                 setStreet(text);
                 setPlaceId("");
@@ -165,25 +179,31 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
               }}
             />
           )}
-        </FormField>
-        <div className="grid gap-4 sm:grid-cols-4">
-          <FormField label="Apt / Suite" optional>
+        </Field>
+        <div className="flex flex-wrap items-start gap-x-3">
+          <Field label="Apt / Suite" className="w-32">
             {(c) => <Input {...c} value={unit} maxLength={40} onChange={(ev) => setUnit(ev.target.value)} />}
-          </FormField>
-          <FormField label="City" required>
+          </Field>
+          <Field label="City" required className="min-w-40 flex-1">
             {(c) => <Input {...c} value={city} maxLength={60} onChange={(ev) => setCity(ev.target.value)} />}
-          </FormField>
-          <FormField label="State" required>
+          </Field>
+          <Field label="State" required className="w-24">
             {(c) => <Input {...c} value={state} maxLength={2} onChange={(ev) => setState(ev.target.value)} />}
-          </FormField>
-          <FormField label="Pickup ZIP code" required error={fieldError(error, ["unknown_zip"])}>
+          </Field>
+          <Field label="Pickup ZIP code" required className="w-36" error={fieldError(error, ["unknown_zip"])}>
             {(c) => (
-              <Input {...c} inputMode="numeric" value={zip} maxLength={5} onChange={(ev) => setZip(ev.target.value)} />
+              <NumberInput {...c} value={zip} maxLength={5} autoComplete="postal-code" onValueChange={setZip} />
             )}
-          </FormField>
+          </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Neighborhood" required hint="Public." error={e("area") ?? fieldError(error, ["invalid_area"])}>
+        <div className="flex flex-wrap items-start gap-x-3">
+          <Field
+            label="Neighborhood"
+            required
+            hint="Public."
+            className="min-w-52 flex-1"
+            error={e("area") ?? fieldError(error, ["invalid_area"])}
+          >
             {(c) => (
               <AddressAutocomplete
                 {...c}
@@ -197,26 +217,26 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 }}
               />
             )}
-          </FormField>
-          <FormField
+          </Field>
+          <Field
             label="Pickup area"
             required
             hint='A short public description, like "Near Memorial Park".'
+            className="min-w-52 flex-1"
             error={e("pickupArea") ?? fieldError(error, ["invalid_pickup_area"])}
           >
             {(c) => (
               <Input {...c} value={pickupArea} maxLength={120} onChange={(ev) => setPickupArea(ev.target.value)} />
             )}
-          </FormField>
+          </Field>
         </div>
-      </div>
+      </Card>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-        <h3 className="text-title-md text-foreground">What hours work for handoffs?</h3>
-        <p className="text-body-md text-muted-foreground">
-          On the days you&apos;re available: {daysText(openDays)}. Choose all that work.
-        </p>
-        <div className={custom ? "opacity-50" : undefined}>
+      <Card>
+        <CardTitle>What hours work for handoffs?</CardTitle>
+        <Hint>On the days you&apos;re available: {daysText(openDays)}.</Hint>
+        <Hint className="mt-0.5">Choose all that work.</Hint>
+        <div className={custom ? "opacity-45" : undefined}>
           <Choice
             multiple
             variant="card"
@@ -233,75 +253,57 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
             }))}
           />
         </div>
-        <button
-          type="button"
-          className="self-start text-label-lg text-primary underline underline-offset-2"
-          onClick={() => setCustom((c) => !c)}
-        >
+        <button type="button" className={cn(linkButton, "mt-1 px-0")} onClick={() => setCustom((c) => !c)}>
           {custom ? "Use the time-of-day options instead" : "Set my own hours instead"}
         </button>
         {custom ? (
-          <div className="grid max-w-md gap-4 sm:grid-cols-2">
-            <FormField label="From">
-              {(c) => (
-                <select {...c} className="min-h-11 rounded-lg border border-input bg-card px-3" value={from} onChange={(ev) => setFrom(ev.target.value)}>
-                  {hourOptions(6, 22).map((t) => (
-                    <option key={t} value={t}>{rangeLabel({ open: t, close: t }).split(" – ")[0]}</option>
-                  ))}
-                </select>
-              )}
-            </FormField>
-            <FormField label="To">
-              {(c) => (
-                <select {...c} className="min-h-11 rounded-lg border border-input bg-card px-3" value={to} onChange={(ev) => setTo(ev.target.value)}>
-                  {hourOptions(6, 22).map((t) => (
-                    <option key={t} value={t}>{rangeLabel({ open: t, close: t }).split(" – ")[0]}</option>
-                  ))}
-                </select>
-              )}
-            </FormField>
+          <div className="flex flex-wrap gap-3">
+            {(
+              [
+                ["From", from, setFrom],
+                ["To", to, setTo],
+              ] as const
+            ).map(([label, v, set]) => (
+              <Field key={label} label={label} className="mt-1">
+                {(c) => (
+                  <select
+                    {...c}
+                    className={cn(fieldClasses, "min-h-12 py-3")}
+                    value={v}
+                    onChange={(ev) => set(ev.target.value)}
+                  >
+                    {hourOptions(6, 22).map((t) => (
+                      <option key={t} value={t}>
+                        {rangeLabel({ open: t, close: t }).split(" – ")[0]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ))}
           </div>
         ) : null}
         {e("hours") ?? fieldError(error, ["invalid_hours", "invalid_preset"]) ? (
-          <p role="alert" className="text-body-md text-destructive">
-            {e("hours") ?? error?.message}.
-          </p>
+          <ErrorText>{e("hours") ?? error?.message}.</ErrorText>
         ) : null}
-        <p className="text-body-md text-muted-foreground">
+        <Hint className="mt-3.5">
           Renters choose a {pickupMinutes >= 60 ? `${pickupMinutes / 60}-hour` : `${pickupMinutes}-minute`} pickup time:
-        </p>
-        <ul className="flex flex-wrap gap-2" aria-label="Pickup windows">
-          {pickupWindows.length ? (
-            pickupWindows.map((w) => (
-              <li key={w} className="rounded-full border border-border px-3 py-1 text-body-md text-foreground">{w}</li>
-            ))
-          ) : (
-            <li className="text-body-md text-muted-foreground">Set your hours to see times.</li>
-          )}
-        </ul>
-        <details className="rounded-lg border border-border p-3">
-          <summary className="cursor-pointer text-label-lg text-foreground">More options</summary>
-          <div className="mt-3 flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-label-lg text-foreground">Handoffs at the same time</span>
-              <Choice label="Handoffs at the same time" value={capacity} onChange={setCapacity} options={capOptions} />
-              <p className="text-body-md text-muted-foreground">
-                Raise this if you have several units and can meet more than one renter at once.
-              </p>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-label-lg text-foreground">Time between rentals</span>
-              <Choice label="Time between rentals" value={turnaround} onChange={setTurnaround} options={turnOptions} />
-              <p className="text-body-md text-muted-foreground">
-                Gives you time to clean or charge the item before the next renter.
-              </p>
-            </div>
-          </div>
-        </details>
-      </div>
+        </Hint>
+        <Slots label="Pickup windows" items={pickupWindows} empty="Set your hours to see times." />
+        <More summary="More options">
+          <Group label="Handoffs at the same time">
+            <Choice label="Handoffs at the same time" value={capacity} onChange={setCapacity} options={capOptions} />
+            <Hint>Raise this if you have several units and can meet more than one renter at once.</Hint>
+          </Group>
+          <Group label="Time between rentals">
+            <Choice label="Time between rentals" value={turnaround} onChange={setTurnaround} options={turnOptions} />
+            <Hint>Gives you time to clean or charge the item before the next renter.</Hint>
+          </Group>
+        </More>
+      </Card>
 
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-        <SwitchField
+      <Card>
+        <SwitchRow
           label="Offer delivery"
           description={
             data.locks.deliveryLocked
@@ -313,45 +315,46 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
           onCheckedChange={setDelivery}
         />
         {delivery ? (
-          <div className="flex flex-col gap-4">
-            <FormField
-              label="Delivery fee for both trips ($)"
-              className="sm:max-w-xs"
+          <div>
+            <Field
+              label="Delivery fee for both trips"
+              className="max-w-55"
               error={e("fee") ?? fieldError(error, ["invalid_fee", "fee_over_max"])}
             >
-              {(c) => <Input {...c} inputMode="decimal" value={fee} onChange={(ev) => setFee(ev.target.value)} />}
-            </FormField>
-            <FormField
+              {(c) => <NumberInput {...c} kind="money" prefix="$" value={fee} onValueChange={setFee} />}
+            </Field>
+            <Field
               label={`How far you'll go: ${radius} mile${radius === 1 ? "" : "s"}`}
               error={fieldError(error, ["radius_over_max"])}
             >
               {(c) => (
-                <input
-                  {...c}
-                  type="range"
-                  min={1}
-                  max={Math.floor(rules.maxRadiusMiles)}
-                  step={1}
-                  value={radius}
-                  onChange={(ev) => setRadius(Number(ev.target.value))}
-                  className="accent-primary"
-                />
+                <div>
+                  <input
+                    {...c}
+                    type="range"
+                    min={1}
+                    max={Math.floor(rules.maxRadiusMiles)}
+                    step={1}
+                    value={radius}
+                    onChange={(ev) => setRadius(Number(ev.target.value))}
+                    className={rangeInput}
+                  />
+                  <div aria-hidden="true" className="flex justify-between text-label-md font-normal text-muted-foreground">
+                    <span>1 mile</span>
+                    <span>{Math.floor(rules.maxRadiusMiles)} miles</span>
+                  </div>
+                </div>
               )}
-            </FormField>
-            <p className="text-body-md text-muted-foreground">Renters choose a {slotHours}-hour delivery window:</p>
-            <ul className="flex flex-wrap gap-2" aria-label="Delivery windows">
-              {deliveryWindows.length ? (
-                deliveryWindows.map((w) => (
-                  <li key={w} className="rounded-full border border-border px-3 py-1 text-body-md text-foreground">{w}</li>
-                ))
-              ) : (
-                <li className="text-body-md text-muted-foreground">
-                  Your hours are too short for a {slotHours}-hour window.
-                </li>
-              )}
-            </ul>
-            <div className="border-t border-border pt-4">
-              <SwitchField
+            </Field>
+            <Hint className="mt-2.5">Renters choose a {slotHours}-hour delivery window:</Hint>
+            <Slots
+              label="Delivery windows"
+              items={deliveryWindows}
+              empty={`Your hours are too short for a ${slotHours}-hour window.`}
+            />
+            <div className="mt-4 border-t border-border pt-4">
+              <SwitchRow
+                small
                 label="Offer setup help"
                 description={
                   data.locks.installationLocked
@@ -363,20 +366,20 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 onCheckedChange={setInstall}
               />
               {install ? (
-                <FormField
-                  label="Setup fee ($)"
-                  className="sm:max-w-xs"
+                <Field
+                  label="Setup fee"
+                  className="max-w-55"
                   error={e("installFee") ?? fieldError(error, ["installation_fee_over_max", "installation_requires_delivery"])}
                 >
                   {(c) => (
-                    <Input {...c} inputMode="decimal" value={installFee} onChange={(ev) => setInstallFee(ev.target.value)} />
+                    <NumberInput {...c} kind="money" prefix="$" value={installFee} onValueChange={setInstallFee} />
                   )}
-                </FormField>
+                </Field>
               ) : null}
             </div>
           </div>
         ) : null}
-      </div>
+      </Card>
     </StepShell>
   );
 }

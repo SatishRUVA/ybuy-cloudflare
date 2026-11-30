@@ -1,17 +1,17 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ImagePlus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { StepShell, type StepProps } from "@/components/owner/step-shell";
+import { Card, CardTitle, ErrorText, Field, Hint, ghostButton } from "@/components/owner/wizard-ui";
 import { carryText, requestAiDraft, takeCarriedText } from "@/components/owner/wizard-client";
 import { IMAGE_VARIANT_WIDTHS } from "@/lib/images/variants";
 import { ImagePrepError, prepareListingPhoto, type ImageProblem } from "@/lib/images/compress";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
+import { cn } from "@/lib/utils/cn";
 
 type Item = { path: string; url: string | null };
 
@@ -23,14 +23,33 @@ const PROBLEMS: Record<ImageProblem | "upload", string> = {
   upload: "The upload didn't finish. Check your connection and try again.",
 };
 
+const TITLE_MAX = 100;
+const DESCRIPTION_MAX = 4000;
+
+const Count = ({ n, max }: { n: number; max: number }) => (
+  <span className="text-label-md font-normal text-muted-foreground tabular-nums">
+    {n}/{max}
+  </span>
+);
+
+/** "image/jpeg, image/png, image/webp" → "JPG, PNG or WebP". */
+function typesText(types: string[]): string {
+  const names = types.map((t) => {
+    const sub = (t.split("/")[1] ?? t).toLowerCase();
+    return sub === "jpeg" ? "JPG" : sub === "webp" ? "WebP" : sub.toUpperCase();
+  });
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : (names[0] ?? "");
+}
+
 /**
  * Step 1: photos are compressed to WebP variants in the browser, uploaded, then committed. Once a
  * photo is up, the server drafts a title and description from them (AI); the owner edits freely,
- * can regenerate, or type everything themselves if the draft fails.
+ * can ask for another draft, or type everything themselves if the draft fails.
  */
-export function StepPhotos({ data, config, error, saving, save, back }: StepProps) {
+export function StepPhotos({ data, config, error, saving, save }: StepProps) {
   const [items, setItems] = useState<Item[]>(data.photos);
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const { photos: limits } = config;
@@ -97,7 +116,7 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
         added.push({ path: key, url: preview });
       }
       setItems((cur) => [...cur, ...added]);
-      // A first draft writes itself; once the owner has typed, only Regenerate replaces their text.
+      // A first draft writes itself; once the owner has typed, only "Write another draft" replaces their text.
       if (added.length > 0 && !edited.current) void draft([...items, ...added].map((i) => i.path));
       if (files.length > room) setProblem(`You can add up to ${limits.max} photos.`);
     } catch (err) {
@@ -108,13 +127,19 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
     }
   }
 
-  const move = (i: number, by: -1 | 1) =>
+  // "Make cover" moves a photo to the front; the first photo is the cover.
+  const makeCover = (i: number) =>
     setItems((cur) => {
       const next = [...cur];
       const [x] = next.splice(i, 1);
-      if (x) next.splice(i + by, 0, x);
-      return next;
+      return x ? [x, ...next] : cur;
     });
+  const full = items.length >= limits.max;
+  // A saved title or description counts as a draft: the owner came back to a listing that already has text.
+  const drafted = aiDrafted || Boolean(data.title || data.description);
+  const pick = () => {
+    if (!busy && !full) input.current?.click();
+  };
 
   function submit() {
     if (items.length < limits.min) {
@@ -129,162 +154,205 @@ export function StepPhotos({ data, config, error, saving, save, back }: StepProp
     void save("photos", { paths: items.map((i) => i.path), expectedUpdatedAt: data.updatedAt });
   }
 
+  const why =
+    items.length < limits.min
+      ? `Add at least ${limits.min} photo${limits.min === 1 ? "" : "s"}`
+      : drafting
+        ? "Writing your draft…"
+        : title.trim().length < 3
+          ? "Add a title of at least a few words"
+          : undefined;
+
   return (
     <StepShell
-      title="Add photos"
-      description={`Add ${limits.min}–${limits.max} photos. The first one is the cover. We'll draft a title and description from them.`}
+      title="Start with photos"
+      description={`Add up to ${limits.max}. We'll use them to write a title and description you can edit.`}
       error={error}
       saving={saving}
-      onBack={back}
       onSubmit={submit}
+      why={why}
     >
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {items.map((item, i) => (
-          <li key={item.path} className="flex flex-col gap-2">
-            <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-low">
-              {item.url ? (
-                // eslint-disable-next-line @next/next/no-img-element -- signed or blob URL
-                <img src={item.url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
-              ) : null}
-              {i === 0 ? (
-                <span className="absolute top-2 left-2 rounded-full bg-card px-2 py-0.5 text-label-md text-foreground">
-                  Cover
-                </span>
-              ) : null}
-            </div>
-            <div className="flex items-center justify-between">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Move photo ${i + 1} earlier`}
-                disabled={i === 0}
-                onClick={() => move(i, -1)}
-              >
-                <ArrowLeft aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Remove photo ${i + 1}`}
-                onClick={() => setItems((cur) => cur.filter((_, j) => j !== i))}
-              >
-                <Trash2 aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={`Move photo ${i + 1} later`}
-                disabled={i === items.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                <ArrowRight aria-hidden="true" />
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {items.length < limits.max ? (
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
+      <div
+        role="button"
+        tabIndex={0}
+        aria-describedby="drop-hint"
+        aria-disabled={full || busy || undefined}
+        onClick={pick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            void add(e.dataTransfer.files);
-          }}
-          className="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-input bg-surface-low px-4 py-6 text-center transition-colors duration-200 hover:border-primary"
-        >
-          <p className="text-body-md text-muted-foreground">Drag and drop photos here, or</p>
-          <input
-            ref={input}
-            id="photo-input"
-            aria-label="Choose photos"
-            type="file"
-            multiple
-            accept={limits.acceptedTypes.join(",")}
-            className="sr-only"
-            onChange={(e) => void add(e.target.files)}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            loading={busy}
-            onClick={() => input.current?.click()}
-          >
-            <ImagePlus aria-hidden="true" />
-            {items.length === 0 ? "Add photos" : `Add photo (${items.length} / ${limits.max})`}
-          </Button>
+            pick();
+          }
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          void add(e.dataTransfer.files);
+        }}
+        className={cn(
+          "cursor-pointer rounded-lg border-2 border-dashed border-input/50 bg-card px-5 py-7 text-center transition-colors hover:border-primary hover:bg-selected",
+          over && "border-primary bg-selected",
+          full && "opacity-60",
+        )}
+      >
+        <div aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-full bg-selected text-primary">
+          {busy ? <Spinner label="Uploading" /> : <Upload className="size-6" />}
         </div>
-      ) : null}
-      <p role={problem ? "alert" : undefined} className="min-h-5 text-body-md text-destructive">
-        {problem}
-      </p>
+        <p className="mt-2 mb-0.5 text-title-lg tracking-normal text-foreground">
+          {full
+            ? `That's ${limits.max} photos, the most you can add`
+            : items.length
+              ? `Add more photos (${items.length} of ${limits.max})`
+              : "Drop photos here or tap to choose"}
+        </p>
+        <Hint id="drop-hint">
+          {typesText(limits.acceptedTypes)}, up to {Math.round(limits.maxBytes / (1024 * 1024))} MB each
+        </Hint>
+      </div>
+      <input
+        ref={input}
+        id="photo-input"
+        aria-label="Choose photos"
+        type="file"
+        multiple
+        accept={limits.acceptedTypes.join(",")}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => void add(e.target.files)}
+      />
+      {problem ? <ErrorText>{problem}</ErrorText> : null}
+
       {items.length > 0 ? (
-        <section aria-labelledby="draft-heading" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <h3 id="draft-heading" className="text-title-md text-foreground">
-                Title and description
-              </h3>
-              {aiDrafted ? (
-                <p className="inline-flex items-center gap-1.5 text-label-md text-primary">
-                  <Sparkles aria-hidden="true" className="size-4" />
-                  AI draft - please review
-                </p>
-              ) : null}
+        <ul className="mt-3.5 grid grid-cols-2 gap-2.5 split:grid-cols-4">
+          {Array.from({ length: limits.max }, (_, i) => {
+            const item = items[i];
+            if (!item) {
+              return (
+                <li key={`empty-${i}`} className="aspect-square">
+                  <button
+                    type="button"
+                    aria-label="Add a photo"
+                    onClick={pick}
+                    className="grid size-full cursor-pointer place-items-center rounded-md border border-dashed border-border text-headline-lg font-normal text-muted-foreground/60"
+                  >
+                    <span aria-hidden="true">+</span>
+                  </button>
+                </li>
+              );
+            }
+            return (
+              <li
+                key={item.path}
+                className="relative aspect-square overflow-hidden rounded-md border border-border bg-surface-high"
+              >
+                {item.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- signed or blob URL
+                  <img src={item.url} alt={`Photo ${i + 1}`} className="block size-full object-cover" />
+                ) : null}
+                {i === 0 ? (
+                  <span className="absolute bottom-1.5 left-1.5 rounded-full bg-card px-2 py-0.5 text-label-sm font-semibold text-primary">
+                    Cover
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Make photo ${i + 1} the cover`}
+                    onClick={() => makeCover(i)}
+                    className="absolute bottom-1.5 left-1.5 cursor-pointer rounded-full bg-card/90 px-2 py-0.75 text-label-sm whitespace-nowrap text-foreground"
+                  >
+                    Make cover
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => setItems((cur) => cur.filter((_, j) => j !== i))}
+                  className="absolute top-1.5 right-1.5 grid size-8 cursor-pointer place-items-center rounded-full bg-foreground/70 text-white"
+                >
+                  <X aria-hidden="true" className="size-4.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {items.length > 0 ? (
+        <Card className="mt-4">
+          <section aria-labelledby="draft-heading" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 place-items-center rounded-sm bg-selected text-label-lg text-primary"
+                >
+                  ✦
+                </span>
+                <CardTitle id="draft-heading" className="mb-0">
+                  Your draft
+                </CardTitle>
+              </div>
+              <button
+                type="button"
+                className={ghostButton}
+                disabled={busy || drafting}
+                onClick={() => void draft(items.map((i) => i.path))}
+              >
+                {drafted ? "Write another draft" : "Write a draft"}
+              </button>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={drafting}
-              disabled={busy}
-              onClick={() => void draft(items.map((i) => i.path))}
-            >
-              <RefreshCw aria-hidden="true" />
-              {aiDrafted ? "Regenerate" : "Draft with AI"}
-            </Button>
-          </div>
-          {drafting ? (
-            <p className="flex items-center gap-2 text-body-md text-muted-foreground">
-              <Spinner label="Writing a draft" />
-              Writing a draft from your photos…
-            </p>
-          ) : null}
-          {aiProblem ? (
-            <p role="status" className="text-body-md text-muted-foreground">
-              {aiProblem}
-            </p>
-          ) : null}
-          <FormField label="Title" required>
-            {(c) => (
-              <Input
-                {...c}
-                value={title}
-                maxLength={100}
-                onChange={(e) => {
-                  edited.current = true;
-                  setTitle(e.target.value);
-                }}
-              />
-            )}
-          </FormField>
-          <FormField label="Description" optional>
-            {(c) => (
-              <Textarea
-                {...c}
-                rows={5}
-                value={description}
-                maxLength={4000}
-                onChange={(e) => {
-                  edited.current = true;
-                  setDescription(e.target.value);
-                }}
-              />
-            )}
-          </FormField>
-        </section>
+            {drafting ? (
+              <div className="flex items-center gap-3 pt-4 pb-1 text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="size-5 animate-spin rounded-full border-3 border-surface-high border-t-primary"
+                />
+                <span role="status">Looking at your photos…</span>
+              </div>
+            ) : aiProblem ? (
+              <Hint role="status" className="mt-2">
+                {aiProblem}
+              </Hint>
+            ) : aiDrafted ? (
+              <Hint className="mt-2">Written from your photos. Change anything that isn&apos;t right.</Hint>
+            ) : null}
+            <div className={drafting ? "hidden" : undefined}>
+              <Field label="Title" required aside={<Count n={title.length} max={TITLE_MAX} />}>
+                {(c) => (
+                  <Input
+                    {...c}
+                    value={title}
+                    maxLength={TITLE_MAX}
+                    onChange={(e) => {
+                      edited.current = true;
+                      setTitle(e.target.value);
+                    }}
+                  />
+                )}
+              </Field>
+              <Field label="Description" aside={<Count n={description.length} max={DESCRIPTION_MAX} />}>
+                {(c) => (
+                  <Textarea
+                    {...c}
+                    value={description}
+                    maxLength={DESCRIPTION_MAX}
+                    hideCount
+                    className="min-h-28 resize-y"
+                    onChange={(e) => {
+                      edited.current = true;
+                      setDescription(e.target.value);
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+          </section>
+        </Card>
       ) : null}
     </StepShell>
   );

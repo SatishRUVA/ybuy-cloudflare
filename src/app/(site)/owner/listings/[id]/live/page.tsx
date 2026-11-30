@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { PageContainer } from "@/components/layout/page-container";
 import { LiveScreen } from "@/components/owner/live-screen";
 import { getWizardConfig, loadOwnerBidding, loadWizard, todayFor } from "@/lib/api/owner-listings";
 import { signInUrl } from "@/lib/auth/redirect";
@@ -35,8 +34,6 @@ export default async function OwnerLivePage({
   if (data.status === "draft") redirect(`/owner/listings/${id}/edit`);
 
   return (
-    <PageContainer className="py-6 lg:py-10">
-      <LiveScreen data={data} config={config} today={todayFor(data.timezone)} auction={auction} celebrate={isNew === "1"} />
-    </PageContainer>
+    <LiveScreen data={data} config={config} today={todayFor(data.timezone)} auction={auction} celebrate={isNew === "1"} />
   );
 }

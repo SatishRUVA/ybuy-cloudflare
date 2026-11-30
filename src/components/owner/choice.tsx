@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 export type ChoiceOption<T extends string | number> = {
@@ -9,10 +10,25 @@ export type ChoiceOption<T extends string | number> = {
   disabled?: boolean;
 };
 
+const GROUP = {
+  segment: "inline-flex flex-wrap gap-1 rounded-md bg-surface-low p-1",
+  card: "mt-3 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5",
+  chip: "flex flex-wrap gap-2",
+  tile: "mt-3 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5",
+} as const;
+
+const ITEM = {
+  segment:
+    "min-h-11 rounded-sm px-4 py-2.5 text-label-lg font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-segment",
+  card: "relative rounded-md border border-border bg-card px-4 py-3.5 text-left aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:shadow-[inset_0_0_0_1px_var(--color-primary)]",
+  chip: "min-h-11 min-w-13 rounded-full border border-border bg-card px-3.5 py-2 text-label-lg font-medium text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+  tile: "flex min-h-19 flex-col justify-center gap-1.5 rounded-md border border-border bg-card px-3 py-3.5 text-left text-body-md font-semibold text-foreground aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:shadow-[inset_0_0_0_1px_var(--color-primary)]",
+} as const;
+
 /**
- * Pick one (or, with `multiple`, several) of a few options. Buttons with aria-pressed, so the
- * state is announced and never shown by colour alone (a check sits beside the selected label).
- * `variant="segment"` is a compact single row; `"card"` is a tile with a second line.
+ * Pick one (or, with `multiple`, several) of a few options, styled like the listing prototype:
+ * `segment` (`.seg`), `card` (`.opt`, with a check box when `multiple`), `chip` (`.chip`) and
+ * `tile` (`.tile`). Buttons with aria-pressed, so the state is announced.
  */
 export function Choice<T extends string | number>({
   label,
@@ -28,19 +44,12 @@ export function Choice<T extends string | number>({
   value: T | readonly T[] | null;
   onChange: (next: T) => void;
   multiple?: boolean;
-  variant?: "segment" | "card";
+  variant?: keyof typeof GROUP;
   className?: string;
 }) {
   const selected = (v: T) => (Array.isArray(value) ? (value as readonly T[]).includes(v) : value === v);
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        variant === "card" ? "grid gap-2 sm:grid-cols-3" : "flex flex-wrap gap-2",
-        className,
-      )}
-    >
+    <div role="group" aria-label={label} className={cn(GROUP[variant], className)}>
       {options.map((o) => {
         const on = selected(o.value);
         return (
@@ -50,22 +59,35 @@ export function Choice<T extends string | number>({
             aria-pressed={on}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
-            data-multiple={multiple || undefined}
             className={cn(
-              "flex min-h-11 flex-col items-start justify-center rounded-lg border-2 px-4 py-2 text-left transition-colors",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
-              on
-                ? "border-primary bg-selected text-selected-foreground"
-                : "border-border bg-card text-foreground hover:bg-surface-low",
+              "cursor-pointer transition-[background-color,border-color,box-shadow,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+              ITEM[variant],
+              variant === "card" && multiple && "pr-11",
             )}
           >
-            <span className="text-label-lg">
-              {on ? <span aria-hidden="true">✓ </span> : null}
-              {o.label}
-            </span>
-            {o.description ? (
-              <span className="text-body-sm text-muted-foreground">{o.description}</span>
-            ) : null}
+            {variant === "card" ? (
+              <>
+                <strong className="block text-label-lg text-foreground">{o.label}</strong>
+                {o.description ? (
+                  <small className="mt-0.5 block text-label-md leading-[1.125rem] font-normal text-muted-foreground">
+                    {o.description}
+                  </small>
+                ) : null}
+                {multiple ? (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute top-3.5 right-3.5 grid size-5 place-items-center rounded-[6px] border-2",
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-input/60 bg-card",
+                    )}
+                  >
+                    {on ? <Check strokeWidth={3} className="size-3.5" /> : null}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              o.label
+            )}
           </button>
         );
       })}
