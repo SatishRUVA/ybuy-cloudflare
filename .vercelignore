@@ -1,0 +1,15 @@
+node_modules
+.next
+.next-e2e
+.tmp
+.git
+.logs
+test-results
+playwright-report
+coverage
+design
+docs/screenshots
+Claude outputs
+e2e
+scripts/visual
+ybuy-list-item-prototype.html

@@ -349,6 +349,23 @@ describe("handoff", () => {
     ).toEqual([{ approx_area: "Dundee", approx_lat: "41.26", approx_lng: "-95.93" }]);
   });
 
+  it("keeps the ZIP location when the exact address has no coordinates", async () => {
+    const id = await draft();
+    await rpc(OWNER, "listing_save_pickup_address", {
+      target: id,
+      p_street: "1247 E Airport Fwy",
+      p_unit: "",
+      p_city: "Irving",
+      p_region: "TX",
+      p_zip: ZIP,
+      p_place_id: "ChIJ_test",
+    });
+    expect(await sql("select approx_lat, approx_lng from public.listings where id = $1", [id])).toEqual([
+      { approx_lat: "41.26", approx_lng: "-95.93" },
+    ]);
+    expect((await rpc(OWNER, "listing_publish", { target: id })).status).toBe("published");
+  });
+
   it("generates 2-hour windows idempotently and keeps reserved windows when hours change", async () => {
     const id = await published();
     const res = await rpc(OWNER, "listing_save_handoff", handoff(id, delivery()));

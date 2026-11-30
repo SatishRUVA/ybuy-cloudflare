@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Input } from "@/components/ui/input";
 import { Choice } from "@/components/owner/choice";
-import { BlockedCalendar, daysToRanges, rangesToDays } from "@/components/owner/blocked-calendar";
+import { BlockedCalendar, CalendarLegend, daysToRanges, rangesToDays } from "@/components/owner/blocked-calendar";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
+import { Card, CardTitle, ErrorText, Group, Hint, Summary } from "@/components/owner/wizard-ui";
 import {
   DAY_SETS,
   WEEKDAY_ORDER,
@@ -131,40 +132,37 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
       onSubmit={submit}
       why={why}
     >
-      <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4">
-        <section className="flex flex-col gap-2">
-          <h3 className="text-title-md text-foreground">Which days?</h3>
+      <Card>
+        <CardTitle>Which days?</CardTitle>
+        <Choice
+          label="Days of the week"
+          variant="card"
+          value={dayMode}
+          onChange={chooseMode}
+          options={[
+            { value: "all", label: "Any day", description: "Every day of the week" },
+            { value: "weekdays", label: "Weekdays", description: "Monday to Friday" },
+            { value: "weekends", label: "Weekends", description: "Saturday and Sunday" },
+            { value: "pick", label: "Let me choose", description: "Pick the days" },
+          ]}
+        />
+        {dayMode === "pick" ? (
           <Choice
-            label="Days of the week"
-            variant="card"
-            value={dayMode}
-            onChange={chooseMode}
-            options={[
-              { value: "all", label: "Any day", description: "Every day of the week" },
-              { value: "weekdays", label: "Weekdays", description: "Monday to Friday" },
-              { value: "weekends", label: "Weekends", description: "Saturday and Sunday" },
-              { value: "pick", label: "Let me choose", description: "Pick the days" },
-            ]}
+            multiple
+            variant="chip"
+            className="mt-3"
+            label="Pick the days"
+            value={weekdays}
+            onChange={(d: number) =>
+              setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()))
+            }
+            options={WEEKDAY_ORDER.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] ?? "" }))}
           />
-          {dayMode === "pick" ? (
-            <Choice
-              multiple
-              label="Pick the days"
-              value={weekdays}
-              onChange={(d: number) =>
-                setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()))
-              }
-              options={WEEKDAY_ORDER.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] ?? "", description: undefined }))}
-            />
-          ) : null}
-          {tried && weekdays.length === 0 ? (
-            <p role="alert" className="text-body-md text-destructive">Choose at least one day.</p>
-          ) : null}
-        </section>
+        ) : null}
+        {weekdays.length === 0 ? <ErrorText>Choose at least one day.</ErrorText> : null}
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-title-md text-foreground">When can rentals start?</h3>
-          <div className="flex flex-wrap items-center gap-3">
+        <Group label="When can rentals start?">
+          <div className="flex flex-wrap items-end gap-3">
             <Choice
               label="Start"
               value={from}
@@ -186,17 +184,12 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
               />
             ) : null}
           </div>
-          <p className="text-body-md text-muted-foreground">
-            Pick any date in the next {Math.round(rules.maxAdvanceDays / 30)} months.
-          </p>
-          {tried && from === "date" && !fromDate ? (
-            <p role="alert" className="text-body-md text-destructive">Choose a start date.</p>
-          ) : null}
-        </section>
+          <Hint>Pick any date in the next {Math.round(rules.maxAdvanceDays / 30)} months.</Hint>
+          {tried && from === "date" && !fromDate ? <ErrorText className="mt-0">Choose a start date.</ErrorText> : null}
+        </Group>
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-title-md text-foreground">How long should it stay open?</h3>
-          <div className="flex flex-wrap items-center gap-3">
+        <Group label="How long should it stay open?">
+          <div className="flex flex-wrap items-end gap-3">
             <Choice
               label="Length"
               value={life}
@@ -220,20 +213,19 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
               />
             ) : null}
           </div>
-          <p className="text-body-md text-muted-foreground">
+          <Hint>
             Open {fmt(win.opensOn)} – {fmt(win.closesOn)}, {win.days} day{win.days === 1 ? "" : "s"}. Renters can rent for up
             to {win.days} day{win.days === 1 ? "" : "s"}.
             {skipped.length > 0
               ? ` Your ${skipped.map((k) => (k === "weekly" ? "weekly" : `${config.pricing.monthlyMinDays}-day`)).join(" and ")} discount${skipped.length > 1 ? "s" : ""} won't apply.`
               : ""}
-          </p>
+          </Hint>
           {tried && problems.some((p) => /end date|stay open/.test(p)) ? (
-            <p role="alert" className="text-body-md text-destructive">{problems.find((p) => /end date|stay open/.test(p))}.</p>
+            <ErrorText className="mt-0">{problems.find((p) => /end date|stay open/.test(p))}.</ErrorText>
           ) : null}
-        </section>
+        </Group>
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-title-md text-foreground">How much notice do you need?</h3>
+        <Group label="How much notice do you need?">
           <Choice
             label="Notice"
             value={notice}
@@ -243,23 +235,25 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
               label: n === 0 ? "Same day" : `${n} day${n === 1 ? "" : "s"}`,
             }))}
           />
-          <p className="text-body-md text-muted-foreground">
+          <Hint>
             {notice === 0
               ? `Renters can book up to ${rules.sameDayMinLeadMinutes / 60} hours before pickup.`
               : `Renters need to book at least ${notice} day${notice === 1 ? "" : "s"} before pickup.`}
-          </p>
-        </section>
-      </div>
+          </Hint>
+        </Group>
+      </Card>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-        <h3 className="text-title-md text-foreground">Any days you&apos;re away?</h3>
-        <p className="text-body-md text-muted-foreground">Tap a day to block it. Tap again to open it.</p>
+      <Card>
+        <CardTitle>Any days you&apos;re away?</CardTitle>
+        <Hint>Tap a day to block it. Tap again to open it.</Hint>
         {data.locks.lockedRanges.length > 0 ? (
-          <Banner
-            tone="info"
-            title="Some dates are already taken"
-            description={`Booked dates can't be blocked: ${data.locks.lockedRanges.map(describe).join(", ")}.`}
-          />
+          <div className="mt-3">
+            <Banner
+              tone="info"
+              title="Some dates are already taken"
+              description={`Booked dates can't be blocked: ${data.locks.lockedRanges.map(describe).join(", ")}.`}
+            />
+          </div>
         ) : null}
         <BlockedCalendar
           days={blocked}
@@ -267,16 +261,12 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
           locked={locked}
           outside={(d) => !openDay(d)}
           initialDay={win.opensOn}
+          lastDay={win.closesOn}
         />
-        <p className="text-body-md text-muted-foreground">
-          Open · Blocked by you (striped) · Outside your schedule (greyed out)
-        </p>
-      </div>
+        <CalendarLegend />
+      </Card>
 
-      <p
-        aria-live="polite"
-        className="rounded-xl bg-selected px-4 py-3 text-body-md text-selected-foreground"
-      >
+      <Summary>
         {weekdays.length === 0 ? (
           "Choose at least one day so renters can book."
         ) : (
@@ -292,12 +282,8 @@ export function StepAvailability({ data, config, error, saving, save, back, prev
             When it closes, you can reopen it with one tap.
           </>
         )}
-      </p>
-      {serverError ? (
-        <p role="alert" className="text-body-md text-destructive">
-          {error?.message}
-        </p>
-      ) : null}
+      </Summary>
+      {serverError ? <ErrorText>{error?.message}</ErrorText> : null}
     </StepShell>
   );
 }

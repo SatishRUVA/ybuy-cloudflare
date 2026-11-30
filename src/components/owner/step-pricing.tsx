@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { SwitchField } from "@/components/ui/switch";
+import { NumberInput } from "@/components/ui/number-input";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
+import { Card, ErrorText, Field, Hint, SwitchRow } from "@/components/owner/wizard-ui";
 import { centsToDollars, dollarsToCents, percentToBps } from "@/components/owner/wizard-client";
 import { suggestedDailyCents } from "@/lib/listing/window";
-import { formatCents } from "@/lib/search/format";
+import { formatMoney } from "@/lib/search/format";
 
 const pct = (bps: number) => String(Math.round(bps / 100));
 
@@ -18,8 +16,8 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
   const { pricing: rules } = config;
   const suggested = suggestedDailyCents(data.itemValueCents, rules.suggestedRateBps, rules.suggestedRateMinCents);
   const maxPct = Math.floor(rules.maxDiscountBps / 100);
-  // Defaults that let owners continue: the suggested price and the suggested discounts.
-  const [rate, setRate] = useState(p ? centsToDollars(p.dailyRateCents) : suggested ? centsToDollars(suggested) : "");
+  // The suggestion is a hint with a "Use" button, never a pre-filled price: the owner chooses it.
+  const [rate, setRate] = useState(p ? centsToDollars(p.dailyRateCents) : "");
   const [quantity, setQuantity] = useState(String(p?.quantity ?? 1));
   const [discountsOn, setDiscountsOn] = useState(p ? p.weeklyDiscountBps > 0 || p.monthlyDiscountBps > 0 : true);
   const [weekly, setWeekly] = useState(p ? pct(p.weeklyDiscountBps) : String(Math.min(10, maxPct)));
@@ -71,98 +69,111 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
     const net = Math.round((full * (10_000 - off)) / 10_000);
     return (
       <tr key={days}>
-        <td className="py-1.5 pr-4 text-foreground">
+        <td className="border-t border-border py-2.5">
           {label}
-          {off ? <span className="ml-2 text-label-md text-primary">{off / 100}% off</span> : null}
+          {off ? <span className="ml-1.5 text-label-md text-primary">{off / 100}% off</span> : null}
         </td>
-        <td className="py-1.5 text-right text-foreground">
-          {off ? <s className="mr-2 text-muted-foreground">{formatCents(full)}</s> : null}
-          {formatCents(net)}
+        <td className="border-t border-border py-2.5 text-right font-semibold">
+          {off ? <s className="mr-1.5 text-label-md font-normal text-muted-foreground">{formatMoney(full)}</s> : null}
+          {formatMoney(net)}
         </td>
       </tr>
     );
   };
+  const discountError =
+    (tried ? problems.discounts : undefined) ??
+    (fieldError(error, ["invalid_discount", "discount_over_max", "monthly_below_weekly"]) ? error?.message : undefined);
 
   return (
     <StepShell
       title="Set your price"
-      description="Renters pay a service fee on top. You get the full amount you set."
+      description={`Charge per day. Renters can book from 1 to ${rules.maxRentalDays} days.`}
       error={error}
       saving={saving}
       onBack={back}
       onSubmit={submit}
       why={why}
     >
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Price per day ($)"
+      <Card>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field
+            label="Price per day"
             required
+            className="min-w-40 flex-1"
             error={(tried ? problems.rate : undefined) ?? fieldError(error, ["invalid_rate", "invalid_price"])}
           >
-            {(c) => <Input {...c} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />}
-          </FormField>
-          <FormField
+            {(c) => <NumberInput {...c} kind="money" prefix="$" value={rate} onValueChange={setRate} />}
+          </Field>
+          <Field
             label="How many do you have?"
             required
+            className="w-45"
             error={(tried ? problems.quantity : undefined) ?? fieldError(error, ["invalid_quantity", "locked_quantity"])}
           >
             {(c) => (
-              <Input
+              <NumberInput
                 {...c}
-                inputMode="numeric"
+                suffix={quantity === "1" ? "unit" : "units"}
+                maxLength={3}
                 value={quantity}
                 disabled={data.locks.quantityLocked}
-                onChange={(e) => setQuantity(e.target.value)}
+                onValueChange={setQuantity}
               />
             )}
-          </FormField>
+          </Field>
         </div>
         {suggested > 0 ? (
-          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-body-md text-foreground">
-            Items like yours usually rent for about <strong>{formatCents(suggested)}/day</strong>.
+          <p className="mt-3.5 flex flex-wrap items-center gap-2.5 rounded-md bg-selected px-3.5 py-2.5 text-body-md text-foreground">
+            <span>
+              Items like yours usually rent for about <strong>{formatMoney(suggested)}/day</strong>.
+            </span>
             {cents !== suggested ? (
-              <Button type="button" size="sm" variant="secondary" onClick={() => setRate(centsToDollars(suggested))}>
-                Use {formatCents(suggested)}
-              </Button>
+              <button
+                type="button"
+                className="min-h-9 cursor-pointer rounded-full bg-primary px-3.5 py-1.5 text-label-md text-primary-foreground"
+                onClick={() => setRate(centsToDollars(suggested))}
+              >
+                Use {formatMoney(suggested)}
+              </button>
             ) : null}
           </p>
         ) : null}
-      </div>
+      </Card>
 
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-        <SwitchField
+      <Card>
+        <SwitchRow
           label="Discounts for longer rentals"
           description="Longer bookings mean fewer handoffs for you."
           checked={discountsOn}
           onCheckedChange={setDiscountsOn}
         />
         {discountsOn ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label={`A week or longer (${rules.weeklyMinDays}+ days), % off`}>
-              {(c) => <Input {...c} inputMode="numeric" value={weekly} onChange={(e) => setWeekly(e.target.value)} />}
-            </FormField>
-            <FormField label={`A full month (${rules.monthlyMinDays} days), % off`}>
-              {(c) => <Input {...c} inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value)} />}
-            </FormField>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={`A week or longer (${rules.weeklyMinDays}+ days)`} className="min-w-38 flex-1">
+              {(c) => <NumberInput {...c} suffix="% off" maxLength={2} value={weekly} onValueChange={setWeekly} />}
+            </Field>
+            <Field label={`A full month (${rules.monthlyMinDays} days)`} className="min-w-38 flex-1">
+              {(c) => <NumberInput {...c} suffix="% off" maxLength={2} value={monthly} onValueChange={setMonthly} />}
+            </Field>
           </div>
         ) : null}
-        {(tried ? problems.discounts : undefined) ?? fieldError(error, ["invalid_discount", "discount_over_max", "monthly_below_weekly"]) ? (
-          <p role="alert" className="text-body-md text-destructive">
-            {(tried ? problems.discounts : undefined) ?? error?.message}
-          </p>
-        ) : null}
+        {discountError ? <ErrorText>{discountError}</ErrorText> : null}
         {cents ? (
-          <table aria-label="What a renter pays" className="w-full text-body-md">
-            <caption className="pb-1 text-left text-body-md text-muted-foreground">What a renter pays for 1 unit</caption>
+          <table aria-label="What a renter pays" className="mt-3 w-full border-collapse text-label-lg font-normal text-foreground">
             <tbody>
+              <tr>
+                <td colSpan={2} className="pt-1 pb-2.5 text-right text-body-md text-muted-foreground">
+                  What a renter pays for 1 unit
+                </td>
+              </tr>
               {example(1, "1 day")}
-              {example(rules.weeklyMinDays, `${rules.weeklyMinDays} days`)}
+              {example(rules.weeklyMinDays, rules.weeklyMinDays === 7 ? "1 week" : `${rules.weeklyMinDays} days`)}
               {example(rules.monthlyMinDays, `${rules.monthlyMinDays} days`)}
             </tbody>
           </table>
         ) : null}
-      </div>
+        <Hint className="mt-2">Renters pay a service fee on top. You get the full amount shown.</Hint>
+      </Card>
     </StepShell>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { WizardFooter } from "@/components/owner/step-shell";
+import { WizardFrame, previewFromData } from "@/components/owner/wizard-frame";
+import { Card, ErrorText, Field, Hint, More, StepHeading, rangeInput } from "@/components/owner/wizard-ui";
 import type { OwnerBidding } from "@/lib/api/owner-listings";
 import {
   errorMessage,
@@ -25,7 +25,6 @@ import {
 } from "@/lib/listing/bidding";
 import { addDaysIso, diffDays } from "@/lib/listing/window";
 import { formatMoney } from "@/lib/search/format";
-import { cn } from "@/lib/utils/cn";
 
 const day = (iso: string, long = false) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
@@ -139,206 +138,209 @@ export function BiddingView({
         ? "Same as your usual price, so you never earn less than a normal booking."
         : `Above your usual ${formatMoney(rate)}/day. Fewer people may bid.`;
 
+  const preview = { ...previewFromData(data, config, today), bidding: ok || locked };
+  const why = unavailable ?? (locked ? null : problem ? problem.replace(/\.$/, "") : null);
+
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <Link
-        href={`/owner/listings/${data.id}/live`}
-        className="inline-flex min-h-11 items-center self-start text-label-lg text-primary hover:underline"
-      >
-        Back
-      </Link>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-headline-md text-foreground">Open dates for bids</h1>
-        <p className="text-body-lg text-muted-foreground">
-          Good for busy dates like holidays. Renters offer a daily price, and the highest offer gets the dates. Your
-          other dates stay bookable as usual.
-        </p>
-      </header>
-
-      {unavailable ? <Banner tone="info" title="Bidding isn't available yet" description={unavailable} /> : null}
-      {locked ? (
-        <Banner
-          tone="info"
-          title="Bidding is open"
-          description={`It can't be changed while renters can bid, so every bid stays fair.${auction && auction.bidCount > 0 ? ` ${plural(auction.bidCount, "bid")} so far.` : ""}`}
+    <WizardFrame preview={preview} previewNote="Live now." config={config}>
+      <div className="animate-enter">
+        <StepHeading
+          title="Open dates for bids"
+          lede="Good for busy dates like holidays. Renters offer a daily price, and the highest offer gets the dates. Your other dates stay bookable as usual."
         />
-      ) : null}
-      {error ? <Banner tone="error" title={error.message} /> : null}
 
-      <fieldset
-        disabled={Boolean(unavailable) || locked || busy}
-        className="flex flex-col gap-6 rounded-xl border border-border bg-card p-4 sm:p-6"
-      >
-        <div className="flex flex-col gap-3">
-          <legend className="text-title-md text-foreground">Which dates?</legend>
-          {picks.length > 0 ? (
-            <div role="group" aria-label="Quick picks" className="flex flex-wrap gap-2">
-              {picks.map((p) => {
-                const on = start === p.start && end === p.end;
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setStart(p.start);
-                      setEnd(p.end);
-                    }}
-                    className={cn(
-                      "min-h-11 rounded-full border-2 px-4 text-label-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
-                      on ? "border-primary bg-selected text-selected-foreground" : "border-border hover:bg-surface-low",
-                    )}
-                  >
-                    {p.label}, from {day(p.start)}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <FormField label="First day">
-              {(c) => (
-                <Input
-                  {...c}
-                  type="date"
-                  value={start}
-                  min={earliest}
-                  max={listing.closesOn}
-                  onChange={(e) => setStart(e.target.value)}
-                />
-              )}
-            </FormField>
-            <FormField label="Return day">
-              {(c) => (
-                <Input
-                  {...c}
-                  type="date"
-                  value={end}
-                  min={start ? addDaysIso(start, 1) : earliest}
-                  max={start ? addDaysIso(start, limits.maxDays) : undefined}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              )}
-            </FormField>
-            {units > 1 ? (
-              <FormField label="Units">
-                {(c) => (
-                  <Select
-                    {...c}
-                    value={String(qty)}
-                    onValueChange={(v) => setQty(Number(v))}
-                    options={Array.from({ length: units }, (_, i) => ({
-                      value: String(i + 1),
-                      label: `${i + 1} of ${units}`,
-                    }))}
-                  />
-                )}
-              </FormField>
-            ) : null}
+        {unavailable ? (
+          <div className="mb-4">
+            <Banner tone="info" title="Bidding isn't available yet" description={unavailable} />
           </div>
-          {earliest > listing.opensOn || earliest > today ? (
-            <p className="text-body-md text-muted-foreground">
-              The earliest first day is {day(earliest, true)}. Bidding closes {cfg.closeBeforePickupHours} hours before
-              pickup, so dates need to be at least {cfg.minStartDays} days away to give renters time to bid.
-            </p>
-          ) : null}
-          {(tried || (start && end)) && problem ? (
-            <p role="alert" className="text-body-md text-destructive">
-              {problem}.
-            </p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-2 rounded-lg bg-surface-low p-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor="min-bid" className="text-label-lg text-foreground">
-              Lowest bid you&apos;ll accept
-            </label>
-            <b className="text-title-md text-foreground tabular-nums">{formatMoney(minBid)}/day</b>
+        ) : null}
+        {locked ? (
+          <div className="mb-4">
+            <Banner
+              tone="info"
+              title="Bidding is open"
+              description={`It can't be changed while renters can bid, so every bid stays fair.${auction && auction.bidCount > 0 ? ` ${plural(auction.bidCount, "bid")} so far.` : ""}`}
+            />
           </div>
-          <input
-            id="min-bid"
-            type="range"
-            min={floorCents}
-            max={capCents}
-            step={1}
-            value={minBid}
-            aria-valuetext={`${formatMoney(minBid)} per day`}
-            onChange={(e) => setMinBid(snap(Number(e.target.value), floorCents, capCents))}
-            className="w-full accent-primary"
-          />
-          <div className="flex justify-between text-body-sm text-muted-foreground">
-            <span>{formatMoney(floorCents)} lowest allowed</span>
-            <span>{formatMoney(capCents)} Book now</span>
+        ) : null}
+        {error ? (
+          <div className="mb-4">
+            <Banner tone="error" title={error.message} />
           </div>
-          <p className="text-body-md text-muted-foreground">{hint}</p>
-        </div>
-
-        {ok ? (
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Bidding facts">
-            {(
-              [
-                ["Dates", `${day(start)} – ${day(end)}, ${plural(days, "day")}`],
-                ["Bidding closes", day(closes, true)],
-                ["You get at least", formatMoney(minBid * days * qty)],
-                ["If someone books now", formatMoney(capCents * days * qty)],
-              ] as const
-            ).map(([k, v]) => (
-              <div key={k} className="flex flex-col gap-0.5 rounded-lg border border-border p-3">
-                <dt className="text-label-md text-muted-foreground">{k}</dt>
-                <dd className="text-label-lg text-foreground">{v}</dd>
-              </div>
-            ))}
-          </dl>
         ) : null}
 
-        <section aria-label="What renters see" className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-4">
-          <p className="text-label-md text-muted-foreground">What renters see</p>
-          {ok ? (
-            <>
-              <p className="text-label-lg text-foreground">
-                Open for bids: {day(start)} – {day(end)}
-              </p>
-              <p className="text-body-md text-muted-foreground">
-                Bids start at {formatMoney(minBid)}/day. Bidding closes {day(closes)}.
-              </p>
-            </>
-          ) : (
-            <p className="text-body-md text-muted-foreground">Choose dates to see this.</p>
-          )}
-          <div className="flex flex-wrap gap-2" aria-hidden="true">
-            <span className="rounded-full bg-primary px-4 py-2 text-label-lg text-primary-foreground">Place a bid</span>
-            <span className="rounded-full border border-border px-4 py-2 text-label-lg text-foreground">
-              Book now, {formatMoney(capCents)}/day
-            </span>
-          </div>
-        </section>
+        <Card>
+          <fieldset disabled={Boolean(unavailable) || locked || busy} className="m-0 min-w-0 border-0 p-0">
+            <legend className="text-label-lg text-foreground">Which dates?</legend>
+            {picks.length > 0 ? (
+              <div role="group" aria-label="Quick picks" className="mt-1.5 flex flex-wrap gap-2">
+                {picks.map((p) => {
+                  const on = start === p.start && end === p.end;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setStart(p.start);
+                        setEnd(p.end);
+                      }}
+                      className="min-h-11 cursor-pointer rounded-full border border-border bg-card px-3.5 py-2 text-label-lg font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    >
+                      {p.label}, from {day(p.start)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="First day" className="mt-2">
+                {(c) => (
+                  <Input
+                    {...c}
+                    type="date"
+                    value={start}
+                    min={earliest}
+                    max={listing.closesOn}
+                    onChange={(e) => setStart(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label="Return day" className="mt-2">
+                {(c) => (
+                  <Input
+                    {...c}
+                    type="date"
+                    value={end}
+                    min={start ? addDaysIso(start, 1) : earliest}
+                    max={start ? addDaysIso(start, limits.maxDays) : undefined}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                )}
+              </Field>
+              {units > 1 ? (
+                <Field label="Units" className="mt-2">
+                  {(c) => (
+                    <Select
+                      {...c}
+                      value={String(qty)}
+                      onValueChange={(v) => setQty(Number(v))}
+                      options={Array.from({ length: units }, (_, i) => ({
+                        value: String(i + 1),
+                        label: `${i + 1} of ${units}`,
+                      }))}
+                    />
+                  )}
+                </Field>
+              ) : null}
+            </div>
+            {earliest > listing.opensOn || earliest > today ? (
+              <Hint className="mt-2">
+                The earliest first day is {day(earliest, true)}. Bidding closes {cfg.closeBeforePickupHours} hours before
+                pickup, so dates need to be at least {cfg.minStartDays} days away to give renters time to bid.
+              </Hint>
+            ) : null}
+            {(tried || (start && end)) && problem ? <ErrorText>{problem}.</ErrorText> : null}
 
-        <details className="rounded-lg border border-border px-4 py-3">
-          <summary className="cursor-pointer text-label-lg text-foreground">How bidding works</summary>
-          <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-body-md text-muted-foreground">
-            <li>Bids are a price per day. Each new bid must beat the last by at least {formatMoney(cfg.incrementCents)}.</li>
-            <li>
-              A bid in the last {duration(cfg.antiSnipeWindowSeconds)} adds {duration(cfg.antiSnipeExtensionSeconds)}{" "}
-              more, so nobody wins by sniping.
-            </li>
-            <li>
-              Bidding closes {cfg.closeBeforePickupHours} hours before the first day. The highest bid wins and has{" "}
-              {duration(cfg.paymentMinutes * 60)} to pay.
-            </li>
-            <li>Anyone can skip bidding and book right away at the &quot;Book now&quot; price.</li>
-            <li>If no one bids, the dates open for normal booking at your daily price.</li>
-            <li>Bid dates are pickup only, so delivery isn&apos;t offered on them.</li>
-          </ol>
-        </details>
-      </fieldset>
+            <div className="mt-4 rounded-md bg-surface-low p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <label htmlFor="min-bid" className="text-label-lg text-foreground">
+                  Lowest bid you&apos;ll accept
+                </label>
+                <b className="text-price-lg text-foreground tabular-nums">{formatMoney(minBid)}/day</b>
+              </div>
+              <input
+                id="min-bid"
+                type="range"
+                min={floorCents}
+                max={capCents}
+                step={1}
+                value={minBid}
+                aria-valuetext={`${formatMoney(minBid)} per day`}
+                onChange={(e) => setMinBid(snap(Number(e.target.value), floorCents, capCents))}
+                className={rangeInput}
+              />
+              <div className="flex justify-between text-label-md font-normal text-muted-foreground">
+                <span>{formatMoney(floorCents)} lowest allowed</span>
+                <span>{formatMoney(capCents)} Book now</span>
+              </div>
+              <Hint className="mt-1.5">{hint}</Hint>
+            </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={open} loading={busy} disabled={Boolean(unavailable) || locked}>
-          Open for bids
-        </Button>
-        {unavailable ? <span className="text-body-md text-muted-foreground">{unavailable}</span> : null}
+            {ok ? (
+              <dl className="mt-3.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5" aria-label="Bidding facts">
+                {(
+                  [
+                    ["Dates", `${day(start)} – ${day(end)}, ${plural(days, "day")}`],
+                    ["Bidding closes", day(closes, true)],
+                    ["You get at least", formatMoney(minBid * days * qty)],
+                    ["If someone books now", formatMoney(capCents * days * qty)],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k} className="rounded-md border border-border bg-card px-3.5 py-3">
+                    <dt className="text-label-md font-normal text-muted-foreground">{k}</dt>
+                    <dd className="m-0 text-title-md text-foreground">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+
+            <section
+              aria-label="What renters see"
+              className="mt-3.5 rounded-md border border-dashed border-input/50 bg-card px-4 py-3.5"
+            >
+              <p className="mb-1.5 text-label-md font-normal text-muted-foreground">What renters see</p>
+              {ok ? (
+                <>
+                  <p className="font-semibold text-foreground">
+                    Open for bids: {day(start)} – {day(end)}
+                  </p>
+                  <Hint>
+                    Bids start at {formatMoney(minBid)}/day. Bidding closes {day(closes)}.
+                  </Hint>
+                </>
+              ) : (
+                <Hint>Choose dates to see this.</Hint>
+              )}
+              <div aria-hidden="true">
+                <span className="mt-2.5 mr-1.5 inline-block rounded-full bg-warning-foreground px-3.5 py-2 text-body-md font-semibold text-white">
+                  Place a bid
+                </span>
+                <span className="mt-2.5 inline-block rounded-full border border-border px-3.5 py-2 text-body-md font-semibold text-foreground">
+                  Book now, {formatMoney(capCents)}/day
+                </span>
+              </div>
+            </section>
+
+            <More summary="How bidding works">
+              <ol className="mt-3 list-decimal pl-5 text-body-md leading-[1.375rem] text-muted-foreground">
+                <li>Bids are a price per day. Each new bid must beat the last by at least {formatMoney(cfg.incrementCents)}.</li>
+                <li>
+                  A bid in the last {duration(cfg.antiSnipeWindowSeconds)} adds {duration(cfg.antiSnipeExtensionSeconds)}{" "}
+                  more, so nobody wins by sniping.
+                </li>
+                <li>
+                  Bidding closes {cfg.closeBeforePickupHours} hours before the first day. The highest bid wins and has{" "}
+                  {duration(cfg.paymentMinutes * 60)} to pay.
+                </li>
+                <li>Anyone can skip bidding and book right away at the &quot;Book now&quot; price.</li>
+                <li>If no one bids, the dates open for normal booking at your daily price.</li>
+                <li>Bid dates are pickup only, so delivery isn&apos;t offered on them.</li>
+              </ol>
+            </More>
+          </fieldset>
+        </Card>
       </div>
-    </div>
+
+      <WizardFooter
+        onBack={() => router.push(`/owner/listings/${data.id}/live`)}
+        backLabel="Not now"
+        why={why}
+        continueLabel="Open for bids"
+        busy={busy}
+        continueDisabled={Boolean(unavailable) || locked}
+        onContinue={open}
+      />
+    </WizardFrame>
   );
 }

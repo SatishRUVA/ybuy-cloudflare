@@ -1,17 +1,77 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
+import { Spinner } from "@/components/ui/spinner";
+import { StepHeading, pillButton } from "@/components/owner/wizard-ui";
 import type {
   SaveStepId,
   StepError,
   WizardConfig,
   WizardData,
 } from "@/lib/api/schemas/owner-listing";
+import { cn } from "@/lib/utils/cn";
 
 /**
- * One wizard step: heading, fields, and Back / Save & continue (sticky below lg). The server's
- * rejection shows in a banner; field-level messages come from `fieldError`.
+ * The prototype's fixed footer (`.foot`): Back, the reason Continue can't go on yet, Continue.
+ * Continue stays pressable while a reason shows (aria-disabled), so a press can reveal the inline errors.
+ */
+export function WizardFooter({
+  onBack,
+  backLabel = "Back",
+  why,
+  continueLabel,
+  busy,
+  submit = false,
+  onContinue,
+  continueDisabled,
+}: {
+  /** Leave out on the first step: the Back button keeps its space but is hidden. */
+  onBack?: () => void;
+  backLabel?: string;
+  why?: string | null;
+  continueLabel: string;
+  busy: boolean;
+  /** Continue submits the surrounding form. */
+  submit?: boolean;
+  onContinue?: () => void;
+  /** Truly unavailable (not just incomplete), e.g. bidding on an open auction. */
+  continueDisabled?: boolean;
+}) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card">
+      <div className="mx-auto flex max-w-wizard items-center gap-3 px-4 pt-3 pb-safe-3">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={busy}
+          className={cn(pillButton(), !onBack && "invisible")}
+          aria-hidden={onBack ? undefined : true}
+          tabIndex={onBack ? undefined : -1}
+        >
+          {backLabel}
+        </button>
+        <span aria-live="polite" className="hidden flex-1 text-right text-body-md text-muted-foreground split:block">
+          {why}
+        </span>
+        <button
+          type={submit ? "submit" : "button"}
+          onClick={onContinue}
+          disabled={busy || continueDisabled}
+          aria-disabled={why ? true : undefined}
+          aria-busy={busy || undefined}
+          className={cn(pillButton(true), "relative ml-auto")}
+        >
+          {busy ? <Spinner label="Saving" className="absolute inset-0 items-center justify-center" /> : null}
+          <span className={busy ? "opacity-0" : undefined}>{continueLabel}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One wizard step: heading, fields, and the fixed footer. The server's rejection shows in a banner;
+ * field-level messages come from `fieldError`.
  */
 export function StepShell({
   title,
@@ -25,7 +85,7 @@ export function StepShell({
   children,
 }: {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   error: StepError | null;
   saving: boolean;
   onBack?: () => void;
@@ -43,43 +103,16 @@ export function StepShell({
         e.preventDefault();
         onSubmit();
       }}
-      className="flex flex-col gap-6"
+      className="animate-enter"
     >
-      <header className="flex flex-col gap-1">
-        <h2 id="step-title" tabIndex={-1} className="text-headline-sm text-foreground">
-          {title}
-        </h2>
-        {description ? <p className="text-body-md text-muted-foreground">{description}</p> : null}
-      </header>
+      <StepHeading title={title} lede={description} />
       {error ? (
-        <Banner tone="error" title={error.message} />
+        <div className="mb-4">
+          <Banner tone="error" title={error.message} />
+        </div>
       ) : null}
       {children}
-      {why ? (
-        <p aria-live="polite" className="text-body-md text-muted-foreground sm:hidden">
-          {why}
-        </p>
-      ) : null}
-      <div className="fixed inset-x-0 bottom-0 z-40 flex gap-3 border-t border-border bg-card px-4 pt-3 pb-safe-3 shadow-sheet lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-        {onBack ? (
-          <Button type="button" variant="secondary" onClick={onBack} disabled={saving}>
-            Back
-          </Button>
-        ) : null}
-        <p aria-live="polite" className="hidden min-w-0 flex-1 self-center text-body-md text-muted-foreground sm:block">
-          {why}
-        </p>
-        {/* Stays pressable while something is missing, so a Continue attempt can show the inline errors. */}
-        <Button
-          type="submit"
-          loading={saving}
-          aria-disabled={why ? true : undefined}
-          className="flex-1 sm:flex-none aria-disabled:pointer-events-auto"
-        >
-          {continueLabel}
-        </Button>
-      </div>
-      <div aria-hidden="true" className="h-20 lg:hidden" />
+      <WizardFooter onBack={onBack} why={why} continueLabel={continueLabel} busy={saving} submit />
     </form>
   );
 }

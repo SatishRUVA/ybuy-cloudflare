@@ -55,10 +55,13 @@ export async function mockState(request: APIRequestContext) {
 /** Wait until the client has hydrated and the session-aware header has resolved. */
 export async function waitForHeader(page: Page) {
   const banner = page.getByRole("banner");
+  // Listing wizard, live and bidding screens replace the site header with their own bar.
+  const wizardBar = page.locator("[data-wizard-frame] header");
   await expect(
     banner
       .getByRole("link", { name: "Sign in" })
-      .or(banner.getByRole("button", { name: /Account menu/ })),
+      .or(banner.getByRole("button", { name: /Account menu/ }))
+      .or(wizardBar.getByRole("link", { name: "YBuy" })),
   ).toBeVisible();
 }
 

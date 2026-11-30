@@ -14,9 +14,14 @@ async function post(path: string): Promise<{ url?: string; message?: string }> {
 export function PayoutSetupButton({
   label,
   variant = "primary",
+  compact = false,
+  className,
 }: {
   label: string;
   variant?: "primary" | "secondary";
+  /** Just the button (the card around it explains payouts). */
+  compact?: boolean;
+  className?: string;
 }) {
   const start = useMutation({
     mutationFn: async () => {
@@ -28,11 +33,13 @@ export function PayoutSetupButton({
   });
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body-md text-muted-foreground">
-        To get paid we verify your identity with Stripe. It takes about 3 minutes, and we have already
-        filled in what we know.
-      </p>
-      <Button variant={variant} loading={start.isPending} onClick={() => start.mutate()}>
+      {compact ? null : (
+        <p className="text-body-md text-muted-foreground">
+          To get paid we verify your identity with Stripe. It takes about 3 minutes, and we have already
+          filled in what we know.
+        </p>
+      )}
+      <Button variant={variant} loading={start.isPending} onClick={() => start.mutate()} className={className}>
         {label}
       </Button>
       {start.isError ? (

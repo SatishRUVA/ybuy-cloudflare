@@ -18,9 +18,10 @@ export function MobileBottomNav() {
   const items = withModeHome(bottomNav, viewer?.status === "signed-in" ? viewer.mode : null);
   return (
     <>
-      <div aria-hidden="true" className="h-16 lg:hidden" />
+      <div aria-hidden="true" data-mobile-nav className="h-16 lg:hidden" />
       <nav
         aria-label="Mobile"
+        data-mobile-nav
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-safe lg:hidden"
       >
         <ul className="mx-auto flex h-16 max-w-lg items-stretch justify-around px-2">

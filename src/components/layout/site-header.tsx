@@ -15,7 +15,7 @@ export function SiteHeader({ devSlot }: { devSlot?: React.ReactNode } = {}) {
   useRealtimeUnread(signedIn?.user.id ?? null);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">
+    <header data-site-header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 w-full max-w-page items-center justify-between gap-3 px-4 lg:px-8">
         <Logo />
         <PrimaryNav unreadMessages={signedIn?.unread.messages ?? 0} mode={signedIn?.mode ?? null} />

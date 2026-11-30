@@ -9,8 +9,12 @@ export function Textarea({
   className,
   rows = 4,
   onChange,
+  hideCount = false,
   ...props
-}: ComponentPropsWithRef<"textarea">) {
+}: ComponentPropsWithRef<"textarea"> & {
+  /** The caller shows its own "n/max" count. */
+  hideCount?: boolean;
+}) {
   const [length, setLength] = useState(String(props.value ?? props.defaultValue ?? "").length);
   const area = (
     <textarea
@@ -23,7 +27,7 @@ export function Textarea({
       }}
     />
   );
-  if (!props.maxLength) return area;
+  if (!props.maxLength || hideCount) return area;
   const shown = typeof props.value === "string" ? props.value.length : length;
   return (
     <div className="w-full">

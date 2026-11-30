@@ -1,45 +1,63 @@
 "use client";
 
-import { CircleCheck, Clock, Gavel, Landmark, ListPlus } from "lucide-react";
+import { CreditCard, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { Confetti } from "@/components/owner/confetti";
 import { PayoutSetupButton } from "@/components/owner/payout-setup";
-import { Button } from "@/components/ui/button";
-import { StatusPill } from "@/components/ui/status-pill";
+import { WizardFrame, previewFromData } from "@/components/owner/wizard-frame";
+import { Card, CardTitle, Hint, StepHeading, linkButton, pillButton } from "@/components/owner/wizard-ui";
 import type { OwnerBidding } from "@/lib/api/owner-listings";
 import type { WizardConfig, WizardData } from "@/lib/api/schemas/owner-listing";
-import { biddingUnavailableReason } from "@/lib/listing/bidding";
+import { bidClosesOn, biddingUnavailableReason } from "@/lib/listing/bidding";
 import { formatMoney } from "@/lib/search/format";
+import { cn } from "@/lib/utils/cn";
 
-const day = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const day = (iso: string, long = false) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
+    ...(long ? { weekday: "short" as const } : {}),
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
+/** `.card.next`: icon, title and text, and the action on the right (below on phones). */
 function Next({
   icon: Icon,
   title,
+  highlight = false,
   children,
   action,
 }: {
-  icon: typeof Gavel;
+  icon: typeof TrendingUp;
   title: string;
+  /** Bidding is open: the card turns amber. */
+  highlight?: boolean;
   children: React.ReactNode;
   action: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
+    <Card
+      className={cn(
+        "grid grid-cols-[auto_1fr] items-center gap-4 split:grid-cols-[auto_1fr_auto]",
+        highlight && "border-warning bg-warning-container",
+      )}
+    >
       <span
         aria-hidden="true"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-selected text-primary"
+        className={cn(
+          "grid size-11 place-items-center rounded-md",
+          highlight ? "bg-card text-warning" : "bg-selected text-primary",
+        )}
       >
-        <Icon className="size-5" />
+        <Icon className="size-5.5" />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3 className="text-title-md text-foreground">{title}</h3>
-        <div className="text-body-md text-muted-foreground">{children}</div>
+      <div className="min-w-0">
+        <CardTitle className="mb-0">{title}</CardTitle>
+        <Hint>{children}</Hint>
       </div>
-      <div className="sm:shrink-0">{action}</div>
-    </section>
+      <div className="col-span-full split:col-span-1 [&_a]:w-full [&_button]:w-full split:[&_a]:w-auto split:[&_button]:w-auto">{action}</div>
+    </Card>
   );
 }
 
@@ -101,72 +119,88 @@ export function LiveScreen({
     : live && w
       ? `Renters can now find "${data.title}" and book it for ${day(w.opensOn)} – ${day(w.closesOn)}. We'll remind you before it closes so you can reopen it with one tap.`
       : "Open it again from your dashboard when you're ready.";
+  const preview = { ...previewFromData(data, config, today), bidding: auction !== null };
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
+    <WizardFrame
+      preview={preview}
+      previewNote={review ? "Goes live after review." : live ? "Live now." : "Not live."}
+      config={config}
+    >
       {celebrate && live ? <Confetti /> : null}
-      <header className="flex flex-col items-start gap-3">
-        <StatusPill tone={review ? "warning" : "success"} icon={review ? Clock : CircleCheck}>
+      <div className="animate-enter">
+        <span
+          className={cn(
+            "mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-body-md font-semibold",
+            review ? "bg-warning-container text-warning-foreground" : "bg-selected text-primary",
+          )}
+        >
+          <i
+            aria-hidden="true"
+            className={cn(
+              "size-2 rounded-full",
+              review
+                ? "bg-warning shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-warning)_18%,transparent)]"
+                : "bg-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-primary)_18%,transparent)]",
+            )}
+          />
           {review ? "In review" : live ? "Live" : "Not live"}
-        </StatusPill>
-        <h1 id="step-title" tabIndex={-1} className="text-headline-md text-foreground">
-          {heading}
-        </h1>
-        <p className="text-body-lg text-muted-foreground">{lede}</p>
-      </header>
+        </span>
+        <StepHeading title={heading} lede={lede} />
 
-      <h2 className="text-title-lg text-foreground">What&apos;s next</h2>
-      <div className="flex flex-col gap-3">
+        <CardTitle className="mt-2 mb-3">What&apos;s next</CardTitle>
         <Next
-          icon={Gavel}
+          icon={TrendingUp}
+          highlight={auction !== null}
           title={auction ? `Open for bids: ${day(auction.startDate)} – ${day(auction.endDate)}` : "Busy dates coming up?"}
           action={
             auction ? (
-              <Button asChild variant="secondary">
-                <Link href={`/owner/listings/${data.id}/bidding`}>See details</Link>
-              </Button>
+              <Link href={`/owner/listings/${data.id}/bidding`} className={pillButton()}>
+                See details
+              </Link>
             ) : bidBlock || !live ? (
-              <Button disabled>Open dates for bids</Button>
+              <button type="button" disabled className={pillButton(true)}>
+                Open dates for bids
+              </button>
             ) : (
-              <Button asChild>
-                <Link href={`/owner/listings/${data.id}/bidding`}>Open dates for bids</Link>
-              </Button>
+              <Link href={`/owner/listings/${data.id}/bidding`} className={pillButton(true)}>
+                Open dates for bids
+              </Link>
             )
           }
         >
           {auction
-            ? `Bids start at ${formatMoney(auction.startingPriceCents)}/day.`
+            ? `Bids start at ${formatMoney(auction.startingPriceCents)}/day. Bidding closes ${day(bidClosesOn(auction.startDate), true)}.`
             : review
               ? "Once your listing is live, you can let renters bid on dates like holidays."
               : (bidBlock ??
                 "Let renters bid on dates like holidays or long weekends. The highest daily offer wins, and never below the lowest price you set.")}
         </Next>
         {!payoutsReady ? (
-          <Next icon={Landmark} title="Set up payouts" action={null}>
-            <span className="block pb-3">
-              Add your bank details so your earnings reach you. Takes about 5 minutes. You can also do it after your
-              first booking.
-            </span>
-            <PayoutSetupButton label="Set up payouts" variant="secondary" />
+          <Next
+            icon={CreditCard}
+            title="Set up payouts"
+            action={<PayoutSetupButton compact label="Set up payouts" variant="secondary" className={pillButton()} />}
+          >
+            Add your bank details so your earnings reach you. Takes about 5 minutes. You can also do it after your first
+            booking.
           </Next>
         ) : null}
-      </div>
 
-      <div className="flex flex-wrap gap-2">
-        {live ? (
-          <Button asChild variant="link">
-            <Link href={`/listings/${data.id}`}>View your listing</Link>
-          </Button>
-        ) : null}
-        <Button asChild variant="link">
-          <Link href="/owner/listings/new">
-            <ListPlus aria-hidden="true" /> List another item
+        <div className="flex flex-wrap gap-1">
+          {live ? (
+            <Link href={`/listings/${data.id}`} className={linkButton}>
+              View your listing
+            </Link>
+          ) : null}
+          <Link href="/owner/listings/new" className={linkButton}>
+            List another item
           </Link>
-        </Button>
-        <Button asChild variant="link">
-          <Link href="/owner">Go to your dashboard</Link>
-        </Button>
+          <Link href="/owner" className={linkButton}>
+            Go to your dashboard
+          </Link>
+        </div>
       </div>
-    </div>
+    </WizardFrame>
   );
 }

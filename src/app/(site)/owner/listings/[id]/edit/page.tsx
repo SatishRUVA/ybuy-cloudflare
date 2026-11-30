@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { PageContainer } from "@/components/layout/page-container";
 import { WizardView } from "@/components/owner/wizard-view";
 import { getWizardConfig, loadWizard } from "@/lib/api/owner-listings";
 import { WIZARD_STEPS, type WizardStepId } from "@/lib/api/schemas/owner-listing";
@@ -34,13 +33,11 @@ export default async function EditListingPage({
     : (WIZARD_STEPS[Math.min(Math.max(data.wizardStep, 1), WIZARD_STEPS.length) - 1] ?? "photos");
 
   return (
-    <PageContainer className="py-6 lg:py-10">
-      <WizardView
-        data={data}
-        config={config}
-        initialStep={initial}
-        connectResult={connect === "complete" || connect === "pending" ? connect : null}
-      />
-    </PageContainer>
+    <WizardView
+      data={data}
+      config={config}
+      initialStep={initial}
+      connectResult={connect === "complete" || connect === "pending" ? connect : null}
+    />
   );
 }

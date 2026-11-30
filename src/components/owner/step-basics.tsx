@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Choice } from "@/components/owner/choice";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
+import { Card, CardTitle, ErrorText, Field, Hint } from "@/components/owner/wizard-ui";
 import { centsToDollars, dollarsToCents, takeCarriedText } from "@/components/owner/wizard-client";
 
 /** Step 2: category and item value. Title and description live on the Photos step (AI draft) and are saved here with them. */
@@ -52,58 +52,57 @@ export function StepBasics({ data, config, error, saving, save, back, preview }:
 
   return (
     <StepShell
-      title="About your item"
-      description="Pick a category and tell us roughly what it's worth."
+      title="A couple of details"
+      description="These help renters find your item and keep it protected."
       error={error}
       saving={saving}
       onBack={back}
       onSubmit={submit}
       why={why}
     >
-      {tried && problems.title ? (
-        <p role="alert" className="text-body-md text-destructive">
-          {problems.title}
-        </p>
-      ) : null}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-title-md text-foreground">Category</h3>
+      {tried && problems.title ? <ErrorText className="mb-4">{problems.title}</ErrorText> : null}
+      <Card>
+        <CardTitle>What kind of item is it?</CardTitle>
+        <Hint>Pick the closest match.</Hint>
         <Choice
-          variant="card"
+          variant="tile"
           label="Category"
           value={categoryId}
           onChange={setCategoryId}
           options={config.categories.map((cat) => ({ value: cat.id, label: cat.name }))}
         />
         {(tried ? problems.category : undefined) ?? fieldError(error, ["invalid_category"]) ? (
-          <p role="alert" className="text-body-md text-destructive">
-            {(tried ? problems.category : undefined) ?? error?.message}
-          </p>
+          <ErrorText>{(tried ? problems.category : undefined) ?? error?.message}</ErrorText>
         ) : null}
-      </div>
-      <FormField
-        label="What's it worth? ($)"
-        required
-        hint="Renters don't see this."
-        error={
-          (tried ? problems.value : undefined) ??
-          fieldError(error, ["invalid_value", "value_too_high", "locked_item_value"])
-        }
-      >
-        {(c) => (
-          <Input
-            {...c}
-            inputMode="decimal"
-            value={value}
-            disabled={data.locks.itemValueLocked}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        )}
-      </FormField>
-      {data.locks.itemValueLocked ? (
-        <p className="text-body-md text-muted-foreground">
-          The value is locked while this listing has upcoming bookings.
-        </p>
-      ) : null}
+      </Card>
+      <Card>
+        <Field
+          className="mt-0 [&>div:last-of-type]:max-w-60"
+          hintAbove
+          label={<span className="text-title-lg tracking-normal">What&apos;s it worth today?</span>}
+          hint={
+            data.locks.itemValueLocked
+              ? "The value is locked while this listing has upcoming bookings."
+              : "Roughly what it would cost to replace. Renters don't see this."
+          }
+          required
+          error={
+            (tried ? problems.value : undefined) ??
+            fieldError(error, ["invalid_value", "value_too_high", "locked_item_value"])
+          }
+        >
+          {(c) => (
+            <NumberInput
+              {...c}
+              kind="money"
+              prefix="$"
+              value={value}
+              disabled={data.locks.itemValueLocked}
+              onValueChange={setValue}
+            />
+          )}
+        </Field>
+      </Card>
     </StepShell>
   );
 }

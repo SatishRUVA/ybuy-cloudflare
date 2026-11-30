@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -244,15 +244,11 @@ export function BookingCard(props: BookingCardProps) {
         error={quantityError}
       >
         {(control) => (
-          <Input
+          <NumberInput
             {...control}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={totalUnits}
-            step={1}
+            maxLength={3}
             value={quantityText}
-            onChange={(e) => setQuantityText(e.target.value)}
+            onValueChange={setQuantityText}
           />
         )}
       </FormField>

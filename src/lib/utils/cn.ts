@@ -25,7 +25,7 @@ const twMerge = extendTailwindMerge({
           ],
         },
       ],
-      shadow: [{ shadow: ["card", "raised", "sheet"] }],
+      shadow: [{ shadow: ["card", "raised", "sheet", "segment", "preview", "thumb", "bottom-sheet"] }],
     },
   },
 });

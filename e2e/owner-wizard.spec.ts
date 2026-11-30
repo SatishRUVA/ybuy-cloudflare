@@ -62,7 +62,7 @@ test("$2,000 item goes to review instead of live", async ({ page, request }) => 
 test("$6,000 item is refused on the item step, without showing the tiers", async ({ page, request }) => {
   await openAs(page, request, { payouts: true }, "basics");
   await expect(page.getByText(/$1,000|$5,000|and up/)).toHaveCount(0);
-  await page.getByLabel("What's it worth? ($)").fill("6000");
+  await page.getByLabel("What's it worth today?").fill("6000");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("This item's value is above what we can list right now.").first()).toBeVisible();
   await expect(page).toHaveURL(/step=basics/, { timeout: 15_000 });
@@ -104,7 +104,7 @@ test("edit locks are shown on a listing with upcoming bookings", async ({ page, 
     page.getByRole("status").filter({ hasText: "This listing has upcoming bookings" }),
   ).toBeVisible();
   await expect(page.getByText(/Locked so existing bookings stay valid: .*item value/)).toBeVisible();
-  await expect(page.getByLabel("What's it worth? ($)")).toBeDisabled();
+  await expect(page.getByLabel("What's it worth today?")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Archive listing" })).toBeDisabled();
   await expect(
     page.getByText("You can't archive this listing while it has upcoming bookings."),
@@ -192,18 +192,18 @@ const photo = (name: string) => ({ name, mimeType: "image/png", buffer: solidPng
 
 test("photos come first and the AI drafts the title and description", async ({ page, request }) => {
   await openAs(page, request, { complete: false, payouts: true, title: "" }, "photos");
-  await expect(page.getByRole("heading", { name: "Add photos" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start with photos" })).toBeVisible();
   await expect(page.getByLabel("Title", { exact: true })).toHaveCount(0);
   await page.locator("#photo-input").setInputFiles(photo("drill.png"));
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Cordless drill with case");
   await expect(page.getByLabel(/^Description/)).toHaveValue(/cordless drill shown with its battery/);
-  await expect(page.getByText("AI draft - please review")).toBeVisible();
+  await expect(page.getByText("Written from your photos. Change anything that isn't right.")).toBeVisible();
   expect(await aiCalls(request)).toBe(1);
   await expectNoA11yViolations(page);
 
-  // The owner edits the text; Regenerate asks again and replaces it.
+  // The owner edits the text; "Write another draft" asks again and replaces it.
   await page.getByLabel("Title", { exact: true }).fill("My own title");
-  await page.getByRole("button", { name: "Regenerate" }).click();
+  await page.getByRole("button", { name: "Write another draft" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Cordless drill with case");
   expect(await aiCalls(request)).toBe(2);
 
@@ -220,7 +220,7 @@ test("when the AI fails the owner types the text and is never blocked", async ({
   await openAs(page, request, { complete: false, payouts: true, title: "" }, "photos");
   await page.locator("#photo-input").setInputFiles(photo("drill.png"));
   await expect(page.getByText(/couldn't draft this automatically/)).toBeVisible();
-  await expect(page.getByText("AI draft - please review")).toHaveCount(0);
+  await expect(page.getByText("Written from your photos. Change anything that isn't right.")).toHaveCount(0);
   await page.getByLabel("Title", { exact: true }).fill("Typed by me");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/step=basics/, { timeout: 15_000 });
@@ -233,7 +233,7 @@ test("an unusable AI reply and the daily limit fall back to manual entry", async
   await page.locator("#photo-input").setInputFiles(photo("drill.png"));
   await expect(page.getByText(/couldn't draft this automatically/)).toBeVisible();
   await setAi(request, "limit");
-  await page.getByRole("button", { name: "Draft with AI" }).click();
+  await page.getByRole("button", { name: "Write a draft" }).click();
   await expect(page.getByText(/used all your AI drafts for today/)).toBeVisible();
   await expect(page.getByLabel("Title", { exact: true })).toBeEditable();
 });
@@ -248,16 +248,16 @@ test("a new listing goes through all 6 steps and lands on the live screen", asyn
   // Details: category and value (never shown to renters).
   await expect(page.getByText("Step 2 of 6: Details")).toBeVisible();
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Tools" }).click();
-  await page.getByLabel("What's it worth? ($)").fill("100");
+  await page.getByLabel("What's it worth today?").fill("100");
   await page.getByRole("button", { name: "Continue" }).click();
 
   // Price: a suggested price, weekly and monthly discounts, what a renter pays.
   await expect(page.getByText("Step 3 of 6: Price")).toBeVisible();
   await expect(page.getByText(/Items like yours usually rent for about/)).toBeVisible();
-  await page.getByLabel("Price per day ($)").fill("25");
+  await page.getByLabel("Price per day").fill("25");
   await expect(page.getByLabel(/A week or longer/)).toHaveValue("10");
   await expect(page.getByLabel(/A full month/)).toHaveValue("25");
-  await expect(page.getByRole("table", { name: "What a renter pays" })).toContainText("$25.00");
+  await expect(page.getByRole("table", { name: "What a renter pays" })).toContainText("$25");
   await page.getByRole("button", { name: "Continue" }).click();
 
   // Availability: defaults are enough to continue.
@@ -278,7 +278,7 @@ test("a new listing goes through all 6 steps and lands on the live screen", asyn
   await expect(page.getByRole("button", { name: "Mornings" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("list", { name: "Pickup windows" }).getByRole("listitem").first()).toBeVisible();
   await page.getByRole("switch", { name: "Offer delivery" }).click();
-  await page.getByLabel("Delivery fee for both trips ($)").fill("15");
+  await page.getByLabel("Delivery fee for both trips").fill("15");
   await expect(page.getByRole("list", { name: "Delivery windows" }).getByRole("listitem").first()).toBeVisible();
   await expectNoA11yViolations(page);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -286,7 +286,7 @@ test("a new listing goes through all 6 steps and lands on the live screen", asyn
   // Review lists every step, then Publish works without payouts.
   await expect(page.getByText("Step 6 of 6: Review")).toBeVisible();
   await expect(page.locator("dl").getByText("Cordless drill with case")).toBeVisible();
-  await expect(page.getByText(/\$15\.00 for both trips/)).toBeVisible();
+  await expect(page.getByText(/\$15 for both trips/)).toBeVisible();
   await expect(page.getByText(/10% off 7\+ days, 25% off 30 days/)).toBeVisible();
   await page.getByRole("button", { name: "Publish listing" }).click();
   await expect(page.getByRole("heading", { name: "Your listing is live" })).toBeVisible();
