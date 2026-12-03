@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Spinner } from "@/components/ui/spinner";
 import { StepHeading, pillButton } from "@/components/owner/wizard-ui";
@@ -70,6 +71,13 @@ export function WizardFooter({
 }
 
 /**
+ * Set by a grouped wizard screen (Item, Price, Pickup) that shows several steps on one page. An
+ * embedded step renders a section heading instead of the page heading and no footer; the screen's
+ * own Continue submits every embedded form and saves what they hand to `save`.
+ */
+export const EmbeddedStep = createContext(false);
+
+/**
  * One wizard step: heading, fields, and the fixed footer. The server's rejection shows in a banner;
  * field-level messages come from `fieldError`.
  */
@@ -82,6 +90,7 @@ export function StepShell({
   onSubmit,
   continueLabel = "Continue",
   why,
+  saves = 1,
   children,
 }: {
   title: string;
@@ -93,8 +102,33 @@ export function StepShell({
   continueLabel?: string;
   /** What is still missing, shown next to Continue (the button stays pressable to reveal errors). */
   why?: string;
+  /** How many step saves this form hands over on submit (embedded only). */
+  saves?: number;
   children: React.ReactNode;
 }) {
+  const embedded = useContext(EmbeddedStep);
+  if (embedded) {
+    return (
+      <form
+        noValidate
+        data-embedded-step
+        data-saves={saves}
+        aria-label={title}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+        className="mb-2"
+      >
+        {error ? (
+          <div className="mb-4">
+            <Banner tone="error" title={error.message} />
+          </div>
+        ) : null}
+        {children}
+      </form>
+    );
+  }
   return (
     <form
       noValidate

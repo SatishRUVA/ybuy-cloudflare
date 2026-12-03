@@ -20,6 +20,7 @@ import {
   rangeInput,
 } from "@/components/owner/wizard-ui";
 import { cn } from "@/lib/utils/cn";
+import { formatMoney } from "@/lib/search/format";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
 import {
   DAY_SETS,
@@ -96,7 +97,10 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
     else if (feeCents > rules.maxDeliveryFeeCents) problems.fee = "That delivery fee is above the maximum";
     if (deliveryWindows.length === 0 && !problems.hours)
       problems.hours = `Your hours are too short for a ${slotHours}-hour delivery window`;
-    if (install && instCents == null) problems.installFee = "Enter the setup fee";
+  }
+  if (install) {
+    if (instCents == null || instCents < 100) problems.installFee = "Enter the setup fee";
+    else if (instCents > rules.maxInstallationFeeCents) problems.installFee = "That setup fee is above the maximum";
   }
   const why = Object.values(problems)[0];
 
@@ -143,8 +147,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
 
   return (
     <StepShell
-      title="How renters get it"
-      description="Renters pick a time that works for you. You'll both confirm with a PIN at handoff."
+      title="Pickup"
       error={error}
       saving={saving}
       onBack={back}
@@ -152,10 +155,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
       why={why}
     >
       <Card>
-        <CardTitle>Where do they pick it up?</CardTitle>
-        <Hint>
-          Renters see your neighborhood only. The full address is shared after booking. Pick a suggestion to fill the rest.
-        </Hint>
+        <CardTitle>Pickup address</CardTitle>
         <Field label="Street address" required error={e("address") ?? fieldError(error, ["invalid_address"])}>
           {(c) => (
             <AddressAutocomplete
@@ -233,9 +233,8 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
       </Card>
 
       <Card>
-        <CardTitle>What hours work for handoffs?</CardTitle>
-        <Hint>On the days you&apos;re available: {daysText(openDays)}.</Hint>
-        <Hint className="mt-0.5">Choose all that work.</Hint>
+        <CardTitle>Handoff times</CardTitle>
+        <Hint>On {daysText(openDays)}. Choose all that work.</Hint>
         <div className={custom ? "opacity-45" : undefined}>
           <Choice
             multiple
@@ -304,7 +303,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
 
       <Card>
         <SwitchRow
-          label="Offer delivery"
+          label="Delivery"
           description={
             data.locks.deliveryLocked
               ? "Upcoming bookings use delivery, so it can't be turned off."
@@ -312,7 +311,10 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
           }
           checked={delivery}
           disabled={delivery && data.locks.deliveryLocked}
-          onCheckedChange={setDelivery}
+          onCheckedChange={(on) => {
+            setDelivery(on);
+            if (!on && !data.locks.installationLocked) setInstall(false);
+          }}
         />
         {delivery ? (
           <div>
@@ -352,33 +354,35 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
               items={deliveryWindows}
               empty={`Your hours are too short for a ${slotHours}-hour window.`}
             />
-            <div className="mt-4 border-t border-border pt-4">
-              <SwitchRow
-                small
-                label="Offer setup help"
-                description={
-                  data.locks.installationLocked
-                    ? "Upcoming bookings use setup help, so it can't be turned off."
-                    : "You set it up when you deliver it."
-                }
-                checked={install}
-                disabled={install && data.locks.installationLocked}
-                onCheckedChange={setInstall}
-              />
-              {install ? (
-                <Field
-                  label="Setup fee"
-                  className="max-w-55"
-                  error={e("installFee") ?? fieldError(error, ["installation_fee_over_max", "installation_requires_delivery"])}
-                >
-                  {(c) => (
-                    <NumberInput {...c} kind="money" prefix="$" value={installFee} onValueChange={setInstallFee} />
-                  )}
-                </Field>
-              ) : null}
-            </div>
           </div>
         ) : null}
+        <div className="mt-4 border-t border-border pt-4">
+          <SwitchRow
+            label="Setup assistance"
+            description={
+              data.locks.installationLocked
+                ? "Upcoming bookings include setup, so it can't be turned off."
+                : "You set it up for the renter when you drop it off. They can add it at checkout."
+            }
+            checked={install}
+            disabled={install && data.locks.installationLocked}
+            onCheckedChange={(on) => {
+              setInstall(on);
+              // Setup happens at the renter's place, so it comes with delivery.
+              if (on) setDelivery(true);
+            }}
+          />
+          {install ? (
+            <Field
+              label="Setup fee"
+              hint={`Up to ${formatMoney(rules.maxInstallationFeeCents)}.`}
+              className="max-w-55"
+              error={e("installFee") ?? fieldError(error, ["installation_fee_over_max", "installation_requires_delivery"])}
+            >
+              {(c) => <NumberInput {...c} kind="money" prefix="$" value={installFee} onValueChange={setInstallFee} />}
+            </Field>
+          ) : null}
+        </div>
       </Card>
     </StepShell>
   );
