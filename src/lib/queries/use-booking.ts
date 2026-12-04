@@ -22,6 +22,7 @@ export class BookingRejected extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "BookingRejected";
@@ -61,7 +62,7 @@ export async function postBooking(req: CreateBookingRequest): Promise<CreateBook
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (res.ok && body && "booking" in body) return body as unknown as CreateBookingResponse;
   if (res.status >= 400 && res.status < 500 && body && typeof body.error === "string") {
-    throw new BookingRejected(body.error, String(body.message ?? "We couldn't book this."));
+    throw new BookingRejected(body.error, String(body.message ?? "We couldn't book this."), body);
   }
   throw new BookingRequestFailed(`Booking failed (${res.status})`);
 }

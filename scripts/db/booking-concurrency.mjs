@@ -14,6 +14,8 @@
 // Simultaneous bids (Phase 5a): N onboarded bidders place the same bid on one live auction at
 // once, each on its own connection with its own JWT claims. place_bid locks the auction row, so
 // exactly one bid is accepted and the rest get too_low (the minimum moved up by the increment).
+// It then races a configured Book now bid against another bid in the close window; exactly one
+// offer must be created regardless of which request gets the auction lock first.
 //
 //   pnpm db:concurrency -- --yes [--only bookings|bids|pins] [--bidders 8]
 //
@@ -25,6 +27,8 @@
 //      rest get pin_used (no replay).
 // Needs the Vault secret `handoff_pin_key` (see the _extension_handoff_cron migration).
 //   pnpm db:concurrency -- --yes --only pins [--pin-attempts 8]
+// Balance Checkout starts contend on the balance row; exactly one receives a creation lease.
+//   pnpm db:concurrency -- --yes --only balances
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import pg from "pg";
@@ -49,6 +53,7 @@ const PIN_ATTEMPTS = Number(opts["pin-attempts"]);
 const RUN_BOOKINGS = !opts.only || opts.only === "bookings";
 const RUN_BIDS = !opts.only || opts.only === "bids";
 const RUN_PINS = !opts.only || opts.only === "pins";
+const RUN_BALANCES = !opts.only || opts.only === "balances";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -59,8 +64,8 @@ if (!opts.yes) {
   console.error("This writes and then deletes test rows. Re-run with --yes against a dev database.");
   process.exit(2);
 }
-if (!(BIDDERS >= 2)) {
-  console.error("--bidders must be at least 2.");
+if (!(BIDDERS >= 3)) {
+  console.error("--bidders must be at least 3 for the Book now race.");
   process.exit(2);
 }
 if (!(UNITS >= 1 && REQUESTS > UNITS)) {
@@ -78,6 +83,7 @@ const bidders = Array.from({ length: BIDDERS }, () => randomUUID());
 const auctionListing = randomUUID();
 const auction = randomUUID();
 const pinListing = randomUUID();
+const balanceListing = randomUUID();
 const BID_CENTS = 700;
 const start = "2099-06-10";
 const end = "2099-06-11";
@@ -129,10 +135,12 @@ async function setup() {
 async function cleanup() {
   const c = await pool.connect();
   try {
-    const listings = [listing, auctionListing, pinListing];
+    const listings = [listing, auctionListing, pinListing, balanceListing];
     // Auctions first (cascades bids, offers and events), then holds and payments (restrict),
     // then bookings (cascades legs, PINs, events), then the users.
     await c.query("delete from public.auctions where listing_id = any($1::uuid[])", [listings]);
+    await c.query("delete from public.renter_balances where booking_id in (select id from public.bookings where listing_id = $1)", [balanceListing]);
+    await c.query("delete from public.booking_charges where booking_id in (select id from public.bookings where listing_id = $1)", [balanceListing]);
     for (const t of ["booking_holds", "booking_payments"]) {
       await c.query(
         `delete from public.${t} where booking_id in (select id from public.bookings where listing_id = any($1::uuid[]))`,
@@ -144,6 +152,59 @@ async function cleanup() {
     await c.query("delete from auth.users where id = any($1::uuid[])", [[owner, ...renters, ...bidders]]);
   } finally {
     c.release();
+  }
+}
+
+async function runBalances() {
+  const c = await pool.connect();
+  let balanceId;
+  try {
+    await c.query("begin");
+    await c.query("insert into public.listings (id, owner_id, title, status, approx_area) values ($1, $2, 'Balance concurrency item', 'published', 'Test')", [balanceListing, owner]);
+    await c.query("insert into public.listing_pricing (listing_id, daily_rate_cents, quantity) values ($1, 500, 1)", [balanceListing]);
+    await c.query("insert into public.listing_handoff (listing_id, pickup_area, delivery_enabled) values ($1, 'Test', false)", [balanceListing]);
+    const booking = (await c.query(
+      `select (public.create_booking(renter => $1, target => $2, start_date => $3::date,
+         end_date => $4::date, quantity => 1, handoff => 'pickup', amounts => $5::jsonb,
+         quote => '{"concurrencyTest":true}'::jsonb) ->> 'id') as id`,
+      [renters[0], balanceListing, start, end, JSON.stringify(amounts)],
+    )).rows[0].id;
+    const charge = (await c.query(
+      "insert into public.booking_charges (booking_id, kind, amount_cents) values ($1, 'late_fee', 500) returning id",
+      [booking],
+    )).rows[0].id;
+    balanceId = (await c.query(
+      `insert into public.renter_balances (renter_id, booking_id, booking_charge_id, owner_id, kind, amount_cents, remaining_cents)
+       values ($1, $2, $3, $4, 'late_fee', 500, 500) returning id`,
+      [renters[0], booking, charge, owner],
+    )).rows[0].id;
+    await c.query("commit");
+  } catch (err) {
+    await c.query("rollback");
+    throw err;
+  } finally {
+    c.release();
+  }
+  const clients = await Promise.all([pool.connect(), pool.connect()]);
+  try {
+    const attempts = await Promise.all(clients.map(async (client) => {
+      await client.query("begin");
+      try {
+        const result = (await client.query("select public.balance_checkout_start($1, $2) as r", [balanceId, renters[0]])).rows[0].r;
+        await client.query("select pg_sleep($1)", [HOLD_SECONDS]);
+        await client.query("commit");
+        return result;
+      } catch (err) {
+        await client.query("rollback");
+        throw err;
+      }
+    }));
+    const creators = attempts.filter((a) => a.checkoutAttempt === 1);
+    const waiting = attempts.filter((a) => a.outcome === "in_progress");
+    console.log(`Balance Checkout race: ${creators.length} creation lease, ${waiting.length} in progress`);
+    return creators.length === 1 && waiting.length === 1;
+  } finally {
+    clients.forEach((client) => client.release());
   }
 }
 
@@ -213,14 +274,14 @@ async function setupAuction() {
   }
 }
 
-async function bidAttempt(client, bidder) {
+async function bidAttempt(client, bidder, amount = BID_CENTS) {
   const t0 = performance.now();
   try {
     await client.query("begin");
     await client.query("select set_config('request.jwt.claims', $1, true)", [
       JSON.stringify({ role: "authenticated", sub: bidder }),
     ]);
-    await client.query("select public.place_bid($1, $2)", [auction, BID_CENTS]);
+    await client.query("select public.place_bid($1, $2)", [auction, amount]);
     // Keep the auction row locked so the other bidders have to wait.
     await client.query("select pg_sleep($1)", [HOLD_SECONDS]);
     await client.query("commit");
@@ -253,6 +314,68 @@ async function runBids() {
     return false;
   }
   console.log("PASS: one bid accepted, the rest got too_low.");
+
+  const { rows: setupRows } = await pool.query(
+    `select coalesce(max(b.amount_cents), a.starting_price_cents)::int as highest,
+            c.bid_increment_cents as increment,
+            c.auction_extension_window_seconds as extension_window,
+            greatest(a.starting_price_cents, public.apply_bps(p.daily_rate_cents, c.bid_floor_bps))::int as floor
+       from public.auctions a
+       join public.listing_pricing p on p.listing_id = a.listing_id
+       cross join public.platform_config c
+       left join public.bids b on b.auction_id = a.id and b.eligible
+      where a.id = $1
+      group by a.id, c.bid_increment_cents, c.auction_extension_window_seconds,
+               c.bid_floor_bps, p.daily_rate_cents`,
+    [auction],
+  );
+  const { highest, increment, floor } = setupRows[0];
+  const regularBidCents = highest + increment;
+  const cap = highest + increment * 2;
+  await pool.query(
+    `update public.auctions
+        set floor_cents = $2, cap_cents = $3,
+            ends_at = now() + make_interval(secs => $4 / 2.0),
+            original_ends_at = now() + make_interval(secs => $4 / 2.0)
+      where id = $1`,
+    [auction, floor, cap, setupRows[0].extension_window],
+  );
+  const { rows: topRows } = await pool.query(
+    "select bidder_id from public.bids where auction_id = $1 and eligible order by amount_cents desc, placed_at, seq limit 1",
+    [auction],
+  );
+  const topBidder = topRows[0].bidder_id;
+  const bookNowBidder = bidders.find((id) => id !== topBidder);
+  const atCloseBidder = bidders.find((id) => id !== topBidder && id !== bookNowBidder);
+  const raceClients = await Promise.all([pool.connect(), pool.connect()]);
+  const [bookNow, atClose] = await Promise.all([
+    bidAttempt(raceClients[0], bookNowBidder, cap),
+    bidAttempt(raceClients[1], atCloseBidder, regularBidCents),
+  ]);
+  raceClients.forEach((c) => c.release());
+  const { rows: outcome } = await pool.query(
+    `select a.status, count(o.id)::int as offers
+       from public.auctions a left join public.auction_offers o on o.auction_id = a.id
+      where a.id = $1 group by a.id`,
+    [auction],
+  );
+  const result = outcome[0];
+  console.log(
+    `Book now vs close-window bid: Book now ${bookNow.ok ? "accepted" : bookNow.error}, ` +
+      `bid ${atClose.ok ? "accepted" : atClose.error}, ` +
+      `offers ${result.offers}, status ${result.status}`,
+  );
+  if (!bookNow.ok) {
+    console.error("FAIL: Book now did not win the concurrent auction race");
+    return false;
+  }
+  if ((!atClose.ok && !/ended/.test(atClose.error)) ||
+      result.offers !== 1 || result.status !== "offered") {
+    console.error("FAIL: Book now / close-window race did not produce exactly one offer");
+    return false;
+  }
+  console.log("PASS: concurrent Book now / close-window bids produced exactly one winner offer.");
+  return true;
   return true;
 }
 
@@ -418,6 +541,7 @@ try {
   else await setup(); // the auction and PIN tests reuse the owner and renters
   if (RUN_BIDS && !(await runBids())) failed = true;
   if (RUN_PINS && !(await runPins())) failed = true;
+  if (RUN_BALANCES && !(await runBalances())) failed = true;
 } catch (err) {
   failed = true;
   console.error("ERROR", err);

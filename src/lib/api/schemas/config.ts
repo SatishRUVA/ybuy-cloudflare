@@ -8,6 +8,7 @@ export type AuthProviderId = z.infer<typeof AuthProviderIdSchema>;
  * Components read business limits from here; nothing in this shape is hard-coded in UI code.
  */
 export const AppConfigSchema = z.object({
+  environment: z.enum(["development", "staging", "production"]),
   auth: z.object({
     /** Launch: Google and email enabled. Facebook and Apple kept as disabled options (docs/auth-setup.md §5, §7). */
     providers: z.array(z.object({ id: AuthProviderIdSchema, enabled: z.boolean() })),
@@ -23,7 +24,9 @@ export const AppConfigSchema = z.object({
     /** Decision 12: 130% max-bid cap and 30% starting floor exist as config, default OFF. */
     bidMaxCap: z.boolean(),
     bidStartFloor: z.boolean(),
+    aiListingDraft: z.boolean(),
   }),
+  featureFlags: z.record(z.string(), z.boolean()),
   avatar: z.object({
     maxInputBytes: z.number().int().positive(),
     minEdgePx: z.number().int().positive(),

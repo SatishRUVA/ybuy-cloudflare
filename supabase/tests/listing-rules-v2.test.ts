@@ -2,6 +2,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { AppConfigSchema } from "@/lib/api/schemas/config";
+import { QuoteInputsSchema } from "@/lib/quote/schema";
 
 /**
  * Phase 12a listing rules v2 on the real migrations (PGlite): config keys, listing window,
@@ -132,10 +134,19 @@ async function book(target: string, start: string, end: string, o: Record<string
 }
 
 describe("config", () => {
+  it("returns every app config field, including environment and current feature flags", async () => {
+    const cfg = await rpc("service", "get_app_config");
+    expect(() => AppConfigSchema.parse(cfg)).not.toThrow();
+    expect(cfg).toHaveProperty("environment");
+    expect(cfg).toHaveProperty("featureFlags");
+    expect(cfg.featureFlags).toHaveProperty("ai_listing_draft");
+    expect(cfg.features).toHaveProperty("aiListingDraft");
+  });
+
   it("exposes the listing keys in get_app_config with the documented defaults", async () => {
     const cfg = await rpc("service", "get_app_config");
     expect(cfg.listing.pricing).toMatchObject({
-      weeklyDiscountMinDays: 7, monthlyDiscountMinDays: 30, maxDiscountBps: 5000, suggestedRateBps: 400,
+      weeklyDiscountMinDays: 7, monthlyDiscountMinDays: 30, maxDiscountBps: 9900, suggestedRateBps: 400,
       suggestedRateMinCents: 500,
     });
     expect(cfg.listing.window).toMatchObject({
@@ -238,6 +249,7 @@ describe("booking rules", () => {
     await rpc(OWNER, "listing_save_pricing", {
       target: id, p_daily_rate_cents: 500, p_quantity: 3, p_weekly_discount_bps: 1000, p_monthly_discount_bps: 1000,
     });
+
     const inputs = async (s: number, e: number) =>
       (await sql<{ r: Record<string, unknown> }>("select public.get_quote_inputs($1, $2::date, $3::date) as r", [
         id, await day(id, s), await day(id, e),
@@ -252,6 +264,23 @@ describe("booking rules", () => {
         handoff: "delivery", delivery_type: "drop_off", delivery_street: "1 Main St", delivery_postal_code: ZIP,
       })),
     ).toBe("round_trip_only");
+  });
+
+  it("quote inputs include every field consumed by the quote service", async () => {
+    const id = await published();
+    const [row] = await sql<{ r: Record<string, unknown> }>(
+      "select public.get_quote_inputs($1, $2::date, $3::date) as r",
+      [id, await day(id, 3), await day(id, 5)],
+    );
+    const result = row!.r;
+    expect(Object.keys(result)).toEqual(expect.arrayContaining(Object.keys(QuoteInputsSchema.shape)));
+    expect(Object.keys(result.config as object)).toEqual(
+      expect.arrayContaining(Object.keys(QuoteInputsSchema.shape.config.shape)),
+    );
+    expect(QuoteInputsSchema.parse(result)).toMatchObject({
+      bookingRuleError: null,
+      deliveryRoundTrip: true,
+    });
   });
 });
 

@@ -151,14 +151,16 @@ describe("outcomes", () => {
     expect(await claimRow(t, id)).toMatchObject({ payable_cents: 12000, renter_cents: 5000, waiver_cents: 7000 });
   });
 
-  it("resolve_damage_claim refuses clients", async () => {
+  it("resolve_damage_claim is unavailable to anon/authenticated and service-role access is granted", async () => {
     const id = await returnedBooking(t, { amounts: unprotected });
     await fileClaim(t, id, 1000);
     const claimId = (await claimRow(t, id)).id as string;
-    for (const role of ["authenticated", "service_role"] as const) {
+    for (const role of ["anon", "authenticated"] as const) {
       await t.as(role, role === "authenticated" ? OWNER : undefined);
       await t.fails(`select public.resolve_damage_claim('${claimId}', 1000, 'x')`, /permission denied|forbidden/);
     }
+    await t.as("service_role");
+    await t.fails(`select public.resolve_damage_claim('${claimId}', 1000, 'x')`, /claim_closed/);
   });
 
   it("withdraw: owner only, while open; the booking completes", async () => {

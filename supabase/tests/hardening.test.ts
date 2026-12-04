@@ -70,9 +70,21 @@ describe("security audit", () => {
       "listing_booking_rule_error", "listing_discount_tiers_json", "listing_no_pickup_days", "listing_unavailable_days",
       // Phase 12d: storage policy helper; answers only whether a listing's photos are public (published or closed).
       "listing_photos_are_public",
+      // Feature gates expose only enabled/disabled state; they do not return user or flag configuration.
+      "flag_enabled", "feature_gate", "rewards_access", "referral_access",
     ]);
     const unexpected = rows.filter((r) => !reviewed.has(r));
     expect(unexpected).toEqual([]);
+  });
+
+  it("public feature gates return only the enabled state", async () => {
+    await t.as("anon");
+    const enabled = await t.one<boolean>("select public.flag_enabled('delivery_enabled', null) as r");
+    const gate = await t.one<{ ok: boolean; code?: string }>("select public.feature_gate('delivery_enabled', null) as r");
+    expect(typeof enabled).toBe("boolean");
+    expect(gate).toEqual(enabled ? { ok: true } : { ok: false, code: "feature_disabled" });
+    expect(await t.one("select public.rewards_access(null) as r")).toEqual({ ok: false, code: "feature_disabled" });
+    expect(await t.one("select public.referral_access(null) as r")).toEqual({ ok: false, code: "feature_disabled" });
   });
 
   it("caller-facing functions refuse a signed-out caller", async () => {

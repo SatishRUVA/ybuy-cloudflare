@@ -260,6 +260,52 @@ describe("booking detail and the pickup address", () => {
     await as("authenticated", OWNER);
     expect(await call("public.get_renter_booking_detail($1)", [B_UP])).toBeNull();
   });
+
+  it("keeps the address visible through paid live states, but denies anon and hides terminal bookings", async () => {
+    const liveStates = ["confirmed", "ready", "in_progress", "return_due", "overdue", "owner_review"] as const;
+    for (const status of liveStates) {
+      await as("superuser");
+      await db.exec("set session_replication_role = replica");
+      await db.query("update public.bookings set status = $2 where id = $1", [B_UP, status]);
+      await db.exec("set session_replication_role = origin");
+      await as("authenticated", RENTER);
+      const detail = await call<{ pickup: { addressVisible: boolean; address: { street: string } | null } }>(
+        "public.get_renter_booking_detail($1)",
+        [B_UP],
+      );
+      expect(detail.pickup).toMatchObject({
+        addressVisible: true,
+        address: { street: "742 Evergreen Terrace" },
+      });
+    }
+
+    await as("authenticated", OTHER);
+    expect(await call("public.get_renter_booking_detail($1)", [B_UP])).toBeNull();
+    await as("anon");
+    await expect(call("public.get_renter_booking_detail($1)", [B_UP])).rejects.toThrow();
+
+    for (const status of ["completed", "cancelled"] as const) {
+      await as("superuser");
+      await db.exec("set session_replication_role = replica");
+      await db.query("update public.bookings set status = $2 where id = $1", [B_UP, status]);
+      await db.exec("set session_replication_role = origin");
+      await as("authenticated", RENTER);
+      const detail = await call<{ pickup: { addressVisible: boolean; address: unknown } }>(
+        "public.get_renter_booking_detail($1)",
+        [B_UP],
+      );
+      expect(detail.pickup).toMatchObject({ addressVisible: false, address: null });
+    }
+
+    await as("superuser");
+    await db.query("update public.booking_payments set status = 'refunded' where booking_id = $1", [B_UP]);
+    await as("authenticated", RENTER);
+    const refunded = await call<{ pickup: { addressVisible: boolean; address: unknown } }>(
+      "public.get_renter_booking_detail($1)",
+      [B_UP],
+    );
+    expect(refunded.pickup).toMatchObject({ addressVisible: false, address: null });
+  });
 });
 
 describe("saved and bids", () => {

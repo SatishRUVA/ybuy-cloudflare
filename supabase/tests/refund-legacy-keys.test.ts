@@ -16,6 +16,7 @@ afterAll(async () => {
 
 type Candidate = { refundId: string; stripeKey: string; paymentIntentId: string };
 
+// This test applies every later migration inside the test; parallel PGlite suites can exceed 5s.
 it("keeps refund:<payment intent> for pre-9a rows and uses refund:<row id> for new ones", async () => {
   const legacy = await book(t);
   await confirm(t, legacy, "pi_legacy");
@@ -45,4 +46,4 @@ it("keeps refund:<payment intent> for pre-9a rows and uses refund:<row id> for n
   expect(
     await t.one<string>("select stripe_key as r from public.payment_refunds where payment_intent_id = 'pi_legacy'"),
   ).toBe("refund:pi_legacy");
-});
+}, 30_000);

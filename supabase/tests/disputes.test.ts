@@ -111,12 +111,14 @@ describe("recovery from the owner (support only)", () => {
     await payoutsOn(t);
     const { pi } = await completedBooking(t);
     await dispute("created", { payment_intent: pi });
+    await t.as("anon");
+    await t.fails("select public.recover_dispute_from_owner('dp_1', 100, 'owner at fault')", /permission denied/);
     await t.as("authenticated", OWNER);
     await t.fails("select public.recover_dispute_from_owner('dp_1', 100, 'owner at fault')", /permission denied/);
     await t.as("authenticated", RENTER);
     await t.fails("select public.recover_dispute_from_owner('dp_1', 100, 'owner at fault')", /permission denied/);
     await t.as("service_role");
-    await t.fails("select public.recover_dispute_from_owner('dp_1', 100, 'owner at fault')", /permission denied/);
+    await t.fails("select public.recover_dispute_from_owner('dp_1', 0, 'owner at fault')", /invalid_request/);
     await t.as("superuser"); // SQL editor
     await t.fails("select public.recover_dispute_from_owner('dp_1', 1001, 'too much')", /over_owner_earnings/);
     const did = await t.one<string>("select public.recover_dispute_from_owner('dp_1', 600, 'Item was not as listed') as r");

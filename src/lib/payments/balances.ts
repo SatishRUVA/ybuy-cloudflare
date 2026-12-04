@@ -34,12 +34,16 @@ export type Balances = z.infer<typeof BalancesSchema>;
 export const BALANCE_ERROR_STATUS = {
   balance_not_found: 404,
   balance_settled: 409,
+  in_progress: 409,
+  already_paid: 409,
   offset_unavailable: 409,
 } as const;
 export type BalanceErrorCode = keyof typeof BALANCE_ERROR_STATUS;
 export const BALANCE_ERROR_MESSAGE: Record<BalanceErrorCode, string> = {
   balance_not_found: "We couldn't find this balance.",
   balance_settled: "This balance is already settled.",
+  in_progress: "Opening payment…",
+  already_paid: "This payment is already complete. Please allow a moment for it to be recorded.",
   offset_unavailable: "Your upcoming payouts don't cover this balance. Pay it by card instead.",
 };
 
@@ -82,9 +86,13 @@ const StartSchema = z.object({
   kind: z.enum(["late_fee", "damage"]),
   amountCents: z.number().int().positive(),
   idempotencyKey: z.string().min(1),
+  checkoutAttempt: z.number().int().positive(),
   expiresMinutes: z.number().int().positive(),
   listingTitle: z.string(),
   customerId: z.string().nullable(),
+  createStartedAt: z.string().optional(),
+  openSession: z.object({ id: z.string(), url: z.string().url(), expiresAt: z.string() }).optional(),
+  previousSessionId: z.string().nullable().optional(),
 });
 
 const KIND_LABEL = { late_fee: "Late fee", damage: "Damage" } as const;
@@ -99,8 +107,30 @@ export async function startBalanceCheckout(
   renterId: string,
   opts: { siteUrl: string; paymentMethodConfig?: string; nowMs?: number },
 ): Promise<{ url: string }> {
-  const ctx = StartSchema.parse(await call(deps.db, "balance_checkout_start", { p_balance: balanceId, p_renter: renterId }));
+  const result = await call(deps.db, "balance_checkout_start", { p_balance: balanceId, p_renter: renterId });
+  if (z.object({ outcome: z.literal("in_progress") }).safeParse(result).success) {
+    throw new BalanceError("in_progress");
+  }
+  const ctx = StartSchema.parse(result);
+  if (ctx.openSession) return { url: ctx.openSession.url };
+
+  if (ctx.previousSessionId) {
+    const previous = await deps.stripe.checkout.sessions.retrieve(ctx.previousSessionId);
+    if (previous.payment_status === "paid") throw new BalanceError("already_paid");
+    const closed = previous.status === "open"
+      ? await deps.stripe.checkout.sessions.expire(ctx.previousSessionId)
+      : previous;
+    if (closed.payment_status === "paid") throw new BalanceError("already_paid");
+    if (closed.status !== "expired") {
+      throw new PaymentError(`previous balance session ${ctx.previousSessionId} is ${previous.status ?? "unknown"}`);
+    }
+  }
+
   const site = opts.siteUrl.replace(/\/$/, "");
+  const expiresAt = checkoutSessionExpiry(
+    ctx.createStartedAt ? Date.parse(ctx.createStartedAt) : (opts.nowMs ?? Date.now()),
+    ctx.expiresMinutes,
+  );
   const session = await deps.stripe.checkout.sessions.create(
     {
       mode: "payment",
@@ -122,16 +152,29 @@ export async function startBalanceCheckout(
         transfer_group: `booking_${ctx.bookingId}`,
         metadata: { kind: "balance", balance_id: ctx.balanceId, booking_id: ctx.bookingId },
       },
-      expires_at: checkoutSessionExpiry(opts.nowMs ?? Date.now(), ctx.expiresMinutes),
+      expires_at: expiresAt,
       success_url: `${site}${PAY_NOW_URL}?paid=1`,
       cancel_url: `${site}${PAY_NOW_URL}`,
     },
     { idempotencyKey: ctx.idempotencyKey },
   );
-  if (!session.url || session.amount_total !== ctx.amountCents || !offersOnlyCards(session.payment_method_types)) {
-    await deps.stripe.checkout.sessions.expire(session.id).catch(() => undefined);
+  if (session.payment_status === "paid") throw new BalanceError("already_paid");
+  if (session.status === "expired" || !session.url || session.amount_total !== ctx.amountCents || !offersOnlyCards(session.payment_method_types)) {
+    const closed = session.status === "expired" ? session : await deps.stripe.checkout.sessions.expire(session.id);
+    if (closed.status !== "expired" || closed.payment_status === "paid") {
+      throw new PaymentError(`balance session ${session.id} could not be safely closed`);
+    }
+    await call(deps.db, "balance_checkout_aborted", {
+      p_balance: ctx.balanceId, p_session: session.id, p_attempt: ctx.checkoutAttempt,
+    });
     throw new PaymentError(`balance session ${session.id} rejected (amount or payment methods)`);
   }
-  await call(deps.db, "balance_checkout_opened", { p_balance: ctx.balanceId, p_session: session.id });
+  await call(deps.db, "balance_checkout_opened", {
+    p_balance: ctx.balanceId,
+    p_session: session.id,
+    p_url: session.url,
+    p_expires_at: new Date(expiresAt * 1000).toISOString(),
+    p_attempt: ctx.checkoutAttempt,
+  });
   return { url: session.url };
 }

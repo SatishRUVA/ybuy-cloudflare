@@ -59,7 +59,7 @@ beforeEach(() => {
     if (fn === "staff_transactions") return { data: { items: [transaction] }, error: null };
     if (fn === "staff_notifications") return { data: { items: [notice] }, error: null };
     if (fn === "staff_payouts_portal") return { data: { items: [payout] }, error: null };
-    if (fn === "staff_payout_retry") return { data: { ok: true, status: "scheduled" }, error: null };
+    if (fn === "staff_payout_retry") return { data: { ok: true, status: "failed" }, error: null };
     if (fn === "staff_refunds_portal") return { data: { items: [refund] }, error: null };
     if (fn === "staff_refund_request")
       return { data: { ok: true, allowed: false, needsApproval: true }, error: null };
