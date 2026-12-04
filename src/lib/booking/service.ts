@@ -24,7 +24,15 @@ export class BookingError extends Error {
 export type BookingFailure = {
   ok: false;
   status: number;
-  body: { error: string; message: string; reason?: string; unitsAvailable?: number; payNowUrl?: string };
+  body: {
+    error: string;
+    message: string;
+    reason?: string;
+    unitsAvailable?: number;
+    payNowUrl?: string;
+    quoteTotalCents?: number;
+    newTotalCents?: number;
+  };
 };
 export type CreateBookingResult = { ok: true; value: CreateBookingResponse } | BookingFailure;
 
@@ -101,6 +109,18 @@ export async function createBooking(
     return { ok: false, status: priced.status, body: priced.body as QuoteErrorBody };
   }
   const quote = priced.quote;
+  if (quote.total.amountCents > req.quoteTotalCents) {
+    return {
+      ok: false,
+      status: BOOKING_ERROR_STATUS.price_changed,
+      body: {
+        error: "price_changed",
+        message: BOOKING_ERROR_MESSAGE.price_changed,
+        quoteTotalCents: req.quoteTotalCents,
+        newTotalCents: quote.total.amountCents,
+      },
+    };
+  }
   const delivery = req.handoff === "delivery" ? req.delivery : undefined;
 
   const { data, error } = await writer.rpc("create_booking", {

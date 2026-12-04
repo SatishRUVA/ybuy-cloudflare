@@ -61,10 +61,12 @@ const pickup = {
   startDate: "2027-03-10",
   endDate: "2027-03-11",
   quantity: 3,
+  quoteTotalCents: 1766,
   handoff: "pickup",
 };
 const delivery = {
   ...pickup,
+  quoteTotalCents: 5466,
   handoff: "delivery",
   installation: true,
   delivery: {
@@ -155,6 +157,27 @@ describe("POST /api/bookings", () => {
     const res = await post({ ...pickup, totalCents: 1 });
     expect(res.status).toBe(400);
     expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns both totals and requires confirmation when the server quote increased", async () => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    const res = await post({ ...pickup, quoteTotalCents: 1700 });
+    expect(res).toMatchObject({
+      status: 409,
+      json: { error: "price_changed", quoteTotalCents: 1700, newTotalCents: 1766 },
+    });
+    expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it.each([1766, 1800])("continues when the new quote is equal to or lower than the accepted amount %i", async (quoteTotalCents) => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    writerRpc.mockResolvedValueOnce({
+      data: { id: BOOKING, status: "pending_payment", expiresAt: "2027-03-01T15:15:00Z" },
+      error: null,
+    });
+    const res = await post({ ...pickup, quoteTotalCents });
+    expect(res.status).toBe(201);
+    expect(res.json.quote.total.amountCents).toBe(1766);
   });
 
   it("401 when signed out", async () => {

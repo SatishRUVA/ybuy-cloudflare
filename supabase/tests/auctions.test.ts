@@ -289,9 +289,80 @@ describe("closing and offers", () => {
     await auction();
     expect(code(await bid(A, 500))).toBe("ok");
     expect(code(await bid(B, 500))).toBe("ok");
+    await sql(
+      `update public.bids
+          set placed_at = case bidder_id
+            when $1 then '2026-12-04T10:00:01Z'::timestamptz
+            when $2 then '2026-12-04T10:00:00Z'::timestamptz end
+        returning 1 as r`,
+      [A, B],
+    );
     await endNow();
     await closeJob();
-    expect((await status()).offers).toEqual([{ bidder: A, rank: 1, status: "pending", rate: 500 }]);
+    expect((await status()).offers).toEqual([{ bidder: B, rank: 1, status: "pending", rate: 500 }]);
+  });
+
+  it("orders exact timestamp ties by the lower sequence after amount and placed_at", async () => {
+    await setConfig("auction_min_increment_cents = 0");
+    await auction();
+    expect(code(await bid(A, 500))).toBe("ok");
+    expect(code(await bid(B, 500))).toBe("ok");
+    const seqs = await sql<Array<{ bidder_id: string; seq: number }>>(
+      "select coalesce(jsonb_agg(jsonb_build_object('bidder_id', bidder_id, 'seq', seq) order by seq), '[]'::jsonb) as r from public.bids",
+    );
+    expect(seqs.map((b) => b.bidder_id)).toEqual([A, B]);
+    await sql(`update public.bids set placed_at = '2026-12-04T10:00:00Z' returning 1 as r`);
+    await endNow();
+    await closeJob();
+    expect((await status()).offers[0]?.bidder).toBe(A);
+  });
+
+  it("Book now racing the due close results in exactly one offer", async () => {
+    await auction();
+    const limits = await sql<{ floor: number; cap: number }>(
+      `select jsonb_build_object(
+                'floor', public.apply_bps(p.daily_rate_cents, c.bid_floor_bps)::int,
+                'cap', public.apply_bps(p.daily_rate_cents, c.bid_cap_bps)::int) as r
+         from public.listing_pricing p cross join public.platform_config c
+        where p.listing_id = $1`,
+      [LISTING],
+    );
+    await sql(
+      "update public.auctions set floor_cents = $2, cap_cents = $3 where id = $1 returning 1 as r",
+      [AUCTION, limits.floor, limits.cap],
+    );
+    const bookNow = await bid(A, limits.cap);
+    expect(code(bookNow)).toBe("ok");
+    expect(bookNow.ok && bookNow.state.bookNow).toBe(true);
+    expect(code(await bid(B, limits.cap - 1))).not.toBe("ok");
+    expect(await closeJob()).toBe(0);
+    expect((await status()).offers).toHaveLength(1);
+    expect((await status()).offers[0]).toMatchObject({ bidder: A, status: "pending", rate: limits.cap });
+  });
+
+  it("skips a suspended top bidder and offers the next eligible bidder", async () => {
+    await auction();
+    expect(code(await bid(A, 400))).toBe("ok");
+    expect(code(await bid(B, 500))).toBe("ok");
+    await endNow();
+    await closeJob();
+    await sql(
+      `insert into public.account_restrictions (user_id, status, reason)
+       values ($1, 'suspended', 'test suspension')
+       returning 1 as r`,
+      [B],
+    );
+    expect(await offersJob()).toBe(1);
+    expect((await status()).offers.map((offer) => [offer.bidder, offer.status])).toEqual([
+      [B, "lapsed"],
+      [A, "pending"],
+    ]);
+    expect(
+      await sql<number>(
+        "select count(*)::int as r from public.auction_events where auction_id = $1 and kind = 'bidder_skipped'",
+        [AUCTION],
+      ),
+    ).toBe(1);
   });
 
   it("closes lazily on read when the job is late", async () => {

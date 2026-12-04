@@ -235,7 +235,22 @@ async function handleMoneyEvent(event: Stripe.Event, deps: PaymentDeps): Promise
     p_object: await moneyEventObject(event, deps.stripe),
   });
   if (error) throw new PaymentError(`apply_stripe_money_event: ${error.message}`);
-  return MoneyEventOutcomeSchema.parse(data);
+  const result = MoneyEventOutcomeSchema.parse(data);
+  if (
+    result.outcome === "refunded_duplicate" &&
+    result.bookingId &&
+    result.paymentIntentId &&
+    result.refundId
+  ) {
+    await refundPayment(deps, {
+      refundId: result.refundId,
+      paymentIntentId: result.paymentIntentId,
+      bookingId: result.bookingId,
+      amountCents: result.amountCents ?? 0,
+      stripeKey: result.refundStripeKey,
+    });
+  }
+  return result;
 }
 
 async function rpcOutcome(db: RpcClient, fn: string, args: Record<string, unknown>) {

@@ -232,7 +232,7 @@ export function PayoutsView() {
   const { data, loading, error, refresh } = useStaffData<{ items: Payout[] }>("staff_payouts_portal", {
     p_status: "all",
   });
-  const retry = useStaffAction<{ ok: true; status: "scheduled" }>("staff_payout_retry");
+  const retry = useStaffAction<{ ok: true; status: "failed" }>("staff_payout_retry");
 
   async function retryPayout({ code, note }: { code: string; note: string }) {
     if (!selected) return;

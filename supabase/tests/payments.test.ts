@@ -166,6 +166,7 @@ describe("checkout sessions", () => {
     // Same session again is a no-op; a second open session is rejected.
     await recordSession(b.id);
     await expect(recordSession(b.id, "cs_test_2", 1)).rejects.toThrow(/one_open/);
+    expect(await one("select count(*)::int as r from public.checkout_sessions where booking_id = $1 and status = 'open'", [b.id])).toBe(1);
 
     await as("service_role");
     const ctx = await one<{ openSession: { id: string }; attempt: number; booking: { amounts: unknown } }>(

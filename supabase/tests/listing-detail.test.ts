@@ -2,6 +2,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { AppConfigSchema } from "@/lib/api/schemas/config";
 import { ListingDetailSchema } from "@/lib/listing/detail";
 import { QuoteInputsSchema } from "@/lib/quote/schema";
 
@@ -66,6 +67,7 @@ beforeEach(async () => {
       [id, `${id}/a`],
     );
   }
+  await db.query("update public.listings set item_value_cents = 20000 where id = $1", [PUB]);
   await db.exec(`
     update public.listing_pricing set weekly_discount_bps = 1000, monthly_discount_bps = 2500
      where listing_id = '${PUB}';
@@ -84,6 +86,15 @@ const one = async (sql: string, params: unknown[]) =>
   (await db.query<{ data: unknown }>(sql, params)).rows[0]?.data;
 const quoteInputs = (id: string, from: string, to: string) =>
   one("select public.get_quote_inputs($1, $2::date, $3::date) as data", [id, from, to]);
+
+describe("get_app_config", () => {
+  it("returns the full app schema, environment, flags and AI draft feature", async () => {
+    const config = AppConfigSchema.parse(await one("select public.get_app_config() as data", []));
+    expect(config.environment).toBe("production");
+    expect(config.featureFlags).toHaveProperty("ai_listing_draft");
+    expect(config.features).toHaveProperty("aiListingDraft");
+  });
+});
 
 describe("get_quote_inputs", () => {
   it("returns the facts and config the engine needs, tiers ordered", async () => {
@@ -127,12 +138,14 @@ describe("get_quote_inputs", () => {
       taxBase: "rental_and_service_fee",
       taxIncludesProtection: false,
       taxIncludesInstallation: false,
-      holdAmountCents: 6000,
+      holdAmountCents: await one("select public.hold_for_item_value($1) as data", [20000]),
       maxRentalDays: 30,
       maxDeliveryFeeCents: 2500,
       protectionRateBps: 1000,
       protectionCoverageCents: 15000,
       bookingHoldMinutes: 35,
+      cancelFullRefundHours: 48,
+      holdLeadHours: 24,
       serviceFeeMinCents: 150,
       protectionOffered: true,
       protectionPricingMode: "rental_bps",

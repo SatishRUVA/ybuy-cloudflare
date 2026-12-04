@@ -270,7 +270,7 @@ describe("pricing", () => {
       p_monthly_discount_bps: monthly,
     });
 
-  it("weekly and monthly discounts: each up to 50%, monthly at least weekly; tiers are not written", async () => {
+  it("weekly and monthly discounts: each up to 99%, monthly at least weekly; tiers are not written", async () => {
     const { id } = await rpc(OWNER, "listing_draft_create");
     await rpc(OWNER, "listing_save_basics", basics(id, 50_000));
     const res = await save(id, 1000, 2500);
@@ -279,14 +279,15 @@ describe("pricing", () => {
       { weekly_discount_bps: 1000, monthly_discount_bps: 2500 },
     ]);
     expect(await sql("select count(*)::int as n from public.listing_discount_tiers")).toEqual([{ n: 0 }]);
-    expect(await code(save(id, 0, 5001))).toBe("discount_over_max");
+    expect(await code(save(id, 0, 9901))).toBe("discount_over_max");
+    expect(await code(save(id, 0, 5001))).toBe("ok");
     expect(await code(save(id, 2000, 1000))).toBe("monthly_below_weekly");
     expect(await code(save(id, -1, 0))).toBe("invalid_discount");
     expect(await code(save(id, 5000, 5000))).toBe("ok");
     // Direct draft writes hit the same rules.
     await as("authenticated", OWNER);
     await expect(
-      db.query("update public.listing_pricing set monthly_discount_bps = 6000 where listing_id = $1", [id]),
+      db.query("update public.listing_pricing set monthly_discount_bps = 10000 where listing_id = $1", [id]),
     ).rejects.toThrow(/discount cannot exceed/);
     await expect(
       db.query("update public.listing_pricing set weekly_discount_bps = 100, monthly_discount_bps = 0 where listing_id = $1", [id]),

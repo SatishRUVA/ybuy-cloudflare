@@ -7,10 +7,11 @@ const adminRpc = vi.fn();
 const getUser = vi.fn();
 const sessionsCreate = vi.fn();
 const sessionsExpire = vi.fn();
+const sessionsRetrieve = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: async () => ({ rpc: userRpc, auth: { getUser } }) }));
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc: adminRpc }) }));
 vi.mock("@/lib/payments/stripe", () => ({
-  getStripe: () => ({ checkout: { sessions: { create: sessionsCreate, expire: sessionsExpire } } }),
+  getStripe: () => ({ checkout: { sessions: { create: sessionsCreate, expire: sessionsExpire, retrieve: sessionsRetrieve } } }),
 }));
 
 import { GET } from "./route";
@@ -27,6 +28,7 @@ const start = {
   kind: "late_fee",
   amountCents: 5000,
   idempotencyKey: `balance:${BAL}:2`,
+  checkoutAttempt: 2,
   expiresMinutes: 60,
   listingTitle: "Party tent",
   customerId: "cus_1",
@@ -62,6 +64,44 @@ describe("GET /api/payments/balances", () => {
 });
 
 describe("POST /api/payments/balances/:id/checkout", () => {
+  it("returns 409 while another checkout is being opened", async () => {
+    adminRpc.mockResolvedValue({ data: { outcome: "in_progress" }, error: null });
+    const res = await checkout(post(), ctx());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "in_progress", message: "Opening payment…" });
+    expect(sessionsCreate).not.toHaveBeenCalled();
+  });
+
+  it("two overlapping requests create only one Stripe session", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let starts = 0;
+    adminRpc.mockImplementation(async (fn: string) => ({
+      data: fn === "balance_checkout_start" ? (++starts === 1 ? start : { outcome: "in_progress" }) : null,
+      error: null,
+    }));
+    sessionsCreate.mockImplementation(async () => {
+      await pending;
+      return { id: "cs_1", url: "https://checkout/cs_1", amount_total: 5000, payment_method_types: ["card"] };
+    });
+    const first = checkout(post(), ctx());
+    await vi.waitFor(() => expect(sessionsCreate).toHaveBeenCalledTimes(1));
+    const second = await checkout(post(), ctx());
+    expect(second.status).toBe(409);
+    release();
+    expect((await first).status).toBe(200);
+    expect(sessionsCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not replace a checkout that Stripe says is already paid", async () => {
+    adminRpc.mockResolvedValue({ data: { ...start, previousSessionId: "cs_old" }, error: null });
+    sessionsRetrieve.mockResolvedValue({ id: "cs_old", status: "complete", payment_status: "paid" });
+    const res = await checkout(post(), ctx());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "already_paid" });
+    expect(sessionsCreate).not.toHaveBeenCalled();
+  });
+
   it("404 for a bad id, 401 signed out", async () => {
     expect((await checkout(post(), ctx("nope"))).status).toBe(404);
     getUser.mockResolvedValue({ data: { user: null } });
@@ -83,16 +123,73 @@ describe("POST /api/payments/balances/:id/checkout", () => {
       payment_intent_data: { transfer_group: `booking_${BOOKING}` },
     });
     expect(adminRpc).toHaveBeenCalledWith("balance_checkout_start", { p_balance: BAL, p_renter: "u1" });
-    expect(adminRpc).toHaveBeenCalledWith("balance_checkout_opened", { p_balance: BAL, p_session: "cs_1" });
+    expect(adminRpc).toHaveBeenCalledWith(
+      "balance_checkout_opened",
+      expect.objectContaining({
+        p_balance: BAL,
+        p_session: "cs_1",
+        p_url: "https://checkout/cs_1",
+        p_attempt: 2,
+        p_expires_at: expect.any(String),
+      }),
+    );
+  });
+
+  it("reuses the existing open balance Checkout session without creating another", async () => {
+    const open = {
+      ...start,
+      openSession: {
+        id: "cs_existing",
+        url: "https://checkout/cs_existing",
+        expiresAt: "2027-03-01T16:00:00Z",
+      },
+    };
+    adminRpc.mockResolvedValue({ data: open, error: null });
+    const res = await checkout(post(), ctx());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: open.openSession.url });
+    expect(sessionsCreate).not.toHaveBeenCalled();
+    expect(adminRpc).not.toHaveBeenCalledWith("balance_checkout_opened", expect.anything());
+  });
+
+  it("expires a stale open session before creating its replacement", async () => {
+    adminRpc.mockResolvedValue({
+      data: { ...start, previousSessionId: "cs_old" },
+      error: null,
+    });
+    sessionsRetrieve.mockResolvedValue({ id: "cs_old", status: "open" });
+    sessionsExpire.mockResolvedValue({ status: "expired", payment_status: "unpaid" });
+    sessionsCreate.mockResolvedValue({ id: "cs_new", url: "https://checkout/cs_new", amount_total: 5000, payment_method_types: ["card"] });
+    const res = await checkout(post(), ctx());
+    expect(res.status).toBe(200);
+    expect(sessionsExpire).toHaveBeenCalledWith("cs_old");
+    expect(sessionsExpire.mock.invocationCallOrder[0]).toBeLessThan(sessionsCreate.mock.invocationCallOrder[0]!);
   });
 
   it("fails closed when the session offers more than cards", async () => {
     adminRpc.mockResolvedValue({ data: start, error: null });
     sessionsCreate.mockResolvedValue({ id: "cs_2", url: "https://x", amount_total: 5000, payment_method_types: ["card", "us_bank_account"] });
-    sessionsExpire.mockResolvedValue({});
+    sessionsExpire.mockResolvedValue({ status: "expired", payment_status: "unpaid" });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect((await checkout(post(), ctx())).status).toBe(502);
     expect(sessionsExpire).toHaveBeenCalledWith("cs_2");
+    expect(adminRpc).toHaveBeenCalledWith("balance_checkout_aborted", {
+      p_balance: BAL, p_session: "cs_2", p_attempt: 2,
+    });
+  });
+
+  it("recovers an expired session returned by an idempotent Stripe retry", async () => {
+    adminRpc.mockResolvedValue({ data: start, error: null });
+    sessionsCreate.mockResolvedValue({
+      id: "cs_expired", status: "expired", payment_status: "unpaid", url: null,
+      amount_total: 5000, payment_method_types: ["card"],
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await checkout(post(), ctx())).status).toBe(502);
+    expect(sessionsExpire).not.toHaveBeenCalled();
+    expect(adminRpc).toHaveBeenCalledWith("balance_checkout_aborted", {
+      p_balance: BAL, p_session: "cs_expired", p_attempt: 2,
+    });
   });
 
   it("maps balance_settled and balance_not_found", async () => {
