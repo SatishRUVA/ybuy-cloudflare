@@ -1,6 +1,7 @@
 /**
  * Listing photos are compressed in the browser at upload time and stored as fixed-width WebP
- * variants: `<key>/w<width>.webp`. No runtime image transformation is used (Vercel Hobby image-optimization quota,
+ * variants (JPEG fallback): `<key>/w<width>.webp`. The suffix is a lookup convention; the uploaded
+ * Content-Type identifies the format. No runtime image transformation is used (Vercel Hobby image-optimization quota,
  * Supabase transforms are not on Free). See audit §4.
  */
 export const IMAGE_VARIANT_WIDTHS = [320, 640, 960, 1280] as const;
