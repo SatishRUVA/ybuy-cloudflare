@@ -54,7 +54,9 @@ Bidding is never part of the wizard. It is offered only after the listing is liv
 - The return date itself is free for the next pickup or an owner block (unless a turnaround
   buffer applies).
 - Pricing, discounts (7+ and 30-day thresholds), inventory, blocked-date conflicts, turnaround
-  and the maximum length all use these two values. No other formula is allowed.
+  and the maximum length use these values. Early-return refunds use the remaining occupied-day
+  count (`last_day - freed_from_date + 1`) prorated against `max(1, return - pickup)` and capped
+  at the discounted rental amount; the inventory end date is shortened separately.
 
 | Pickup | Return | Rental days | Occupied dates |
 |---|---|---|---|
@@ -68,7 +70,9 @@ total.
 
 The booking stores its quote (rental, discounts, service fee, delivery, setup, tax, hold amount) in
 cents when it is created. Later changes to `platform_config` never change an existing booking or
-an open auction's floor and cap.
+an open auction's floor and cap. If the server's re-quote at booking creation is higher than the
+total shown on the review page, no Checkout session is opened until the renter confirms the new
+total; an equal or lower total proceeds.
 
 ## Refundable hold
 
@@ -148,7 +152,7 @@ the exact address is shared after booking. Address entry uses `AddressAutocomple
 | Bidding charges nothing | placing a bid never charges or authorizes the card | |
 | Winner | highest eligible bid gets an offer and pays in Checkout within the payment window; the booking is confirmed only by the Stripe webhook | `auction_payment_minutes` |
 | Winner can't pay | the offer lapses and the dates go to the next eligible bidder at their own bid, with a new payment window; if nobody pays, the dates go back to normal booking | `auction_payment_minutes` |
-| Payment window | ends at the payment minutes or the pickup cutoff, whichever is first | |
+| Payment window | offer expiry is the earlier of the configured payment duration and the pickup cutoff minus the pickup margin, Checkout-session lifetime, and 4-minute safety buffer; starting Checkout extends the hold through the session and webhook grace, still before the pickup margin. If the minimum offer window cannot fit, the auction is unsold. | `auction_payment_minutes`, `auction_pickup_margin_minutes`, `checkout_session_minutes`, `auction_min_offer_minutes` |
 | No bids | dates go back to normal booking at the daily price | |
 | Delivery | not offered on bid dates (pickup only) | |
 

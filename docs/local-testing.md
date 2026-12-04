@@ -10,6 +10,23 @@ Uses the real Supabase dev project and Stripe **test** keys in `.env.local` (not
 3. `pnpm dev` (keep it running; the seed drives its API). If it is not on the site URL's port, set
    `SEED_APP_URL=http://localhost:<port>`. Unset `RESEND_API_KEY` to avoid emailing `@ybuy.test`.
 
+## Local concurrency script: handoff PIN key
+
+The PIN scenario in `scripts/db/booking-concurrency.mjs` needs `handoff_pin_key` in the local
+Supabase Vault. After `pnpm supabase start`, open the local SQL editor at
+`http://127.0.0.1:54323` (or connect to the local database) and create a local-only random key:
+
+```sql
+select vault.create_secret('<random 32+ character value>', 'handoff_pin_key');
+```
+
+Do not use a production or dev-project key and do not commit the generated value. Run the
+concurrency script against the local database only; changing this key invalidates any PINs issued
+with the old key.
+
+The balance Checkout lease can be checked independently with
+`pnpm db:concurrency -- --yes --only balances`; it does not need the PIN key.
+
 ## Seed (idempotent)
 `pnpm seed:testusers [--skip-bookings] [--auto-pay]`
 - Creates users, profiles, Stripe Connect accounts, listings, the auction, then bookings through the

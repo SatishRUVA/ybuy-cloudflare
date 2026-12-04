@@ -87,8 +87,10 @@ bookings or an active auction cannot be archived.
    discounts, service fee, tax, optional services, and refundable hold. The hold is displayed
    separately and is not added to the amount due at checkout.
 4. **Create the payment hold and pay.** The server rechecks the listing, date range, units,
-   blocked dates, slots, and quote, then creates a time-limited pending booking and Stripe
-   Checkout session. The units are held during this payment window.
+   blocked dates, slots, and quote. If the new total is higher than the review total, the renter
+   must confirm the new amount before a booking or Checkout session is created; equal or lower
+   totals continue. The server then creates a time-limited pending booking and Stripe Checkout
+   session. The units are held during this payment window.
 5. **Wait for payment confirmation.** A verified Stripe webhook confirms the booking. A browser
    redirect alone never confirms it. Each Stripe event is recorded once by its event id
    (`stripe_events`), so a repeated or retried event cannot confirm, refund or pay out twice. The booking then appears in both parties' activity and the
@@ -204,8 +206,8 @@ inventory can still be booked if enough units remain.
 3. A qualifying late bid may extend the close time, within configured extension limits and never
    beyond the pickup cutoff (24 hours before the first pickup). Once the cutoff is reached, no
    further extension happens and the auction closes on time.
-4. At close, the highest eligible bid is offered the dates at that bid. Equal bids go to the
-   earlier bid. A bid at or after the close time is rejected. The winner starts payment
+4. At close, the highest eligible bid is offered the dates at that bid. Equal bids are ordered by
+   earlier `placed_at`, then lower sequence number. A bid at or after the close time is rejected. The winner starts payment
    in Checkout during the offer window. Payment confirmation still requires the Stripe webhook.
 5. If that offer expires unpaid, the next eligible bidder may receive an offer. If no eligible
    bidder pays, the auction becomes unsold and its reservation is released back to normal booking.
@@ -242,9 +244,12 @@ standard wizard:
   unfilled Saturday return window is available.
 
 This is a distinction between the database's **pickup weekday rule** and the booking flow's
-**handoff-slot requirement**. If the intended product policy is "weekday pickups, but weekend
-returns are okay," pickup-day availability and return handoff hours need to be configured
-separately. Changing only the weekday check would not create a weekend return slot.
+**handoff-slot requirement**. The combined behavior is covered in
+`supabase/tests/pickup-windows.test.ts`: the return date passes the weekday rule, but booking is
+rejected with `pickup_slot_invalid` because no weekend return slot exists. If the intended product
+policy is "weekday pickups, but weekend returns are okay," pickup-day availability and return
+handoff hours need to be configured separately. Changing only the weekday check would not create a
+weekend return slot.
 
 ## Overlap examples
 
@@ -276,6 +281,6 @@ formats server results. Relevant behavior is covered by:
   `supabase/tests/no-show-refunds.test.ts`, and `supabase/tests/unresolved-handoffs.test.ts`
 - `e2e/listing.spec.ts`, `e2e/booking.spec.ts`, `e2e/auction.spec.ts`, and `e2e/handoff.spec.ts`
 
-The weekend-return limitation above is current behavior to verify against product policy; tests
-confirm the separate weekday rule and slot checks, but do not currently cover weekday-only
-availability with a weekend return.
+The weekend-return limitation above is verified current behavior and remains a product policy
+question; `supabase/tests/pickup-windows.test.ts` covers weekday-only availability with a weekend
+return request.
