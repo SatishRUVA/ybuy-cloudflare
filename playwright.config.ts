@@ -18,11 +18,22 @@ export default defineConfig({
   projects: [
     {
       name: "mobile-390",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 390, height: 844 },
+        // Default to the configured centre so the declined-location prompt stays out of tests.
+        permissions: ["geolocation"],
+        geolocation: { latitude: 41.2565, longitude: -95.9345 },
+      },
     },
     {
       name: "desktop-1280",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 900 },
+        permissions: ["geolocation"],
+        geolocation: { latitude: 41.2565, longitude: -95.9345 },
+      },
     },
   ],
   webServer: [
@@ -53,6 +64,9 @@ export default defineConfig({
         // Google address suggestions are mocked by the same server (Places API New).
         GOOGLE_MAPS_API_KEY: "g_mock",
         GOOGLE_PLACES_API_BASE: `http://127.0.0.1:${MOCK_PORT}`,
+        // Location fallback for visitors who decline the browser prompt (stands in for the IP headers).
+        DEV_GEO_ZIP: "68102",
+        DEV_GEO_CITY: "Omaha",
         NO_PROXY: "127.0.0.1,localhost",
         no_proxy: "127.0.0.1,localhost",
       },

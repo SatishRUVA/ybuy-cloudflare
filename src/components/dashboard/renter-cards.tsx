@@ -36,6 +36,7 @@ export function BookingCard({ b }: { b: RenterBooking }) {
         </div>
         <p className="text-body-md text-muted-foreground">
           {formatDateSpan(b.startDate, b.endDate)} · {units}
+          {b.publicCode ? ` · ${b.publicCode}` : ""}
         </p>
         <p className="text-body-md text-muted-foreground">{handoffSummary(b.handoff, b.windows)}</p>
         <p className="text-label-lg text-foreground tabular-nums">Total {formatCents(b.totalCents)}</p>

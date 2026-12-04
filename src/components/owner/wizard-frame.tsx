@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ListingPreview, type PreviewState } from "@/components/owner/listing-preview";
@@ -27,82 +28,95 @@ export function previewFromData(data: WizardData, config: WizardConfig, today: s
 }
 
 /**
- * The prototype's page frame: an optional sticky progress header, the step column, and the
- * "How renters will see it" card (sticky from 900px, a bottom sheet behind "Preview" below that).
+ * The wizard's page frame: a sticky header with the three-screen stepper, the step column, and the
+ * live preview (sticky from the split breakpoint, a bottom sheet behind "Preview" below that).
+ * Without `screens` (bidding and live screens) the header shows only the logo and Preview.
  */
 export function WizardFrame({
-  progress,
+  screens,
+  screen = 0,
+  onScreen,
   preview,
   previewNote,
   config,
   children,
 }: {
-  /** Step N of 6 and how far along, wizard only. */
-  progress?: { step: number; total: number; label: string };
+  screens?: string[];
+  screen?: number;
+  /** Earlier screens can be revisited; later ones open through Continue. */
+  onScreen?: (i: number) => void;
   preview: PreviewState;
   previewNote: string;
   config: WizardConfig;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const left = progress ? progress.total - progress.step : 0;
-  const pct = progress ? Math.round((progress.step / progress.total) * 100) : 0;
-  const text = progress
-    ? `Step ${progress.step} of ${progress.total}: ${progress.label}${left ? `, about ${left} min left` : ""}`
-    : "";
 
   return (
     <div data-wizard-frame>
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="mx-auto flex min-h-12 max-w-wizard items-center gap-2 px-4 py-2">
-          <Link href="/" className="mr-auto text-[1.25rem] font-bold tracking-[-0.02em] text-primary">
+        <div className="mx-auto flex min-h-16 max-w-wizard items-center gap-1 px-4 py-2 xs:gap-3">
+          <Link href="/" className="text-[1.25rem] font-bold tracking-[-0.02em] text-primary">
             YBuy
           </Link>
+          {screens ? (
+            <nav aria-label="Progress" className="mx-auto">
+              <ol className="flex items-center gap-1 xs:gap-1.5">
+                {screens.map((label, i) => {
+                  const done = i < screen;
+                  const on = i === screen;
+                  return (
+                    <li key={label} className="flex items-center gap-1 xs:gap-1.5">
+                      {i > 0 ? <span aria-hidden="true" className="h-px w-2.5 bg-border xs:w-5 split:w-7" /> : null}
+                      <button
+                        type="button"
+                        disabled={!done}
+                        aria-current={on ? "step" : undefined}
+                        onClick={() => onScreen?.(i)}
+                        className={cn(
+                          "flex min-h-10 items-center gap-2 rounded-full px-1.5 text-label-lg disabled:cursor-default",
+                          done ? "cursor-pointer text-foreground hover:bg-surface-low" : on ? "text-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-6 place-items-center rounded-full border text-label-sm tabular-nums",
+                            done && "border-primary bg-primary text-primary-foreground",
+                            on && "border-foreground bg-foreground text-background",
+                            !done && !on && "border-border",
+                          )}
+                        >
+                          {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                        </span>
+                        <span className={cn(!on && "sr-only split:not-sr-only")}>
+                          {label}
+                          {done ? <span className="sr-only"> (done)</span> : null}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          ) : (
+            <span className="mr-auto" />
+          )}
           <button
             type="button"
-            className={cn(linkButton, "split:hidden")}
+            className={cn(linkButton, "px-1.5 split:hidden")}
             aria-expanded={open}
             aria-controls="listing-preview"
             onClick={() => setOpen((o) => !o)}
           >
             {open ? "Close preview" : "Preview"}
           </button>
-          {progress ? (
-            <Link href="/owner" className={linkButton}>
-              Save and exit
+          {screens ? (
+            <Link href="/owner" className={cn(linkButton, "px-1.5 text-muted-foreground")}>
+              Close
             </Link>
           ) : null}
         </div>
-        {progress ? (
-          <div className="mx-auto flex max-w-wizard items-center gap-3 px-4 pb-3">
-            <div
-              role="progressbar"
-              aria-label="Listing progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-surface-high"
-            >
-              {/* One segment per step (inline widths aren't allowed); done ones fill in. */}
-              {Array.from({ length: progress.total }, (_, i) => (
-                <i
-                  key={i}
-                  className={cn(
-                    "block h-full flex-1 transition-colors duration-300",
-                    i < progress.step && "bg-primary",
-                    i === progress.step - 1 && "rounded-r-full",
-                  )}
-                />
-              ))}
-            </div>
-            <span
-              aria-live="polite"
-              className="text-label-md font-normal whitespace-nowrap text-muted-foreground"
-            >
-              {text}
-            </span>
-          </div>
-        ) : null}
       </header>
 
       <div className="mx-auto grid max-w-wizard items-start px-4 pt-7 pb-36 split:grid-cols-[minmax(0,1fr)_340px] split:gap-10">

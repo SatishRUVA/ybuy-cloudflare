@@ -51,6 +51,35 @@ it("enforces max_rental_days", async () => {
   await expect(book(t, { end: 6, ret: slot(6, 10) })).rejects.toThrow(/invalid_dates/);
 });
 
+it("weekday-only listing permits the return date rule but has no weekend return slot", async () => {
+  const fridayOffset = ((5 - new Date().getUTCDay() + 7) % 7) + 7;
+  const saturdayOffset = fridayOffset + 1;
+  const fridayDow = new Date(`${isoDate(fridayOffset)}T00:00:00Z`).getUTCDay();
+  await t.as("superuser");
+  await t.db.query("update public.listings set available_weekdays = array[$2]::integer[] where id = $1", [
+    LISTING,
+    fridayDow,
+  ]);
+  await t.db.query("delete from public.listing_pickup_hours where listing_id = $1 and weekday <> $2", [
+    LISTING,
+    fridayDow,
+  ]);
+  await t.as("authenticated", OTHER);
+  const slots = await t.one<Array<{ start: string }>>(
+    "select public.pickup_slots($1, $2::date) as r",
+    [LISTING, isoDate(saturdayOffset)],
+  );
+  expect(slots).toEqual([]);
+  await expect(
+    book(t, {
+      start: fridayOffset,
+      end: saturdayOffset,
+      pickup: slot(fridayOffset, 9),
+      ret: slot(saturdayOffset, 10),
+    }),
+  ).rejects.toThrow(/pickup_slot_invalid/);
+});
+
 it("owner saves timezone and hours; bad input is refused", async () => {
   await t.as("authenticated", OWNER);
   const r = await t.one<{ timezone: string; hours: unknown[] }>(

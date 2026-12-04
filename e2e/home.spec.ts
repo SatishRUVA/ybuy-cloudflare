@@ -14,26 +14,43 @@ test.beforeEach(async ({ request }) => {
 
 test("hero search opens /search with the URL filters", async ({ page }) => {
   await gotoHydrated(page, "/");
+  await expect(page.getByText("Nearby · 5 mi")).toBeVisible();
   await page.getByLabel("What do you need?").fill("ladder");
-  await page.getByLabel("ZIP code").fill("68512");
+  await page.getByLabel("Distance").click();
+  await page.getByRole("option", { name: "Within 10 miles" }).click();
   await pickRange(page, "2030-03-10", "2030-03-11");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/search\?/);
   const url = new URL(page.url());
   expect(Object.fromEntries(url.searchParams)).toEqual({
     q: "ladder",
-    zip: "68512",
+    lat: "41.257",
+    lng: "-95.934",
     from: "2030-03-10",
     to: "2030-03-11",
+    dist: "10",
   });
 });
 
-test("hero search validates the ZIP", async ({ page }) => {
+test("hero search offers distance instead of a ZIP field", async ({ page }) => {
   await gotoHydrated(page, "/");
-  await page.getByLabel("ZIP code").fill("00000");
+  const form = page.getByRole("search", { name: "Find a rental" });
+  await expect(form.getByLabel("Distance")).toBeVisible();
+  await expect(form.getByLabel("City or ZIP code")).toHaveCount(0);
+  await form.getByLabel("Distance").click();
+  await expect(page.getByRole("option", { name: "Any distance" })).toBeVisible();
+});
+
+test("hero badge follows the chosen distance, including after a search", async ({ page }) => {
+  await gotoHydrated(page, "/");
+  await expect(page.getByText("Nearby · 5 mi")).toBeVisible();
+  await page.getByLabel("Distance").click();
+  await page.getByRole("option", { name: "Within 25 miles" }).click();
+  await expect(page.getByText("Nearby · 25 mi")).toBeVisible();
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("We don't have that ZIP code.")).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/dist=25/);
+  await page.goto("/");
+  await expect(page.getByText("Nearby · 25 mi")).toBeVisible();
 });
 
 test("category chips come from the categories and open a filtered search", async ({ page }) => {
@@ -96,12 +113,11 @@ test("a failed section can be retried", async ({ page }) => {
   await expect(section(page, "Live bidding").getByRole("article").first()).toBeVisible();
 });
 
-test("Use my location re-centres the sections", async ({ page, context }) => {
+test("location is requested on load and re-centres the sections", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 40.8136, longitude: -96.7026 });
   await gotoHydrated(page, "/");
-  await page.getByRole("button", { name: "Use my location" }).click();
-  await expect(page.getByText("Showing rentals near your location")).toBeVisible();
+  await expect(page.getByText("Nearby · 5 mi")).toBeVisible();
   await section(page, "Near you").getByRole("link", { name: /See all/ }).click();
   await expect(page).toHaveURL(/lat=40\.814/);
 });

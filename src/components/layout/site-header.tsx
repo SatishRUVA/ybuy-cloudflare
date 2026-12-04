@@ -3,6 +3,7 @@
 import { useRealtimeUnread } from "@/lib/queries/use-realtime-unread";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { HeaderActions } from "./header-actions";
+import { LocationChip } from "./location-chip";
 import { Logo } from "./logo";
 import { PrimaryNav } from "./primary-nav";
 
@@ -21,6 +22,7 @@ export function SiteHeader({ devSlot }: { devSlot?: React.ReactNode } = {}) {
         <PrimaryNav unreadMessages={signedIn?.unread.messages ?? 0} mode={signedIn?.mode ?? null} />
         <div className="flex items-center gap-2">
           {devSlot}
+          <LocationChip />
           <HeaderActions viewer={resolved} />
         </div>
       </div>

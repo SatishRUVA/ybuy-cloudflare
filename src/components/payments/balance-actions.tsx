@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 
 type Action = "pay" | "offset";
 
-async function post(url: string): Promise<{ ok: boolean; body: { url?: string; message?: string } }> {
+async function post(url: string): Promise<{ ok: boolean; body: { url?: string; message?: string; error?: string } }> {
   const res = await fetch(url, { method: "POST" });
-  const body = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+  const body = (await res.json().catch(() => ({}))) as { url?: string; message?: string; error?: string };
   return { ok: res.ok, body };
 }
 
@@ -27,7 +27,12 @@ export function BalanceActions({ balanceId, canOffset }: { balanceId: string; ca
     setBusy(action);
     setError(null);
     try {
-      const { ok, body } = await post(`/api/payments/balances/${balanceId}/${action === "pay" ? "checkout" : "offset"}`);
+      const url = `/api/payments/balances/${balanceId}/${action === "pay" ? "checkout" : "offset"}`;
+      let { ok, body } = await post(url);
+      if (action === "pay" && !ok && body.error === "in_progress") {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        ({ ok, body } = await post(url));
+      }
       if (!ok) {
         setError(body.message ?? "Try again in a moment.");
         router.refresh();
@@ -50,7 +55,7 @@ export function BalanceActions({ balanceId, canOffset }: { balanceId: string; ca
       <div className="flex flex-wrap gap-3">
         <Button size="sm" loading={busy === "pay"} disabled={busy !== null} onClick={() => run("pay")}>
           <Lock aria-hidden="true" />
-          Pay now
+          {busy === "pay" ? "Opening payment…" : "Pay now"}
         </Button>
         {canOffset ? (
           <Button size="sm" variant="secondary" loading={busy === "offset"} disabled={busy !== null} onClick={() => run("offset")}>

@@ -149,6 +149,7 @@
   --animate-enter: enter 220ms var(--ease-enter);
   --animate-exit: exit 150ms var(--ease-exit) forwards;
   --animate-sheet-up: sheet-up 220ms var(--ease-enter);
+  --animate-sheet-down: sheet-down 180ms var(--ease-exit) forwards;
   --animate-spin: spin 1s linear infinite;
   --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   /* Hero story tabs: the active tab's bar fills over one story (see hero-stories.tsx). */
@@ -171,6 +172,11 @@
   }
   @keyframes sheet-up {
     from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-down {
+    to {
       transform: translateY(100%);
     }
   }
@@ -276,10 +282,6 @@
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
-  ::selection {
-    background-color: var(--color-selected);
-    color: var(--color-selected-foreground);
-  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -301,4 +303,32 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
    mobile tab bar around it (public/ybuy-list-item-prototype.html). */
 body:has([data-wizard-frame]) :is([data-site-header], [data-site-footer], [data-mobile-nav]) {
   display: none;
+}
+
+/* Staff portals stay inside the app shell: only the Control center is monochrome. */
+[data-portal] {
+  --color-primary: #0f5a43;
+  --color-primary-strong: #003828;
+  --color-secondary: #256a52;
+  --color-ring: #0f5a43;
+}
+
+[data-portal="control"] {
+  --color-primary: #1f2937;
+  --color-primary-foreground: #ffffff;
+  --color-primary-strong: #111827;
+  --color-secondary: #374151;
+  --color-secondary-foreground: #ffffff;
+  --color-selected: #f3f4f6;
+  --color-selected-foreground: #111827;
+  --color-success: #374151;
+  --color-success-container: #f3f4f6;
+  --color-warning: #4b5563;
+  --color-warning-container: #f9fafb;
+  --color-warning-foreground: #1f2937;
+  --color-hero: #111827;
+  --color-hero-muted: #e5e7eb;
+  --color-hero-subtle: #d1d5db;
+  --color-hero-accent: #9ca3af;
+  --color-ring: #1f2937;
 }

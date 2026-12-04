@@ -40,6 +40,7 @@ beforeEach(() => {
   process.env.OPENROUTER_API_KEY = "or-test-key";
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   download.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
   rpc.mockImplementation(async (name: string) =>
@@ -96,6 +97,7 @@ describe("POST /api/owner/listings/[id]/ai-draft", () => {
   it("a provider error or timeout is a friendly failure", async () => {
     fetchMock.mockResolvedValueOnce(new Response("nope", { status: 500 }));
     expect((await POST(post({ paths: [PATH] }), ctx)).status).toBe(502);
+    expect(console.warn).toHaveBeenCalledWith("[ai-draft] provider returned non-2xx", { status: 500 });
     fetchMock.mockRejectedValueOnce(Object.assign(new Error("t"), { name: "TimeoutError" }));
     const res = await POST(post({ paths: [PATH] }), ctx);
     expect(res.status).toBe(502);

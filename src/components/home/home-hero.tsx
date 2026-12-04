@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
+import type { HomeLocation } from "@/lib/home/sections";
 import { HeroSearch } from "./hero-search";
 import { HeroStories } from "./hero-stories";
 
@@ -10,7 +11,17 @@ const QUICK_SEARCHES = ["Pressure washer", "Folding tables", "Carpet cleaner"];
  * Homepage hero (YBuy homepage redesign): deep green field, location badge, the search panel and
  * a reel of past rentals on the right.
  */
-export function HomeHero({ place }: { place: string }) {
+export function HomeHero({
+  badge,
+  location,
+  radiusMiles,
+  onRadiusChange,
+}: {
+  badge: string;
+  location: HomeLocation;
+  radiusMiles: number;
+  onRadiusChange: (miles: number) => void;
+}) {
   return (
     <section aria-labelledby="home-hero-heading" className="pt-4">
       <PageContainer>
@@ -45,7 +56,7 @@ export function HomeHero({ place }: { place: string }) {
           <div className="relative z-2 flex min-w-0 flex-col gap-5">
             <span className="inline-flex items-center gap-2 self-start rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-label-md font-semibold text-hero-muted">
               <span aria-hidden="true" className="size-2 rounded-full bg-hero-accent" />
-              <span className="first-letter:uppercase">{place}</span>
+              <span className="first-letter:uppercase">{badge}</span>
             </span>
             <h1
               id="home-hero-heading"
@@ -57,7 +68,11 @@ export function HomeHero({ place }: { place: string }) {
               Rent tools, camping gear and party supplies from neighbors. Book in a minute, pick it
               up this afternoon, hand it back when you&apos;re done.
             </p>
-            <HeroSearch />
+            <HeroSearch
+              location={location}
+              radiusMiles={radiusMiles}
+              onRadiusChange={onRadiusChange}
+            />
             <ul className="flex flex-wrap gap-2">
               {QUICK_SEARCHES.map((term) => (
                 <li key={term}>

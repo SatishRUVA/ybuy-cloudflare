@@ -1,8 +1,11 @@
 # Runbook
 
-How to run YBuy in production. There is no admin area yet: everything below is the Supabase **SQL
-editor** (a privileged session), the Stripe Dashboard, and the Vercel dashboard. The detailed
-step lists for each alert are in [api-gaps.md](./api-gaps.md); this page is the map.
+How to run YBuy in production. Routine work happens in the staff portals: `/admin/sign-in` for
+Admin and `/control/sign-in` for Super Admin (separate seeded accounts, email code then TOTP).
+Everything else is the Supabase **SQL editor** (a privileged session), the Stripe Dashboard and the
+Vercel dashboard. The detailed step lists for each alert are in [api-gaps.md](./api-gaps.md); this
+page is the map. The customer-facing Help page (`/help?booking=<id>`) opens `DP-` cases that appear
+in Admin → Disputes and pause the owner's payout until resolved.
 
 ## Moving parts
 
@@ -43,14 +46,14 @@ cause is missing Vault secrets or a wrong `CRON_SECRET`. You can run any of them
 
 ## Daily routine (10 minutes)
 
-1. **Ops alerts:** `select kind, ref, booking_id, detail, created_at from ops_alerts where created_at > now() - interval '1 day' order by created_at desc;`
+1. **Staff queues:** Admin → Dashboard (range selector), Disputes (48 h response target), Support inbox (overdue/high priority), Listings (`pending_review`), Refunds and Payouts (`failed`/`held`). Super Admin → Approvals for decisions over a staff refund limit. Contact details stay masked until a logged Reveal.
+2. **Ops alerts:** `select kind, ref, booking_id, detail, created_at from ops_alerts where created_at > now() - interval '1 day' order by created_at desc;`
    Each `kind` has its steps in api-gaps (`payout_failed`, `dispute_opened`, `dispute_lost`,
    `damage_manual_review`, `owner_cancel_review`, `fee_moved_to_balance`, `double_payment`,
    `unknown_refund`/`refund_mismatch`, `protection_shortfall`).
-2. **Support:** `select id, kind, topic, left(message, 120), reply_email, booking_id, created_at from support_requests where status = 'open' order by created_at;`
-   Reply by email, then `update support_requests set status = 'closed' where id = '<id>';`.
-3. **Stuck work:** listings in review, unresolved handoffs, claims in manual review (below).
-4. Stripe Dashboard → Payments → Disputes: anything with an evidence deadline.
+3. **Older support rows:** `select id, kind, topic, left(message, 120), reply_email, booking_id, created_at from support_requests where status = 'open' order by created_at;` (the inbox covers the staff workflow; this is the fallback for legacy rows).
+4. **Stuck work:** listings in review, unresolved handoffs, claims in manual review (below).
+5. Stripe Dashboard → Payments → Disputes: anything with an evidence deadline.
 
 ## Manual approvals
 

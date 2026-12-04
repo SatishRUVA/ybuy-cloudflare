@@ -80,9 +80,11 @@ describe("POST pause", () => {
     expect((await pause(post({ paused: "yes" }), ctx)).status).toBe(400);
   });
 
-  it("resume without payouts is a 409", async () => {
+  it("resume without payouts is a 422 input refusal", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "connect_required" } });
-    expect((await pause(post({ paused: false }), ctx)).status).toBe(409);
+    const res = await pause(post({ paused: false }), ctx);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: "connect_required" });
     expect(rpc).toHaveBeenCalledWith("listing_set_paused", { target: "11111111-1111-4111-8111-111111111111", p_paused: false });
   });
 });

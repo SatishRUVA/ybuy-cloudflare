@@ -8,12 +8,13 @@ import {
   ZipCode,
 } from "@/lib/quote/schema";
 
-/** POST /api/bookings. Prices are never sent by the client; the server quotes them. */
+/** The client quote is an acceptance guard; the server always recalculates the payable amount. */
 export const CreateBookingRequestSchema = z.strictObject({
   listingId: z.uuid(),
   startDate: IsoDate,
   endDate: IsoDate,
   quantity: z.number().int().min(1).max(999),
+  quoteTotalCents: z.number().int().nonnegative(),
   handoff: HandoffSchema,
   protection: z.boolean().optional(),
   installation: z.boolean().optional(),
@@ -44,6 +45,7 @@ export type BookingStatus = z.infer<typeof BookingStatusSchema>;
 
 export const CreatedBookingSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
   status: BookingStatusSchema,
   expiresAt: z.string(),
 });
@@ -75,6 +77,7 @@ export const BOOKING_ERROR_STATUS = {
   pickup_slot_invalid: 400,
   pickup_slot_full: 409,
   unpaid_balance: 409,
+  price_changed: 409,
   rate_limited: 429,
 } as const;
 export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
@@ -99,6 +102,7 @@ export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
   pickup_slot_invalid: "That pickup window isn't available. Choose another.",
   pickup_slot_full: "That pickup window just filled up. Choose another.",
   unpaid_balance: UNPAID_BALANCE_MESSAGE,
+  price_changed: "The price changed. Confirm the new total to continue.",
   rate_limited: "You are doing that too fast. Wait a moment and try again.",
 };
 

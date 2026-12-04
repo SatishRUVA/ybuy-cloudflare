@@ -80,18 +80,22 @@ it("a Dashboard refund is recorded as support and flagged, without changing the 
   expect(await t.one<number>("select public.booking_owner_net_cents(b) as r from public.bookings b where b.id = $1", [id])).toBe(1000);
 });
 
-it("a refund that fails after success is reversed in the ledger and flagged", async () => {
+it("ignores an older failed refund event after success and alerts support", async () => {
   const id = await paid();
   await queue(id, 100, "reason_a");
   const r = await t.one<string>("select id as r from public.payment_refunds where booking_id = $1", [id]);
   await t.as("service_role");
-  await t.db.query("select public.record_refund_result_by_id($1, 're_f', true)", [r]);
-  await t.db.query("select public.apply_stripe_money_event('evt_f', 'refund.failed', now(), $1)", [
-    { id: "re_f", amount: 100, status: "failed", metadata: {} },
+  await t.db.query("select public.apply_stripe_money_event('evt_refund_ok', 'refund.updated', now(), $1)", [
+    { id: "re_f", amount: 100, status: "succeeded", metadata: { payment_refund_id: r } },
+  ]);
+  await t.db.query("select public.apply_stripe_money_event('evt_refund_old_failure', 'refund.failed', now() - interval '1 minute', $1)", [
+    { id: "re_f", amount: 100, status: "failed", metadata: { payment_refund_id: r } },
   ]);
   await t.as("superuser");
-  expect(await t.one<number>("select sum(amount_cents)::int as r from public.money_ledger where kind = 'refund'")).toBe(0);
-  expect(await t.one<string>("select status as r from public.payment_refunds where id = $1", [r])).toBe("failed");
+  expect(await t.one<number>("select sum(amount_cents)::int as r from public.money_ledger where kind = 'refund'")).toBe(-100);
+  expect(await t.one<string>("select status as r from public.payment_refunds where id = $1", [r])).toBe("created");
+  expect(await t.one<number>("select refunded_cents as r from public.booking_payments where booking_id = $1", [id])).toBe(100);
+  expect(await t.one<number>("select count(*)::int as r from public.ops_alerts where kind = 'refund_event_out_of_order'")).toBe(1);
 });
 
 it("clients cannot record refund results", async () => {

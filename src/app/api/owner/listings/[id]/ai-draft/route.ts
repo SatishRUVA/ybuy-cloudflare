@@ -70,6 +70,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
   const started = Date.now();
   let status: "ok" | "invalid" | "failed" = "failed";
+  let stage: "photo_download" | "provider" = "photo_download";
   try {
     const images: string[] = [];
     for (const path of parsed.data.paths) {
@@ -78,6 +79,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       const bytes = Buffer.from(await blob.arrayBuffer()).toString("base64");
       images.push(`data:image/webp;base64,${bytes}`);
     }
+    stage = "provider";
     const { data: cats } = await db.from("categories").select("id, name").eq("is_active", true);
     const categories = (cats ?? []) as { id: string; name: string }[];
     const draft = await requestListingDraft({
@@ -95,7 +97,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       categoryId: matchCategory(draft.category, categories),
     });
   } catch (err) {
-    if (err instanceof AiDraftError) status = err.kind === "invalid" ? "invalid" : "failed";
+    if (err instanceof AiDraftError) {
+      status = err.kind === "invalid" ? "invalid" : "failed";
+      if (status === "failed") console.warn("[ai-draft] request failed", { usageId, stage, kind: err.kind });
+    }
     else console.error("[ai-draft] unexpected failure", err);
     return fail("ai_failed");
   } finally {

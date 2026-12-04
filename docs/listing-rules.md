@@ -3,6 +3,8 @@
 The source of truth for how owners list items and how renters book and bid on them. The clickable
 reference is `public/ybuy-list-item-prototype.html` (served at `/ybuy-list-item-prototype.html`,
 noindex). Prototype copy and behavior win over older design files for this flow.
+For end-to-end owner, renter, pickup/return, auction, and overlap examples, see
+[Owner, renter, rental, and auction flows](./flow/owner-renter-rental-auction-flows.md).
 
 All numbers below are defaults. They live in `platform_config` and are read from there; never
 hardcode them in app code. The database enforces every rule; the UI explains them.
@@ -12,17 +14,24 @@ They only see plain messages at the moment a rule applies.
 
 ## Flow
 
-1. **Photos** (1 to 4, JPG/PNG/WebP, 3 MB each). The first photo is the cover; any photo can be
-   made the cover. After the first upload the AI draft starts on its own.
-2. **AI draft**: title and description written from the photos (OpenRouter, server-only key),
-   required, always editable, limited regenerations. Failure falls back to typing.
-3. **Details**: category (pre-picked from the AI draft, shown as tiles) and replacement value
-   ("Renters don't see this").
-4. **Price**: daily price, units, discounts. A suggested daily price is shown from the value.
-5. **Availability**: when the listing opens, how long, which days, notice, days away.
-6. **Handoff**: pickup address, handoff times, delivery, setup help.
-7. **Review and publish.**
-8. **Live screen** with confetti, then two next steps: open dates for bids, and set up payouts.
+Three screens, with a live preview of the search card and listing page beside them. Each screen
+saves its parts in order when the owner presses Continue; nothing is saved by a separate "Save"
+action.
+
+1. **Item**
+   - Photos (1 to 4, JPG/PNG/WebP, 3 MB each). Upload, drop, or take a photo on phones. The first
+     photo is the cover; any photo can be made the cover.
+   - AI draft: after the first upload, the title, description and category are written from the
+     photos (OpenRouter, server-only key) and shown as a "Draft by AI" card with **Edit** and
+     **Regenerate**. Title, description and category are required and always editable.
+     Regenerations are limited. If the AI fails, the fields open empty to type.
+   - Replacement value ("Private": renters don't see it).
+2. **Price**: daily price (with a suggestion), weekly and monthly discounts (whole %, typed or
+   ±1), quantity, then availability: when the listing opens, how long, which days, notice,
+   days away.
+3. **Pickup**: pickup address, handoff times, delivery, setup assistance, then a review with Edit
+   links and **Publish listing**.
+4. **Live screen** with confetti, then two next steps: open dates for bids, and set up payouts.
 
 Bidding is never part of the wizard. It is offered only after the listing is live.
 
@@ -30,16 +39,56 @@ Bidding is never part of the wizard. It is offered only after the listing is liv
 
 | Rule | Default | Config |
 |---|---|---|
-| Rentals | 1 to 30 days (days = return date - pickup date, min 1) | `max_rental_days` |
+| Rentals | 1 to 30 days | `max_rental_days` |
 | Weekly discount | applies to 7+ day rentals, suggested 10% | `weekly_discount_min_days` |
 | Monthly discount | applies to 30-day rentals, suggested 25% | `monthly_discount_min_days` |
-| Discount limits | each 0 to 50%; monthly >= weekly | `max_discount_bps` |
+| Discount limits | each 0 to 99%; monthly >= weekly | `max_discount_bps` |
 | Suggested daily price | about 4% of the item value, at least $5 (a hint, not a rule) | `suggested_rate_bps`, `suggested_rate_min_cents` |
-| Refundable hold | 30% of the declared item value, per unit (× units booked) | `hold_bps` |
+| Refundable hold | 30% of the declared item value, per unit (× units booked). A card authorization, never a charge at checkout; see [Refundable hold](#refundable-hold) | `hold_bps` |
+
+### Rental days (one rule everywhere)
+
+- **Rental days** = `max(1, return date − pickup date)`. A same-day pickup and return is 1 day.
+- **Occupied dates** = pickup date through `max(pickup date, return date − 1)`, computed by the
+  SQL function `rental_last_day(start, end)` and stored on bookings as `last_day`.
+- The return date itself is free for the next pickup or an owner block (unless a turnaround
+  buffer applies).
+- Pricing, discounts (7+ and 30-day thresholds), inventory, blocked-date conflicts, turnaround
+  and the maximum length use these values. Early-return refunds use the remaining occupied-day
+  count (`last_day - freed_from_date + 1`) prorated against `max(1, return - pickup)` and capped
+  at the discounted rental amount; the inventory end date is shortened separately.
+
+| Pickup | Return | Rental days | Occupied dates |
+|---|---|---|---|
+| Mon | Mon | 1 | Mon |
+| Mon | Tue | 1 | Mon |
+| Mon | Wed | 2 | Mon, Tue |
 
 The two discounts replace the generic discount tiers. Renters pay the service fee on top; the
-owner keeps the full listed price. The refundable hold is shown separately, never added to the
-total, and released after the item comes back.
+owner keeps the full listed price. The refundable hold is shown separately and never added to the
+total.
+
+The booking stores its quote (rental, discounts, service fee, delivery, setup, tax, hold amount) in
+cents when it is created. Later changes to `platform_config` never change an existing booking or
+an open auction's floor and cap. If the server's re-quote at booking creation is higher than the
+total shown on the review page, no Checkout session is opened until the renter confirms the new
+total; an equal or lower total proceeds.
+
+## Refundable hold
+
+The hold and the checkout payment are separate money movements and are tracked separately.
+
+| Step | What happens | Config |
+|---|---|---|
+| Checkout | Renter pays the amount due (rental, fees, services, tax) and saves the card. No hold yet. | `booking_hold_minutes` (units held while paying) |
+| Before pickup | The server authorizes the hold on the saved card: a manual-capture, off-session Stripe PaymentIntent, with extended authorization where the card allows it | `hold_lead_hours` (24 h before pickup) |
+| Bank asks for action | Renter must complete it before a pickup PIN is issued; reminders are sent | `hold_action_deadline_hours`, `hold_reminder_hours`, `hold_max_attempts` |
+| Not authorized in time | No pickup PIN; the booking follows the missed-hold outcome | `hold_missed_outcome` (`renter_no_show`) |
+| Long rentals | The authorization is renewed before it expires | `hold_auth_validity_hours` (144), `hold_renew_margin_hours` (24) |
+| Return accepted | The hold is released | |
+| Damage claim | The hold is not released while a claim is open; what is captured follows the claim outcome (to be written in the claims policy) | `hold_capture_fee_payer` |
+
+Every hold call uses a database-issued idempotency key, so a retry can never create a second hold.
 
 ## Listing window (availability)
 
@@ -50,7 +99,7 @@ total, and released after the item comes back.
 | How long it stays open | 1 to 30 days: 1 week, 2 weeks, 30 days or an end date | `listing_max_open_days` |
 | Notice | same day (default), 1 day or 2 days | `listing_notice_options` |
 | Same-day booking | allowed; pickup must start at least 2 hours from now | `same_day_min_lead_minutes` |
-| Days of the week | any day, weekdays, weekends or chosen days | |
+| Pickup weekdays | any day, weekdays, weekends or chosen days | `available_weekdays` |
 | Days away | owner taps days on a calendar to block them | `max_blocked_ranges` |
 
 - The window starts on the opening date even when notice is longer; notice only limits how soon
@@ -58,6 +107,11 @@ total, and released after the item comes back.
 - A rental must fit inside the window (pickup on an open day; return no later than the day after
   the window ends). So a rental can't be longer than the window, and discounts that can't apply
   are called out to the owner ("Your 30-day discount won't apply").
+- The weekday rule validates the pickup/start day, not the return date. However, when handoff hours
+  are configured, the renter must also select a return handoff window. The wizard currently
+  creates those windows only on the selected pickup weekdays, so a weekend return after choosing
+  weekdays-only availability has no return slot and cannot proceed through checkout. See the
+  [end-to-end flow guide](./flow/owner-renter-rental-auction-flows.md#weekday-and-weekend-example).
 - A listing that opens later shows in search as soon as it is published, with
   "Available from <date>", so renters can book ahead.
 - When the window ends the listing closes (status `closed`). The owner gets a reminder
@@ -75,7 +129,7 @@ total, and released after the item comes back.
 | Time between rentals | none, 1 day or 2 days | `max_turnaround_days` |
 | Delivery | always both ways: drop off and pick up again, one fee for both trips | `max_delivery_fee_cents` |
 | Delivery distance | default 10 miles, up to 25 | `default_delivery_radius_miles`, `max_delivery_radius_miles` |
-| Setup help | only with delivery, owner sets the fee | `max_installation_fee_cents` |
+| Setup assistance | only with delivery (turning it on turns delivery on), owner sets the fee | `max_installation_fee_cents` |
 
 Handoff times apply to the days the listing is available. Renters see the neighborhood only;
 the exact address is shared after booking. Address entry uses `AddressAutocomplete`.
@@ -91,10 +145,14 @@ the exact address is shared after booking. Address entry uses `AddressAutocomple
 | Book now price | 130% of the daily price; ends bidding at once | `bid_cap_bps` (13000) |
 | Owner's lowest bid | owner picks, from 70% up to 130% (default 70%) | |
 | Bid step | $1 more than the current top bid | `bid_increment_cents` |
-| Anti-sniping | a bid in the last 2 minutes adds 2 minutes, at most 10 minutes in total | `anti_snipe_*` |
-| Closes | 24 hours before the first day's pickup | `bid_close_before_pickup_hours` |
-| Winner | highest bid; card saved when bidding, charged automatically on win | |
-| Winner can't pay | dates offered to the next-highest bidder at their bid, 1 hour to pay; then back to normal booking | `auction_offer_minutes` |
+| Anti-sniping | a bid in the last 2 minutes adds 2 minutes, at most 10 minutes in total, and never past the close cutoff below | `auction_extension_window_seconds`, `auction_extension_seconds`, `auction_max_extension_seconds` |
+| Closes | 24 hours before the first day's pickup (the hard cutoff; extensions stop there) | `bid_close_before_pickup_hours` |
+| Close boundary | a bid is accepted only while `now < ends_at`; a bid at or after `ends_at` is rejected | |
+| Ties | higher amount wins; equal amounts go to the earlier bid (`placed_at`), then the lower sequence number | |
+| Bidding charges nothing | placing a bid never charges or authorizes the card | |
+| Winner | highest eligible bid gets an offer and pays in Checkout within the payment window; the booking is confirmed only by the Stripe webhook | `auction_payment_minutes` |
+| Winner can't pay | the offer lapses and the dates go to the next eligible bidder at their own bid, with a new payment window; if nobody pays, the dates go back to normal booking | `auction_payment_minutes` |
+| Payment window | offer expiry is the earlier of the configured payment duration and the pickup cutoff minus the pickup margin, Checkout-session lifetime, and 4-minute safety buffer; starting Checkout extends the hold through the session and webhook grace, still before the pickup margin. If the minimum offer window cannot fit, the auction is unsold. | `auction_payment_minutes`, `auction_pickup_margin_minutes`, `checkout_session_minutes`, `auction_min_offer_minutes` |
 | No bids | dates go back to normal booking at the daily price | |
 | Delivery | not offered on bid dates (pickup only) | |
 
@@ -112,10 +170,18 @@ is not offered and the live screen says why. Renters keep booking other dates as
   value are refused with "We can't list items of this value right now." The values are never shown.
 - Bidding can only be opened once the listing is live.
 
+## Decisions
+
+- **Auction payment (decided 2026-12-04):** bidding charges nothing; the winner pays in Checkout
+  within `auction_payment_minutes`; if unpaid, the next eligible bidder is offered; if nobody pays,
+  the dates return to normal booking. Saving a card at the first bid and charging it on win is
+  **not** used.
+- **Rental days (decided 2026-12-04):** one formula, see [Rental days](#rental-days-one-rule-everywhere).
+
 ## Open questions
 
-- Winner payment: saving a card at the first bid and charging it on win, and offering the dates
-  to the next-highest bidder, are proposed and not yet confirmed. Until confirmed, keep the
-  current flow (winner has `auction_payment_window_minutes` to pay, then the next bidder is offered).
 - Suggested price formula (4% of value) is a placeholder until real rental data exists.
 - Tax on delivery and setup fees: see api-gaps `tax-review`.
+- Cancellation refunds, no-show outcomes and damage-claim deadlines need written policy numbers
+  (owner and renter side). The code supports them; the values must be confirmed.
+- Weekend returns for weekday-only listings (see the flows guide): allow or not.

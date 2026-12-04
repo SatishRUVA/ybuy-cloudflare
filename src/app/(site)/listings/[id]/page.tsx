@@ -11,7 +11,12 @@ import { OwnerCard } from "@/components/listing/owner-card";
 import { Banner } from "@/components/ui/banner";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
-import { absolutePhotoUrl, getListingDetail, type ListingDetail } from "@/lib/listing/detail";
+import {
+  absolutePhotoUrl,
+  getListingDetail,
+  ownerDisplayName,
+  type ListingDetail,
+} from "@/lib/listing/detail";
 import { getListingReviews } from "@/lib/reviews/service";
 import { formatDailyRate } from "@/lib/search/format";
 
@@ -199,7 +204,10 @@ export default async function ListingPage({ params }: Props) {
             pickupArea={listing.handoff.pickupArea}
             deliveryEnabled={listing.handoff.deliveryEnabled}
             tripFeeCents={listing.handoff.tripFeeCents}
-            holdAmountCents={listing.holdAmountCents}
+            discountTiers={listing.discountTiers}
+            ratingAverage={reviews.average}
+            ratingCount={reviews.count}
+            ownerName={listing.owner ? ownerDisplayName(listing.owner) : undefined}
             blockedRanges={listing.blockedRanges}
             maxRentalDays={listing.maxRentalDays}
             availableFrom={availableFrom}

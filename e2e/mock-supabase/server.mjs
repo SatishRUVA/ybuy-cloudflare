@@ -14,9 +14,11 @@ function reset() {
   state = {
     users: new Map(), // id -> user
     profiles: new Map(), // id -> row
-    sessions: new Map(), // access_token -> user id
+    sessions: new Map(), // access_token -> { id, aal }
     refresh: new Map(), // refresh_token -> user id
     codes: new Map(), // pkce auth code -> user id
+    staff: new Map(), // user id -> { role, status, refundLimitCents, refundDailyLimitCents }
+    challenges: new Map(), // challenge id -> { userId, factorId }
     emails: [], // sent emails {to, type, token, token_hash, redirect_to, expired, used, userId}
     objects: new Map(), // "bucket/path" -> {type, bytes}
     scenario: {
@@ -30,6 +32,7 @@ function reset() {
     searchFailures: 0, // next N search calls fail (error-state tests)
     quoteFailures: 0, // next N get_quote_inputs calls fail
     unitsAvailable: {}, // listing id -> free units override (sold-out tests)
+    quoteBlocked: null, // quote-only unavailable range (booking rejected after dates were pickable)
     owned: new Set(), // listing ids the signed-in e2e user owns (own-listing tests)
     slotIds: new Map(), // "listing|date|start" -> stable uuid
     bookings: [], // rows created by create_booking
@@ -53,13 +56,668 @@ function reset() {
       deferred: [], // events held back by /__mock/stripe/defer
       defer: false,
     },
+    // Phase 13: staff portals, customer cases and rewards. Seeded by /__mock/portal.
+    portal: {
+      tickets: [],
+      ticketMessages: [],
+      disputes: [],
+      disputeMessages: [],
+      notes: [],
+      devices: [],
+      approvals: [],
+      audit: [],
+      notifications: [],
+      rewards: [],
+      config: new Map(),
+      flags: new Map([
+        ["rewards_enabled", true],
+        ["referrals_enabled", true],
+        ["bidding_enabled", true],
+      ]),
+    },
   };
 }
 reset();
 
+const code = (prefix) => `${prefix}-${randomBytes(4).toString("base64url").toUpperCase().replace(/[^A-Z0-9]/g, "0").slice(0, 6)}`;
+
+/**
+ * Phase 13 staff/customer RPC stand-ins. Returns null for RPCs handled elsewhere so the
+ * existing marketplace handlers keep working. All refusals use the documented {ok:false,code}.
+ */
+function portalRpc(req, name, a) {
+  const portal = state.portal;
+  const info = bearerSession(req);
+  const me = info?.user ?? null;
+  const who = (id) => {
+    const profile = state.profiles.get(id);
+    return [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
+      state.users.get(id)?.user_metadata?.full_name || "Demo user";
+  };
+  const mask = (email) => String(email ?? "user@example.com").replace(/^([^@])[^@]*/, "$1***");
+  const gate = (superOnly = false) => {
+    if (!me) return { ok: false, code: "forbidden" };
+    const row = state.staff.get(me.id);
+    if (!row || row.status !== "active") return { ok: false, code: "forbidden" };
+    if (info.aal !== "aal2") return { ok: false, code: "mfa_required" };
+    if (superOnly && row.role !== "super_admin") return { ok: false, code: "forbidden" };
+    return null;
+  };
+  const audit = (member, action, module, entityType, entityId, reason = "") => {
+    portal.audit.push({
+      id: randomUUID(), at: now(), staffEmail: state.users.get(me?.id)?.email ?? "staff@demo.test",
+      action, module, entityType, entityId, result: "success", reason,
+    });
+  };
+  const match = (value, query) => String(value ?? "").toLowerCase().includes(String(query ?? "").toLowerCase());
+  const users = () => [...state.users.values()].filter((u) => u.email !== "staff@demo.test");
+  const bookingRows = () => state.bookings.map((b, i) => ({
+    id: b.id,
+    publicCode: `BK-${String(i + 1).padStart(6, "0")}`,
+    renterName: who(b.renter),
+    ownerName: who(b.args?.owner ?? users()[i % Math.max(users().length, 1)]?.id),
+    listingTitle: CATALOG.find((l) => l.id === b.args?.target)?.title ?? "Rental item",
+    status: b.status === "pending_payment" ? "confirmed" : b.status,
+    totalCents: b.args?.totalCents ?? 12500,
+    holdCents: b.args?.holdCents ?? 10000,
+    startDate: b.args?.from ?? daysFromNow(2),
+    termsVersion: "2026-11",
+  }));
+
+  if (name === "customer_help") {
+    if (!me) return { ok: false, code: "forbidden" };
+    const b = a.p_booking ? [a.p_booking] : null;
+    return {
+      tickets: portal.tickets.filter((t) => !t.customerId || t.customerId === me.id),
+      disputes: portal.disputes.filter((d) =>
+        (!b || d.bookingId === b[0]) && (!d.openedBy || d.openedBy === me.id)),
+    };
+  }
+  if (name === "open_dispute") {
+    if (!me) return { ok: false, code: "forbidden" };
+    if (!a.p_booking || !String(a.p_subject ?? "").trim() || !String(a.p_description ?? "").trim())
+      return { ok: false, code: "validation_failed" };
+    const booking = bookingRows().find((x) => x.id === a.p_booking) ?? bookingRows()[0];
+    const item = {
+      id: randomUUID(), publicCode: code("DP"), bookingId: a.p_booking,
+      bookingCode: booking?.publicCode ?? null, listingTitle: booking?.listingTitle ?? "Rental item",
+      subject: String(a.p_subject), stage: "open", side: "renter",
+      requestedCents: a.p_requested_cents ?? null,
+      respondBy: new Date(Date.now() + 48 * 3600_000).toISOString(),
+      openedBy: me.id, openedByName: who(me.id), emailMasked: mask(me.email),
+      assignee: null, decision: null, decisionCents: null, createdAt: now(),
+    };
+    portal.disputes.push(item);
+    portal.disputeMessages.push({
+      id: randomUUID(), disputeId: item.id, at: now(), author: who(me.id),
+      body: String(a.p_description), internal: false, attachments: [],
+    });
+    return { id: item.id, publicCode: item.publicCode, stage: item.stage };
+  }
+  if (name === "reply_dispute") {
+    if (!me) return { ok: false, code: "forbidden" };
+    const item = portal.disputes.find((d) => d.id === a.p_dispute);
+    if (!item) return { ok: false, code: "config_not_found" };
+    if (item.stage === "resolved") return { ok: false, code: "validation_failed" };
+    portal.disputeMessages.push({
+      id: randomUUID(), disputeId: item.id, at: now(), author: who(me.id),
+      body: String(a.p_body ?? ""), internal: false, attachments: a.p_attachments ?? [],
+    });
+    return { ok: true, id: randomUUID() };
+  }
+  if (name === "customer_ticket_reply" || name === "customer_ticket_survey") {
+    if (!me) return { ok: false, code: "forbidden" };
+    const ticket = portal.tickets.find((t) => t.id === a.p_ticket);
+    if (!ticket) return { ok: false, code: "config_not_found" };
+    if (name === "customer_ticket_survey") ticket.satisfaction = a.p_score;
+    else portal.ticketMessages.push({
+      id: randomUUID(), ticketId: ticket.id, at: now(), author: who(me.id),
+      channel: "in_app", body: String(a.p_body ?? ""),
+    });
+    return { ok: true };
+  }
+
+  if (name === "staff_disputes") {
+    const refused = gate();
+    if (refused) return refused;
+    return { items: portal.disputes.filter((d) => !a.p_stage || a.p_stage === "all" || d.stage === a.p_stage) };
+  }
+  if (name === "staff_dispute_act") {
+    const member = state.staff.get(me?.id);
+    const refused = gate();
+    if (refused) return refused;
+    const item = portal.disputes.find((d) => d.id === a.p_dispute);
+    if (!item) return { ok: false, code: "config_not_found" };
+    if (a.p_action === "assign") item.assignee = a.p_assignee ?? me.id;
+    if (a.p_action === "request_response") item.stage = "waiting_for_customer";
+    if (a.p_action === "close") item.stage = "resolved";
+    if (a.p_action === "decide") {
+      const cents = Number(a.p_decision_cents ?? 0);
+      if (cents > (member?.refundLimitCents ?? 10000)) {
+        const requestId = randomUUID();
+        portal.approvals.push({
+          id: requestId, kind: "refund", amountCents: cents, status: "pending",
+          reason: String(a.p_note ?? ""), entityId: item.id, createdAt: now(),
+        });
+        portal.audit.push({
+          id: randomUUID(), at: now(), staffEmail: me?.email ?? "staff@demo.test",
+          action: "approval_requested", module: "approvals", entityType: "approval",
+          entityId: requestId, result: "pending", reason: String(a.p_note ?? ""),
+        });
+        audit(member, "decide_over_limit", "disputes", "dispute", item.id, String(a.p_note ?? ""));
+        return { ok: true, needsApproval: true, requestId };
+      }
+      item.stage = "resolved";
+      item.decision = a.p_decision;
+      item.decisionCents = cents;
+    }
+    audit(member, a.p_action, "disputes", "dispute", item.id, String(a.p_note ?? ""));
+    return { ok: true };
+  }
+
+  if (name === "staff_support_inbox") {
+    const refused = gate();
+    if (refused) return refused;
+    const filter = String(a.p_filter ?? "all");
+    const mine = state.staff.get(me.id)?.role;
+    const items = portal.tickets.filter((t) =>
+      filter === "all" || filter === "all_open" && t.status !== "resolved" ||
+      filter === "mine" && t.assignee === me.id ||
+      filter === "unassigned" && !t.assignee ||
+      filter === "overdue" && t.status === "overdue" ||
+      filter === "high_priority" && t.priority === "high" ||
+      filter === "waiting" && t.status === "waiting" ||
+      filter === "resolved" && t.status === "resolved" || mine && false);
+    return {
+      items,
+      metrics: {
+        open: portal.tickets.filter((t) => t.status === "open").length,
+        overdue: portal.tickets.filter((t) => t.status === "overdue").length,
+        avgFirstReplyMins: 34, solvedFirstTime: 82, satisfaction: 4.6,
+      },
+    };
+  }
+  if (name === "staff_ticket_detail") {
+    const refused = gate();
+    if (refused) return refused;
+    const ticket = portal.tickets.find((t) => t.id === a.p_ticket);
+    if (!ticket) return { ok: false, code: "config_not_found" };
+    return {
+      ticket,
+      messages: portal.ticketMessages.filter((m) => m.ticketId === ticket.id),
+      customer: {
+        userId: ticket.customerId, name: ticket.customer, status: "active",
+        riskFlags: [], recentBookings: bookingRows().slice(0, 2).map((b) => ({
+          id: b.id, publicCode: b.publicCode, title: b.listingTitle, status: b.status,
+        })), moneySummary: "No balance due", otherTickets: portal.tickets.length - 1,
+        profileRoute: `/admin/customers/${ticket.customerId ?? ""}`,
+      },
+      savedReplies: portal.savedReplies ?? [],
+    };
+  }
+  if (name === "staff_saved_replies") {
+    const refused = gate();
+    if (refused) return refused;
+    return { items: portal.savedReplies ?? [] };
+  }
+  if (name === "staff_saved_reply_upsert") {
+    const refused = gate(true);
+    if (refused) return refused;
+    portal.savedReplies ??= [];
+    const id = a.p_id ?? randomUUID();
+    const row = { id, title: String(a.p_title ?? ""), body: String(a.p_body ?? "") };
+    const at = portal.savedReplies.findIndex((r) => r.id === id);
+    if (at < 0) portal.savedReplies.push(row);
+    else portal.savedReplies[at] = row;
+    audit(state.staff.get(me.id), "saved_reply", "support", "saved_reply", id);
+    return { ok: true, id };
+  }
+  if (name === "staff_ticket_action") {
+    const refused = gate();
+    if (refused) return refused;
+    const ticket = portal.tickets.find((t) => t.id === a.p_ticket);
+    if (!ticket) return { ok: false, code: "config_not_found" };
+    const payload = a.p_payload ?? {};
+    if (a.p_action === "assign") ticket.assignee = payload.assignee ?? me.id;
+    if (a.p_action === "escalate") ticket.priority = "high";
+    if (a.p_action === "resolve") { ticket.status = "resolved"; ticket.cause = payload.cause ?? "other"; }
+    if (a.p_action === "tag") ticket.tags = [...new Set([...(ticket.tags ?? []), ...(payload.tags ?? [])])];
+    if (a.p_action === "reply" || a.p_action === "internal_note") portal.ticketMessages.push({
+      id: randomUUID(), ticketId: ticket.id, at: now(), author: who(me.id),
+      channel: a.p_action === "reply" ? "email" : "internal", body: String(payload.body ?? ""),
+    });
+    audit(state.staff.get(me.id), a.p_action, "support", "ticket", ticket.id, String(a.p_reason ?? ""));
+    return { ok: true };
+  }
+  if (name === "staff_reviews") {
+    const refused = gate();
+    if (refused) return refused;
+    const filter = String(a.p_filter ?? "all");
+    const items = CATALOG.slice(0, 8).map((l, i) => ({
+      id: `review-${i + 1}`, bookingCode: `BK-${String(i + 1).padStart(6, "0")}`,
+      listingTitle: l.title, authorName: who(users()[0]?.id), subjectName: who(users()[1]?.id),
+      subjectRole: i % 2 ? "renter" : "owner", rating: 5 - (i % 2),
+      body: "Smooth handoff and the item was exactly as described.",
+      createdAt: new Date(Date.now() - i * 86_400_000).toISOString(), hidden: false,
+      reports: i === 2 ? 1 : 0, flags: i === 2 ? ["spam"] : [],
+    })).filter((r) => filter === "all" || filter === "reported" && r.reports > 0 ||
+      filter === "flagged" && r.flags.length > 0 || filter === "hidden" && r.hidden);
+    return { items };
+  }
+  if (name === "staff_review_action") {
+    const refused = gate();
+    if (refused) return refused;
+    audit(state.staff.get(me.id), a.p_action, "reviews", "review", a.p_review, String(a.p_reason ?? ""));
+    return { ok: true };
+  }
+
+  if (name === "staff_customer_profile") {
+    const refused = gate();
+    if (refused) return refused;
+    const u = state.users.get(a.p_user);
+    if (!u) return { ok: false, code: "config_not_found" };
+    return {
+      maskedName: who(u.id), emailMasked: mask(u.email), phoneMasked: "(***) ***-1234",
+      status: "active", rating: 4.8, bookingsCount: 7, listingsCount: 2,
+      spentCents: 42500, earnedCents: 18000, openTickets: portal.tickets.length,
+      openDisputes: portal.disputes.filter((d) => d.stage !== "resolved").length,
+      balanceOwedCents: 0, payoutStatus: "not_setup", verification: "verified",
+      signals: ["Frequent renter", "Two disputes in 90 days"],
+    };
+  }
+  if (name === "staff_customer_timeline") {
+    const refused = gate();
+    if (refused) return refused;
+    const items = [
+      ...bookingRows().slice(0, 3).map((b, i) => ({
+        id: `booking-${i}`, at: new Date(Date.now() - i * 86_400_000).toISOString(), kind: "booking",
+        title: `${b.publicCode} · ${b.listingTitle}`, detail: b.status,
+        route: `/admin/bookings/${b.id}`,
+      })),
+      ...portal.disputes.slice(0, 2).map((d) => ({
+        id: d.id, at: d.createdAt, kind: "dispute", title: `${d.publicCode} · ${d.subject}`,
+        detail: d.stage, route: "/admin/disputes",
+      })),
+      ...portal.notes.filter((n) => n.userId === a.p_user).map((n) => ({
+        id: n.id, at: n.at, kind: "note", title: "Staff note", detail: n.body,
+      })),
+    ];
+    return { items };
+  }
+  if (name === "staff_customer_linked") {
+    const refused = gate();
+    if (refused) return refused;
+    return { items: [] };
+  }
+  if (name === "staff_reveal") {
+    const refused = gate();
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim() || !String(a.p_code ?? "").trim())
+      return { ok: false, code: "validation_failed" };
+    const u = state.users.get(a.p_user);
+    if (!u) return { ok: false, code: "config_not_found" };
+    audit(state.staff.get(me.id), "reveal", "customers", "customer", u.id, String(a.p_reason));
+    return { value: a.p_kind === "phone" ? "(402) 555-0142" : u.email, kind: a.p_kind };
+  }
+  if (name === "staff_open_messages") {
+    const refused = gate();
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim() || !String(a.p_code ?? "").trim())
+      return { ok: false, code: "validation_failed" };
+    audit(state.staff.get(me.id), "open_messages", "customers", "customer", a.p_user, String(a.p_reason));
+    return { items: portal.ticketMessages.filter((m) => portal.tickets.some((t) => t.id === m.ticketId && t.customerId === a.p_user)) };
+  }
+  if (name === "staff_add_note") {
+    const refused = gate();
+    if (refused) return refused;
+    const note = { id: randomUUID(), at: now(), userId: a.p_user, body: String(a.p_body ?? ""), author: who(me.id) };
+    portal.notes.push(note);
+    audit(state.staff.get(me.id), "add_note", "customers", "customer", a.p_user);
+    return { ok: true, id: note.id };
+  }
+  if (name === "staff_queue_email") {
+    const refused = gate();
+    if (refused) return refused;
+    audit(state.staff.get(me.id), "queue_email", "customers", "customer", a.p_user, String(a.p_reason ?? ""));
+    return { ok: true };
+  }
+  if (name === "staff_set_account_status") {
+    const refused = gate();
+    if (refused) return refused;
+    audit(state.staff.get(me.id), "account_status", "customers", "customer", a.p_user ?? a.p_user_id, String(a.p_reason ?? ""));
+    return { ok: true, status: a.p_status ?? a[2] };
+  }
+
+  if (name === "admin_daily_stats") {
+    const refused = gate();
+    if (refused) return refused;
+    const factor = a.p_range === "today" ? 1 : a.p_range === "7d" ? 7 : a.p_range === "30d" ? 30 : 90;
+    return {
+      range: a.p_range ?? "30d", users: 142 + factor, activeRenters: 86, activeOwners: 41,
+      liveListings: CATALOG.filter((l) => !l.closed).length, pendingReviews: 3,
+      activeBookings: state.bookings.length + 12, completedBookings: 58, cancelledBookings: 4,
+      liveAuctions: state.auctions.length + 2, openDisputes: portal.disputes.filter((d) => d.stage !== "resolved").length,
+      openTickets: portal.tickets.filter((t) => t.status !== "resolved").length,
+      gmvCents: 1250000, revenueCents: 187500, refundsCents: 25000, paymentFailures: 2,
+    };
+  }
+  if (name === "staff_users") {
+    const refused = gate();
+    if (refused) return refused;
+    return {
+      items: users().map((u, i) => ({
+        id: u.id, name: who(u.id), emailMasked: mask(u.email), phoneMasked: "(***) ***-1234",
+        status: "active", role: i % 3 === 0 ? "owner" : "renter", bookings: i + 2, listings: i % 3,
+        spentCents: (i + 1) * 12500, createdAt: u.created_at, profileRoute: `/admin/customers/${u.id}`,
+      })).filter((r) => match(`${r.name} ${r.emailMasked}`, a.p_query) && (!a.p_status || a.p_status === "all" || r.status === a.p_status)),
+    };
+  }
+  if (name === "staff_owners") {
+    const refused = gate();
+    if (refused) return refused;
+    return {
+      items: users().slice(0, 4).map((u, i) => ({
+        id: u.id, name: who(u.id), emailMasked: mask(u.email), payoutStatus: i === 2 ? "held" : "not_setup",
+        heldCents: i === 2 ? 15000 : 0, listings: i + 1, rentals: i * 3,
+        earningsCents: (i + 1) * 45000, feesCents: (i + 1) * 6750, cancellations: i,
+        profileRoute: `/admin/customers/${u.id}`,
+      })).filter((r) => match(`${r.name} ${r.emailMasked}`, a.p_query)),
+    };
+  }
+  if (name === "staff_listings" || name === "staff_bookings" || name === "staff_auctions") {
+    const refused = gate();
+    if (refused) return refused;
+    if (name === "staff_listings") return {
+      items: CATALOG.map((l, i) => ({
+        id: l.id, publicCode: `LS-${String(i + 1).padStart(6, "0")}`, title: l.title,
+        ownerName: who(users()[i % users().length]?.id), status: l.closed ? "closed" : "live",
+        priceCents: l.rate, reviewValueCents: l.rate * 30, itemValueCents: l.rate * 40,
+        createdAt: new Date(l.created).toISOString(), reason: null,
+      })).filter((r) => match(`${r.title} ${r.publicCode} ${r.ownerName}`, a.p_query) && (!a.p_status || a.p_status === "all" || r.status === a.p_status)),
+    };
+    if (name === "staff_bookings") return {
+      items: bookingRows().filter((r) => match(`${r.publicCode} ${r.renterName} ${r.ownerName} ${r.listingTitle}`, a.p_query) && (!a.p_status || a.p_status === "all" || r.status === a.p_status)),
+    };
+    return {
+      items: state.auctions.map((x, i) => ({
+        id: x.id ?? `auction-${i}`, publicCode: `AU-${String(i + 1).padStart(6, "0")}`,
+        listingTitle: CATALOG.find((l) => l.id === x.listingId)?.title ?? "Rental item",
+        status: x.status ?? "live", floorCents: x.floorCents ?? 5000, capCents: x.capCents ?? 13000,
+        currentBidCents: x.currentBidCents ?? 8000, bids: x.bids ?? 3, endsAt: x.endsAt ?? now(),
+        ruleVersion: "2026-11",
+      })).filter((r) => match(`${r.publicCode} ${r.listingTitle}`, a.p_query) && (!a.p_status || a.p_status === "all" || r.status === a.p_status)),
+    };
+  }
+  if (["staff_listing_action", "staff_booking_action", "staff_owner_action", "staff_auction_action"].includes(name)) {
+    const refused = gate();
+    if (refused) return refused;
+    const entity = a.p_listing ?? a.p_booking ?? a.p_owner ?? a.p_auction;
+    audit(state.staff.get(me.id), a.p_action, name.replace("staff_", "").replace("_action", "s"),
+      name.includes("listing") ? "listing" : name.includes("booking") ? "booking" : name.includes("owner") ? "owner" : "auction",
+      entity, String(a.p_reason ?? ""));
+    if (name === "staff_booking_action" && a.p_action === "open_dispute") {
+      const item = {
+        id: randomUUID(), publicCode: code("DP"), bookingId: a.p_booking,
+        bookingCode: bookingRows().find((b) => b.id === a.p_booking)?.publicCode ?? null,
+        listingTitle: bookingRows().find((b) => b.id === a.p_booking)?.listingTitle ?? "Rental item",
+        subject: "Staff-reported problem", stage: "open", side: "staff", requestedCents: null,
+        respondBy: new Date(Date.now() + 48 * 3600_000).toISOString(), openedBy: me.id,
+        openedByName: who(me.id), emailMasked: mask(me.email), assignee: null,
+        decision: null, decisionCents: null, createdAt: now(),
+      };
+      portal.disputes.push(item);
+      return { ok: true, disputeId: item.id, publicCode: item.publicCode };
+    }
+    return { ok: true };
+  }
+
+  if (name === "staff_transactions") {
+    const refused = gate();
+    if (refused) return refused;
+    const kinds = ["charge", "payout", "refund", "fee"];
+    return {
+      items: kinds.map((kind, i) => ({
+        id: `tx-${i}`, publicCode: `PO-${String(i + 1).padStart(6, "0")}`, kind,
+        bookingCode: bookingRows()[0]?.publicCode ?? null, amountCents: (i + 1) * 2500,
+        status: i === 3 ? "failed" : "paid", stripeIdMasked: "pi_••••••••42",
+        createdAt: new Date(Date.now() - i * 3600_000).toISOString(), party: i === 1 ? "owner" : "renter",
+      })).filter((r) => match(`${r.publicCode} ${r.bookingCode} ${r.kind}`, a.p_query)),
+    };
+  }
+  if (name === "staff_payouts_portal") {
+    const refused = gate();
+    if (refused) return refused;
+    return {
+      items: users().slice(0, 4).map((u, i) => ({
+        id: `transfer-${i}`, publicCode: `PO-${String(i + 1).padStart(6, "0")}`, ownerName: who(u.id),
+        amountCents: (i + 1) * 10000, status: i === 2 ? "failed" : i === 3 ? "held" : "paid",
+        failureReason: i === 2 ? "Bank account needs verification" : null,
+        eligibleAt: new Date(Date.now() - i * 3600_000).toISOString(),
+        stripeTransferIdMasked: "tr_••••••••18",
+      })).filter((r) => !a.p_status || a.p_status === "all" || r.status === a.p_status),
+    };
+  }
+  if (name === "staff_payout_retry") {
+    const refused = gate();
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim() || !String(a.p_code ?? "").trim())
+      return { ok: false, code: "validation_failed" };
+    audit(state.staff.get(me.id), "payout_retry", "payouts", "transfer", a.p_transfer, String(a.p_reason));
+    return { ok: true, status: "scheduled" };
+  }
+  if (name === "staff_refunds_portal") {
+    const refused = gate();
+    if (refused) return refused;
+    return {
+      items: [
+        { id: "refund-1", publicCode: "RF-000123", bookingCode: bookingRows()[0]?.publicCode ?? null,
+          amountCents: 5000, status: "completed", cardLast4: "4242", reason: "Owner cancelled",
+          createdAt: now() },
+        { id: "refund-2", publicCode: "RF-000124", bookingCode: "BK-000002",
+          amountCents: 12500, status: "pending_approval", cardLast4: "1881", reason: "Not as described",
+          createdAt: now(), approvalRequestId: portal.approvals[0]?.id },
+      ].filter((r) => !a.p_status || a.p_status === "all" || r.status === a.p_status),
+    };
+  }
+  if (name === "staff_refund_request") {
+    const refused = gate();
+    if (refused) return refused;
+    const cents = Number(a.p_cents ?? 0);
+    if (!a.p_booking || cents <= 0) return { ok: false, code: "validation_failed" };
+    const allowed = cents <= (state.staff.get(me.id)?.refundLimitCents ?? 10000);
+    if (!allowed) {
+      const requestId = randomUUID();
+      portal.approvals.push({ id: requestId, kind: "refund", amountCents: cents, status: "pending",
+        reason: String(a.p_reason ?? ""), entityId: a.p_booking, createdAt: now() });
+      portal.audit.push({
+        id: randomUUID(), at: now(), staffEmail: me?.email ?? "staff@demo.test",
+        action: "approval_requested", module: "approvals", entityType: "approval",
+        entityId: requestId, result: "pending", reason: String(a.p_reason ?? ""),
+      });
+      audit(state.staff.get(me.id), "refund_request", "refunds", "booking", a.p_booking, String(a.p_reason ?? ""));
+      return { ok: true, allowed: false, needsApproval: true, requestId };
+    }
+    audit(state.staff.get(me.id), "refund_request", "refunds", "booking", a.p_booking, String(a.p_reason ?? ""));
+    return { ok: true, allowed: true };
+  }
+  if (name === "staff_refund_mark") {
+    const refused = gate();
+    if (refused) return refused;
+    audit(state.staff.get(me.id), "refund_mark", "refunds", "refund", a.p_refund, String(a.p_reason ?? ""));
+    return { ok: true };
+  }
+  if (name === "staff_notifications") {
+    const refused = gate();
+    if (refused) return refused;
+    return { items: portal.notifications.length ? portal.notifications : [
+      { id: "note-1", kind: "booking_confirmation", recipient: "c***@example.com",
+        status: "failed", attempts: 3, lastError: "SMTP timeout", createdAt: now() },
+      { id: "note-2", kind: "payout_ready", recipient: "o***@example.com",
+        status: "sent", attempts: 1, lastError: null, createdAt: now() },
+    ].filter((r) => !a.p_status || a.p_status === "all" || r.status === a.p_status) };
+  }
+
+  if (name === "staff_rewards") {
+    const refused = gate();
+    if (refused) return refused;
+    return {
+      items: users().slice(0, 5).map((u, i) => ({
+        userId: u.id, name: who(u.id), emailMasked: mask(u.email), points: (i + 1) * 250,
+        heldPoints: i === 3 ? 100 : 0, lifetimePoints: (i + 1) * 500, referrals: i,
+        lastActivity: now(), status: i === 3 ? "held" : "active", profileRoute: `/admin/customers/${u.id}`,
+      })).filter((r) => match(`${r.name} ${r.emailMasked}`, a.p_query)),
+      campaigns: [
+        { id: "campaign-1", name: "Spring referral bonus", points: 500, costCents: 500,
+          startsAt: now(), endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), status: "live" },
+      ],
+      summary: { pointsIssued: 12500, pointsRedeemed: 3200, redemptions: 32, abuseHolds: 1 },
+    };
+  }
+  if (name === "staff_reward_hold") {
+    const refused = gate();
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim() || !String(a.p_code ?? "").trim())
+      return { ok: false, code: "validation_failed" };
+    audit(state.staff.get(me.id), "reward_hold", "rewards", "customer", a.p_user, String(a.p_reason));
+    return { ok: true, heldPoints: Number(a.p_points ?? 0) };
+  }
+  if (name === "reward_award" || name === "reward_redeem") {
+    const refused = gate();
+    if (refused) return refused;
+    audit(state.staff.get(me.id), name, "rewards", "customer", a.p_user, String(a.p_reason ?? ""));
+    return name === "reward_award"
+      ? { ok: true, balance: Number(a.p_points ?? 0) }
+      : { ok: true, redemptionId: randomUUID(), costCents: Math.round(Number(a.p_points ?? 0)) };
+  }
+
+  if (name === "staff_config_rows") {
+    const refused = gate(true);
+    if (refused) return refused;
+    const defaults = {
+      fees: [{ key: "serviceFeeBps", value: 1200 }, { key: "ownerFeeBps", value: 1500 }],
+      bidding: [{ key: "bidFloorBps", value: 7000 }, { key: "bidCapBps", value: 13000 }],
+      insurance: [{ key: "waiverDeductibleCents", value: 5000 }],
+      delivery: [{ key: "defaultRadiusMiles", value: 10 }],
+      tax: [{ key: "taxRateBps", value: 725 }],
+      rewards: [{ key: "pointsPerDollar", value: 1 }, { key: "centPerPoint", value: 1 }],
+      listing: [{ key: "maxRentalDays", value: 30 }],
+    };
+    const rows = defaults[a.p_group] ?? defaults.fees;
+    return {
+      items: rows.map((r) => ({
+        ...r, version: 3, changedBy: "sam@demo.test", changedAt: now(), group: a.p_group ?? "fees",
+        value: portal.config.get(r.key) ?? r.value,
+      })),
+    };
+  }
+  if (name === "config_set") {
+    const refused = gate(true);
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim()) return { ok: false, code: "validation_failed" };
+    portal.config.set(a.p_key, a.p_value);
+    const versionId = randomUUID();
+    portal.history ??= [];
+    portal.history.push({ id: versionId, key: a.p_key, value: a.p_value, previous: null, status: "active",
+      effectiveAt: a.p_effective_at ?? now(), reason: String(a.p_reason), createdBy: "sam@demo.test", createdAt: now() });
+    audit(state.staff.get(me.id), "config_set", "config", "config", a.p_key, String(a.p_reason));
+    return { ok: true, versionId };
+  }
+  if (name === "config_history") {
+    const refused = gate(true);
+    if (refused) return refused;
+    return { items: (portal.history ?? []).filter((r) => !a.p_key || r.key === a.p_key) };
+  }
+  if (name === "config_revert" || name === "config_cancel_scheduled") {
+    const refused = gate(true);
+    if (refused) return refused;
+    const version = a.p_id ?? a.p_version;
+    audit(state.staff.get(me.id), name, "config", "version", version, String(a.p_reason ?? ""));
+    return { ok: true, status: name === "config_revert" ? "reverted" : "cancelled" };
+  }
+  if (name === "flag_list") {
+    const refused = gate(true);
+    if (refused) return refused;
+    return { items: [...portal.flags.entries()].map(([key, enabled]) => ({
+      key, enabled, environment: "production", rollout: 100, rolloutExpiresAt: null, scheduledEnableAt: null,
+    })) };
+  }
+  if (name === "flag_set" || name === "flag_emergency_off") {
+    const refused = gate(true);
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim()) return { ok: false, code: "validation_failed" };
+    if (name === "flag_set") {
+      if (a.p_rollout_percent != null) portal.rollout = a.p_rollout_percent;
+      if (a.p_ends_at !== undefined) portal.flagExpiry = a.p_ends_at;
+      if (a.p_starts_at !== undefined) portal.flagStart = a.p_starts_at;
+    }
+    portal.flags.set(a.p_key, name === "flag_emergency_off" ? false : Boolean(a.p_enabled));
+    audit(state.staff.get(me.id), name, "flags", "flag", a.p_key, String(a.p_reason));
+    return { ok: true, enabled: portal.flags.get(a.p_key) };
+  }
+  if (name === "staff_staff_list") {
+    const refused = gate();
+    if (refused) return refused;
+    return { items: [...state.staff.entries()].map(([id, row]) => ({
+      userId: id, email: state.users.get(id)?.email ?? "staff@demo.test", role: row.role,
+      status: row.status, refundLimitCents: row.refundLimitCents,
+      refundDailyLimitCents: row.refundDailyLimitCents, lastSignInAt: row.lastSignInAt ?? null,
+    })) };
+  }
+  if (name === "staff_set_role_status") {
+    const refused = gate(true);
+    if (refused) return refused;
+    const row = state.staff.get(a.p_user);
+    if (!row) return { ok: false, code: "config_not_found" };
+    if (a.p_user === me.id) return { ok: false, code: "staff_self_change" };
+    if (a.p_role) row.role = a.p_role;
+    if (a.p_status) row.status = a.p_status;
+    audit(state.staff.get(me.id), "staff_role_status", "staff", "staff", a.p_user, String(a.p_reason ?? ""));
+    return { ok: true, role: row.role, status: row.status };
+  }
+  if (name === "staff_set_refund_limit") {
+    const refused = gate(true);
+    if (refused) return refused;
+    const row = state.staff.get(a.p_user);
+    if (!row) return { ok: false, code: "config_not_found" };
+    row.refundLimitCents = Number(a.p_limit ?? 0);
+    row.refundDailyLimitCents = Number(a.p_daily ?? 0);
+    audit(state.staff.get(me.id), "refund_limit", "staff", "staff", a.p_user, String(a.p_reason ?? ""));
+    return { ok: true };
+  }
+  if (name === "staff_audit") {
+    const refused = gate();
+    if (refused) return refused;
+    const limit = Math.min(Number(a.p_limit ?? 50), 200);
+    return { items: portal.audit.filter((r) => !a.p_module || a.p_module === "all" || r.module === a.p_module).slice(-limit).reverse() };
+  }
+  if (name === "staff_health") {
+    const refused = gate(true);
+    if (refused) return refused;
+    return { items: [
+      { name: "Webhooks", status: "healthy", detail: "Last delivery 2 minutes ago", runNow: false },
+      { name: "Payout cron", status: "healthy", detail: "Next run in 3 hours", runNow: true },
+      { name: "Email queue", status: "degraded", detail: "3 retries in the last hour", runNow: true },
+      { name: "Reconciliation", status: "healthy", detail: "Last run 06:00", runNow: true },
+    ] };
+  }
+  if (name === "staff_decide_approval") {
+    const refused = gate(true);
+    if (refused) return refused;
+    const item = portal.approvals.find((r) => r.id === a.p_request);
+    if (!item) return { ok: false, code: "config_not_found" };
+    if (item.status !== "pending") return { ok: false, code: "version_not_pending" };
+    item.status = a.p_approve ? "approved" : "denied";
+    audit(state.staff.get(me.id), a.p_approve ? "approve" : "deny", "approvals", "approval", item.id, String(a.p_reason ?? ""));
+    return { ok: true, status: item.status };
+  }
+
+  return null;
+}
+
 // ---- search fixtures: 14 published listings around Omaha ----
 const CENTER = { lat: 41.2565, lng: -95.9345 };
 const PAGE_SIZE = 6;
+const RECENT_PLACES_MAX = 3;
 const CATEGORIES = [
   { slug: "tools", name: "Tools" },
   { slug: "outdoors", name: "Outdoors" },
@@ -126,6 +784,8 @@ const MOCK_CONFIG = {
   damageWaiverDeductibleCents: 5000,
   protectionCoverageCents: 15000,
   bookingHoldMinutes: 35,
+  cancelFullRefundHours: 48,
+  holdLeadHours: 24,
 };
 const DELIVERY_RADIUS_MILES = 10;
 const MOCK_TIERS = [
@@ -201,7 +861,8 @@ function listingDetail(id) {
 function quoteInputs({ target, start_date, end_date, delivery_zip }) {
   const l = CATALOG.find((x) => x.id === target);
   if (!l) return null;
-  const overlaps = l.blocked && blockedOnRentalDays(l.blocked, start_date, end_date);
+  const blocked = state.quoteBlocked ?? l.blocked;
+  const overlaps = blocked && blockedOnRentalDays(blocked, start_date, end_date);
   return {
     listingId: l.id,
     dailyRateCents: l.rate,
@@ -216,7 +877,7 @@ function quoteInputs({ target, start_date, end_date, delivery_zip }) {
     installationOffered: l.installationFeeCents !== null,
     installationFeeCents: l.installationFeeCents,
     deliveryZipCheck: delivery_zip ? zipCheck(l, delivery_zip) : null,
-    blockedRanges: overlaps ? [{ startsOn: l.blocked[0], endsOn: l.blocked[1] }] : [],
+    blockedRanges: overlaps ? [{ startsOn: blocked[0], endsOn: blocked[1] }] : [],
     config: MOCK_CONFIG,
   };
 }
@@ -322,7 +983,7 @@ function createBooking(b) {
 // Phase 4b. The app's Stripe SDK points here via STRIPE_API_BASE. Paying sends a signed
 // checkout.session.completed webhook to the app, like Stripe; it can be deferred to test that
 // the success page waits for the webhook.
-const APP_URL = process.env.MOCK_APP_URL ?? "http://127.0.0.1:3100";
+const APP_URL = process.env.MOCK_APP_URL ?? "http://localhost:3100";
 const WEBHOOK_SECRET = process.env.MOCK_STRIPE_WEBHOOK_SECRET ?? "whsec_mock";
 const isHoldActive = (bk) => bk.status === "pending_payment" && Date.parse(bk.expiresAt) > Date.now();
 const findBooking = (id) => state.bookings.find((x) => x.id === id);
@@ -331,7 +992,7 @@ function stripeSession(s) {
   return {
     id: s.id,
     object: "checkout.session",
-    url: `http://127.0.0.1:${PORT}/__mock/stripe/pay/${s.id}`,
+    url: `http://localhost:${PORT}/__mock/stripe/pay/${s.id}`,
     amount_total: s.amountTotal,
     currency: "usd",
     payment_method_types: ["card"],
@@ -761,6 +1422,7 @@ const ZIPS = {
   68132: { lat: 41.2589, lng: -95.9784 },
   68102: { lat: 41.2562, lng: -95.9327 },
   68512: { lat: 40.7729, lng: -96.6459 },
+  75038: { lat: 32.8734, lng: -96.968 },
 };
 
 function searchCatalog(a) {
@@ -822,9 +1484,23 @@ const now = () => new Date().toISOString();
 const token = (n = 24) => randomBytes(n).toString("hex");
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
-function jwtFor(user) {
+function jwtFor(user, aal = "aal1") {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  return `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp })}.${token(16)}`;
+  const claims = {
+    sub: user.id,
+    email: user.email,
+    role: "authenticated",
+    aud: "authenticated",
+    exp,
+    aal,
+    amr: [
+      { method: "email", timestamp: Math.floor(Date.now() / 1000) },
+      ...(aal === "aal2"
+        ? [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }]
+        : []),
+    ],
+  };
+  return `${b64u({ alg: "HS256", typ: "JWT" })}.${b64u(claims)}.${token(16)}`;
 }
 
 function userJson(u) {
@@ -837,16 +1513,17 @@ function userJson(u) {
     new_email: u.new_email ?? undefined,
     app_metadata: { provider: u.provider, providers: [u.provider] },
     user_metadata: u.user_metadata,
+    factors: u.factors ?? [],
     identities: [],
     created_at: u.created_at,
     updated_at: u.created_at,
   };
 }
 
-function session(u) {
-  const access = jwtFor(u);
+function session(u, aal = "aal1") {
+  const access = jwtFor(u, aal);
   const refresh = token();
-  state.sessions.set(access, u.id);
+  state.sessions.set(access, { id: u.id, aal });
   state.refresh.set(refresh, u.id);
   return {
     access_token: access,
@@ -866,6 +1543,7 @@ function createUser({ email, provider, name, confirmed = true }) {
     email_confirmed_at: confirmed ? now() : null,
     provider,
     user_metadata: name ? { full_name: name } : {},
+    factors: [],
     created_at: now(),
   };
   state.users.set(u.id, u);
@@ -877,6 +1555,7 @@ function createUser({ email, provider, name, confirmed = true }) {
     avatar_path: null,
     city: null,
     postal_code: null,
+    recent_places: [],
     intended_use: null,
     active_mode: "renting",
     owner_enabled_at: null,
@@ -955,10 +1634,13 @@ function json(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
 }
-function bearerUser(req) {
+function bearerSession(req) {
   const auth = req.headers.authorization ?? "";
-  const id = state.sessions.get(auth.replace(/^Bearer\s+/i, ""));
-  return id ? state.users.get(id) : null;
+  const entry = state.sessions.get(auth.replace(/^Bearer\s+/i, ""));
+  return entry ? { user: state.users.get(entry.id) ?? null, aal: entry.aal } : null;
+}
+function bearerUser(req) {
+  return bearerSession(req)?.user ?? null;
 }
 function addParams(url, params) {
   const u = new URL(url);
@@ -1018,6 +1700,11 @@ const server = createServer(async (req, res) => {
       state.unitsAvailable[b.listingId] = b.unitsAvailable;
       return json(res, 200, { ok: true });
     }
+    if (p === "/__mock/quote-blocked") {
+      const b = body();
+      state.quoteBlocked = b.startsOn ? [b.startsOn, b.endsOn] : null;
+      return json(res, 200, { ok: true });
+    }
     if (p === "/__mock/own") {
       state.owned.add(body().listingId);
       return json(res, 200, { ok: true });
@@ -1059,7 +1746,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     // ---- Stripe mock control ----
-    if (p.startsWith("/v1/")) return handleStripe(req, res, p, raw);
+    if (p.startsWith("/v1/") && !p.startsWith("/v1/places")) return handleStripe(req, res, p, raw);
     if (p === "/__mock/stripe/state") {
       return json(res, 200, {
         sessions: [...state.stripe.sessions.values()],
@@ -1100,6 +1787,76 @@ const server = createServer(async (req, res) => {
       return res.end();
     }
     if (p === "/__mock/reset") return (reset(), json(res, 200, { ok: true }));
+    if (p === "/__mock/portal" && req.method === "POST") {
+      const b = body();
+      const portal = state.portal;
+      for (const t of b.tickets ?? []) {
+        const item = {
+          id: t.id ?? randomUUID(),
+          publicCode: t.publicCode ?? code("SP"),
+          subject: t.subject ?? "Help with a booking",
+          customer: t.customer ?? "Claire B.",
+          emailMasked: t.emailMasked ?? "c***@example.com",
+          status: t.status ?? "open",
+          priority: t.priority ?? "normal",
+          tags: t.tags ?? ["Booking"],
+          assignee: t.assignee ?? null,
+          createdAt: t.createdAt ?? now(),
+          waitingSince: t.waitingSince ?? now(),
+          customerId: t.customerId ?? null,
+        };
+        portal.tickets.push(item);
+        portal.ticketMessages.push({
+          id: randomUUID(), ticketId: item.id, at: now(), author: item.customer,
+          channel: "email", body: t.message ?? "I need help with my booking.",
+        });
+      }
+      for (const d of b.disputes ?? []) {
+        const item = {
+          id: d.id ?? randomUUID(),
+          publicCode: d.publicCode ?? code("DP"),
+          bookingId: d.bookingId ?? "70000000-0000-4000-8000-000000000001",
+          bookingCode: d.bookingCode ?? code("BK"),
+          listingTitle: d.listingTitle ?? "Folding tables",
+          subject: d.subject ?? "Item not as described",
+          stage: d.stage ?? "open",
+          side: d.side ?? "renter",
+          requestedCents: d.requestedCents ?? 5000,
+          respondBy: d.respondBy ?? new Date(Date.now() + 48 * 3600_000).toISOString(),
+          openedBy: d.openedBy ?? null,
+          openedByName: d.openedByName ?? "Claire B.",
+          emailMasked: d.emailMasked ?? "c***@example.com",
+          assignee: null,
+          decision: null,
+          decisionCents: null,
+          createdAt: now(),
+        };
+        portal.disputes.push(item);
+        portal.disputeMessages.push({
+          id: randomUUID(), disputeId: item.id, at: now(), author: item.openedByName,
+          body: d.message ?? "I am reporting a problem with this booking.", internal: false, attachments: [],
+        });
+      }
+      for (const r of b.rewards ?? []) {
+        portal.rewards.push({
+          userId: r.userId ?? randomUUID(), name: r.name ?? "Claire B.",
+          emailMasked: r.emailMasked ?? "c***@example.com", points: r.points ?? 500,
+          heldPoints: r.heldPoints ?? 0, lifetimePoints: r.lifetimePoints ?? r.points ?? 500,
+          referrals: r.referrals ?? 0, lastActivity: now(), status: r.status ?? "active",
+        });
+      }
+      for (const a of b.approvals ?? []) {
+        const item = { id: a.id ?? randomUUID(), ...a, status: a.status ?? "pending" };
+        portal.approvals.push(item);
+        portal.audit.push({
+          id: randomUUID(), at: item.createdAt ?? now(), staffEmail: "avery@demo.test",
+          action: "approval_requested", module: "approvals", entityType: "approval",
+          entityId: item.id, result: "pending", reason: item.reason ?? "",
+        });
+      }
+      for (const [key, value] of Object.entries(b.config ?? {})) portal.config.set(key, value);
+      return json(res, 200, { ok: true, tickets: portal.tickets.length, disputes: portal.disputes.length });
+    }
     if (p === "/__mock/scenario")
       return ((state.scenario = { ...state.scenario, ...body() }), json(res, 200, state.scenario));
     if (p === "/__mock/seed-user") {
@@ -1111,6 +1868,15 @@ const server = createServer(async (req, res) => {
       });
       if (b.owner) {
         Object.assign(state.profiles.get(u.id), { owner_enabled_at: now(), active_mode: "owning" });
+      }
+      if (b.staffRole) {
+        state.staff.set(u.id, {
+          role: b.staffRole,
+          status: "active",
+          refundLimitCents: b.refundLimitCents ?? null,
+          refundDailyLimitCents: b.refundDailyLimitCents ?? null,
+          lastSignInAt: null,
+        });
       }
       if (b.onboarded) {
         Object.assign(state.profiles.get(u.id), {
@@ -1214,6 +1980,9 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/otp") {
       const b = body();
+      if (b.create_user === false && !findByEmail(b.email)) {
+        return json(res, 400, { code: "user_not_found", msg: "User not found" });
+      }
       if (String(b.email).includes("ratelimit")) {
         return json(res, 429, {
           code: "over_email_send_rate_limit",
@@ -1248,6 +2017,60 @@ const server = createServer(async (req, res) => {
       return json(res, 200, session(user));
     }
 
+    // TOTP MFA. Code values are not checked in the mock; the real Auth server verifies them.
+    if (p === "/auth/v1/factors" && req.method === "POST") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
+      const b = body();
+      const secret = token(10).toUpperCase();
+      const factor = {
+        id: randomUUID(),
+        type: "totp",
+        factor_type: "totp",
+        status: "unverified",
+        friendly_name: b.friendly_name ?? "YBuy staff",
+        created_at: now(),
+        updated_at: now(),
+        totp: {
+          secret,
+          uri: `otpauth://totp/${encodeURIComponent(b.issuer ?? "YBuy")}:${encodeURIComponent(user.email)}?secret=${secret}&issuer=${encodeURIComponent(b.issuer ?? "YBuy")}`,
+        },
+      };
+      user.factors.push(factor);
+      return json(res, 200, factor);
+    }
+
+    const factorRoute = /^\/auth\/v1\/factors\/([^/]+)(?:\/(challenge|verify))?$/.exec(p);
+    if (factorRoute) {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
+      const factor = user.factors.find((f) => f.id === factorRoute[1]);
+      if (!factor) return json(res, 404, { code: "mfa_factor_not_found", msg: "Factor not found" });
+      if (req.method === "DELETE") {
+        user.factors = user.factors.filter((f) => f.id !== factor.id);
+        return json(res, 200, { id: factor.id });
+      }
+      if (req.method === "POST" && factorRoute[2] === "challenge") {
+        const id = token(8);
+        state.challenges.set(id, { userId: user.id, factorId: factor.id });
+        return json(res, 200, { id, type: "totp", expires_at: iso(Date.now() + 300_000) });
+      }
+      if (req.method === "POST" && factorRoute[2] === "verify") {
+        const b = body();
+        const challenge = state.challenges.get(b.challenge_id);
+        state.challenges.delete(b.challenge_id);
+        if (!challenge || challenge.userId !== user.id || challenge.factorId !== factor.id) {
+          return json(res, 400, { code: "invalid_challenge_id", msg: "Invalid challenge" });
+        }
+        if (!/^\d{6}$/.test(String(b.code ?? ""))) {
+          return json(res, 400, { code: "invalid_totp", msg: "Invalid TOTP code" });
+        }
+        factor.status = "verified";
+        factor.updated_at = now();
+        return json(res, 200, session(user, "aal2"));
+      }
+    }
+
     if (p === "/auth/v1/user") {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
@@ -1269,7 +2092,13 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/logout") {
       const auth = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+      const entry = state.sessions.get(auth);
       state.sessions.delete(auth);
+      if (entry) {
+        for (const [access, value] of state.sessions) {
+          if (value.id === entry.id) state.sessions.delete(access);
+        }
+      }
       return res.writeHead(204).end();
     }
 
@@ -1291,6 +2120,57 @@ const server = createServer(async (req, res) => {
     }
 
     // ---------------- PostgREST ----------------
+    if (p === "/rest/v1/rpc/staff_me") {
+      const sessionInfo = bearerSession(req);
+      if (!sessionInfo?.user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const staff = state.staff.get(sessionInfo.user.id);
+      if (!staff || staff.status !== "active") return json(res, 200, { ok: false, code: "forbidden" });
+      if (sessionInfo.aal !== "aal2") return json(res, 200, { ok: false, code: "mfa_required" });
+      return json(res, 200, {
+        userId: sessionInfo.user.id,
+        role: staff.role,
+        status: staff.status,
+        refundLimitCents: staff.refundLimitCents,
+        refundDailyLimitCents: staff.refundDailyLimitCents,
+      });
+    }
+    if (p === "/rest/v1/rpc/staff_record_sign_in") {
+      const sessionInfo = bearerSession(req);
+      const staff = sessionInfo?.user && state.staff.get(sessionInfo.user.id);
+      if (!staff || sessionInfo?.aal !== "aal2") return json(res, 200, { ok: false, code: "forbidden" });
+      staff.lastSignInAt = now();
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/staff_search") {
+      const sessionInfo = bearerSession(req);
+      const staff = sessionInfo?.user && state.staff.get(sessionInfo.user.id);
+      if (!staff || staff.status !== "active") return json(res, 200, { ok: false, code: "forbidden" });
+      if (sessionInfo.aal !== "aal2") return json(res, 200, { ok: false, code: "mfa_required" });
+      const q = String(body().q ?? "").trim().toLowerCase();
+      if (q.length < 2) return json(res, 200, { ok: true, results: [] });
+      const results = [...state.users.values()]
+        .filter((u) => `${u.email} ${u.user_metadata?.full_name ?? ""}`.toLowerCase().includes(q))
+        .slice(0, 10)
+        .map((u) => {
+          const masked = u.email?.replace(/^([^@])[^@]*/, "$1***") ?? "No contact details";
+          return {
+            kind: "customer",
+            id: u.id,
+            title: u.user_metadata?.full_name || masked,
+            subtitle: masked,
+            emailMasked: masked,
+            phoneMasked: null,
+            reference: null,
+            route: `/admin/customers/${u.id}`,
+            masked: true,
+          };
+        });
+      return json(res, 200, { ok: true, results });
+    }
+    if (p.startsWith("/rest/v1/rpc/")) {
+      const portalResult = portalRpc(req, p.slice("/rest/v1/rpc/".length), body());
+      if (portalResult !== null) return json(res, 200, portalResult);
+    }
     if (p === "/rest/v1/rpc/account_email_conflict") {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
@@ -1385,6 +2265,8 @@ const server = createServer(async (req, res) => {
         maxRadiusMiles: 100,
         pageSize: PAGE_SIZE,
         maxDailyRateCents: Math.max(...CATALOG.filter((l) => !l.closed).map((l) => l.rate)),
+        defaultPlace: { city: "Omaha", zip: "68102" },
+        recentPlacesMax: RECENT_PLACES_MAX,
       });
     }
     if (p === "/rest/v1/rpc/search_listings") {
@@ -2017,6 +2899,17 @@ const server = createServer(async (req, res) => {
       if (input.includes("omaha")) suggestions.push(hit("mock-place-omaha-city", "Omaha", "NE, USA"));
       return json(res, 200, { suggestions });
     }
+    if (p === "/v1/places:searchText") {
+      const g = state.google;
+      const zip = String(body().textQuery ?? "");
+      g.calls.push({ kind: "searchText", input: zip });
+      if (g.mode === "fail") return json(res, 500, { error: { message: "mock outage" } });
+      const city = { 68102: "Omaha", 68132: "Omaha", 68512: "Lincoln" }[zip];
+      const part = (longText, types) => ({ longText, shortText: longText, types });
+      return json(res, 200, {
+        places: city ? [{ addressComponents: [part(zip, ["postal_code"]), part(city, ["locality"])] }] : [],
+      });
+    }
     const googlePlace = /^\/v1\/places\/(mock-place-[a-z-]+)$/.exec(p);
     if (googlePlace) {
       const g = state.google;
@@ -2044,6 +2937,36 @@ const server = createServer(async (req, res) => {
     }
     if (p === "/rest/v1/rpc/places_rate_hit") return json(res, 200, true);
     if (p === "/rest/v1/rpc/nearest_zip") return json(res, 200, "68132");
+    // ---------------- Location (mirrors remember_place / merge_recent_places / clear_recent_places) ----------------
+    if (p === "/rest/v1/rpc/remember_place" || p === "/rest/v1/rpc/merge_recent_places" || p === "/rest/v1/rpc/clear_recent_places") {
+      const user = bearerUser(req);
+      const row = user && state.profiles.get(user.id);
+      if (!row) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body() ?? {};
+      const recentOf = (list) => {
+        const seen = new Set();
+        return list
+          .filter((x) => x && /^\d{5}$/.test(x.zip) && !seen.has(x.zip) && seen.add(x.zip))
+          .map((x) => ({ city: x.city ?? null, zip: x.zip }))
+          .slice(0, RECENT_PLACES_MAX);
+      };
+      const current = row.recent_places ?? [];
+      if (p.endsWith("clear_recent_places")) {
+        row.recent_places = [];
+        return json(res, 204, undefined);
+      }
+      if (p.endsWith("merge_recent_places")) {
+        row.recent_places = recentOf([...(a.p_places ?? []), ...current]);
+        return json(res, 200, row.recent_places);
+      }
+      if (!ZIPS[a.p_zip]) return json(res, 400, { code: "P0001", message: "unknown zip" });
+      const city = typeof a.p_city === "string" && a.p_city.trim().length >= 2 ? a.p_city.trim().slice(0, 60) : null;
+      row.postal_code = a.p_zip;
+      row.city = city ?? row.city;
+      if (a.p_add_recent !== false) row.recent_places = recentOf([{ city, zip: a.p_zip }, ...current]);
+      else row.recent_places = current;
+      return json(res, 200, row.recent_places);
+    }
     if (p === "/rest/v1/rpc/listing_delivery_point_check") return json(res, 200, true);
     // AI listing draft: the OpenRouter stand-in plus the usage RPCs (real limits: route.test.ts).
     // POST /__mock/ai { mode: "ok" | "fail" | "invalid" | "limit" } picks the next answers.
@@ -2282,7 +3205,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": obj.type ?? "image/webp" });
       return res.end(obj.bytes);
     }
-    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence)\/(.+)$/.exec(p);
+    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence|dispute-evidence)\/(.+)$/.exec(p);
     if (privateUpload && (req.method === "POST" || req.method === "PUT")) {
       if (!bearerUser(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "denied" });
       const key = `${privateUpload[1]}/${decodeURIComponent(privateUpload[2])}`;

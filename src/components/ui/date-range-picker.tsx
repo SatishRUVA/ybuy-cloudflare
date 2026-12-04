@@ -2,9 +2,9 @@
 
 import { CalendarDays } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { useState, useSyncExternalStore } from "react";
+import { cloneElement, isValidElement, useState, useSyncExternalStore, type ReactElement } from "react";
 import { Button } from "@/components/ui/button";
-import { CalendarMonth, formatLongDay, type CalendarCell } from "@/components/ui/calendar";
+import { CalendarRange, formatLongDay, type CalendarCell } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { fieldClasses } from "@/components/ui/input";
 import {
@@ -44,6 +44,8 @@ export type DateRangePickerProps = {
   /** Override "today" (tests); defaults to the viewer's local date when opened. */
   today?: string;
   className?: string;
+  /** Optional custom trigger (e.g. the two-half booking-card ticket). Must be a single element. */
+  trigger?: ReactElement;
   "aria-describedby"?: string;
   "aria-invalid"?: true;
   "aria-required"?: true;
@@ -138,30 +140,33 @@ function Panel({
 
   return (
     <div className="flex flex-col gap-3" data-testid="date-range-panel">
-      <CalendarMonth
+      <CalendarRange
         today={rules.today}
         initialDay={draft.start ?? undefined}
-        mode="range"
         cell={cell}
         onActivate={activate}
-        className="mx-auto"
       />
-      <p
+      <div
         role="status"
-        className={cn(
-          "min-h-5 text-center text-label-md",
-          message ? "text-warning-foreground" : "text-muted-foreground",
-        )}
+        aria-live="polite"
+        data-testid="date-range-summary"
+        className="min-h-12 text-center"
       >
-        {message ??
-          (checking
-            ? "Checking availability…"
-            : draft.start && !draft.end
-            ? "Now choose your return date."
-            : draft.start && draft.end
-              ? plural(rentalLength(draft.start, draft.end))
-              : "Choose your pickup date.")}
-      </p>
+        {message ? (
+          <p className="text-label-md text-warning-foreground">{message}</p>
+        ) : checking ? (
+          <p className="text-label-md text-muted-foreground">Checking availability…</p>
+        ) : draft.start && draft.end ? (
+          <>
+            <p className="text-title-md text-foreground">{formatTriggerRange(draft.start, draft.end)}</p>
+            <p className="text-label-md text-muted-foreground">{plural(rentalLength(draft.start, draft.end))}</p>
+          </>
+        ) : (
+          <p className="text-label-md text-muted-foreground">
+            {draft.start ? "Now choose your return date." : "Choose your pickup date."}
+          </p>
+        )}
+      </div>
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <Button type="button" variant="link" onClick={clear}>
           Clear
@@ -176,8 +181,8 @@ function Panel({
 
 /**
  * The one date-range picker for renters: a trigger button showing the range, opening a
- * one-month calendar (popover from md up, full-width bottom sheet below). First click is the
- * pickup, second the return. Availability and length limits come from the caller (the server).
+ * two-month calendar (popover from md up, stacked full-width bottom sheet below). First click is
+ * the pickup, second the return. Availability and length limits come from the caller (the server).
  */
 export function DateRangePicker({
   id,
@@ -193,6 +198,7 @@ export function DateRangePicker({
   showLength = true,
   today: todayProp,
   className,
+  trigger,
   ...aria
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
@@ -217,7 +223,7 @@ export function DateRangePicker({
     : null;
   const has = start !== "" && end !== "";
 
-  const trigger = (
+  const defaultTrigger = (
     <button
       id={id}
       type="button"
@@ -240,6 +246,15 @@ export function DateRangePicker({
       ) : null}
     </button>
   );
+  // Radix supplies open-state props and the ref by cloning this element, so callers' markup
+  // stays the single interactive child while still receiving FormField's aria wiring.
+  const triggerElement = isValidElement(trigger)
+    ? cloneElement(trigger as ReactElement<Record<string, unknown>>, {
+        ...aria,
+        id,
+        type: "button",
+      })
+    : defaultTrigger;
 
   const panel = rules ? (
     <Panel
@@ -254,7 +269,7 @@ export function DateRangePicker({
   if (!desktop) {
     return (
       <Dialog open={open} onOpenChange={handleOpen}>
-        <DialogTrigger asChild>{trigger}</DialogTrigger>
+        <DialogTrigger asChild>{triggerElement}</DialogTrigger>
         <DialogContent title="Select dates" className="items-stretch">
           {panel}
         </DialogContent>
@@ -264,7 +279,7 @@ export function DateRangePicker({
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={handleOpen}>
-      <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Trigger asChild>{triggerElement}</PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           align="start"
@@ -276,7 +291,7 @@ export function DateRangePicker({
               .querySelector<HTMLElement>('[data-date][tabindex="0"]')
               ?.focus();
           }}
-          className="z-50 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-4 shadow-raised data-[state=open]:animate-enter"
+          className="z-50 w-[44rem] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-4 shadow-raised data-[state=open]:animate-enter"
         >
           {panel}
         </PopoverPrimitive.Content>

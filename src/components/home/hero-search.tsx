@@ -3,49 +3,50 @@
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Input } from "@/components/ui/input";
-import { zipExists } from "@/lib/api/search";
-import { toSearchString, type SearchFilters } from "@/lib/search/filters";
+import { Select } from "@/components/ui/select";
+import type { HomeLocation } from "@/lib/home/sections";
+import { useSearchOptions } from "@/lib/queries/use-search";
+import { rememberDistance } from "@/lib/search/distance-storage";
+import { distanceOptions, toSearchString, type SearchFilters } from "@/lib/search/filters";
 
 /** What / where / when. Submitting opens /search with the same filters the results page reads. */
-export function HeroSearch() {
+export function HeroSearch({
+  location,
+  radiusMiles,
+  onRadiusChange,
+}: {
+  location: HomeLocation;
+  radiusMiles: number;
+  onRadiusChange: (miles: number) => void;
+}) {
   const router = useRouter();
   const uid = useId();
+  const options = useSearchOptions();
   const [q, setQ] = useState("");
-  // What the visitor sees in the field, and the ZIP it resolves to (typed, or from a suggestion).
-  const [where, setWhere] = useState("");
-  const [pickedZip, setPickedZip] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [errors, setErrors] = useState<{ zip?: string; dates?: string }>({});
-  const [busy, setBusy] = useState(false);
+  const [datesError, setDatesError] = useState<string | undefined>();
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    const next: typeof errors = {};
-    const zipText = pickedZip || where.trim();
-    if (zipText && !/^\d{5}$/.test(zipText)) next.zip = "Pick a suggestion or enter a 5-digit ZIP code.";
-    if ((from && !to) || (!from && to)) next.dates = "Choose both a pickup and a return date.";
-    else if (from && to && to < from) next.dates = "Return can't be before pickup.";
-    if (!next.zip && zipText) {
-      setBusy(true);
-      try {
-        if (!(await zipExists(zipText))) next.zip = "We don't have that ZIP code.";
-      } catch {
-        next.zip = "Couldn't check that ZIP code. Try again.";
-      } finally {
-        setBusy(false);
-      }
-    }
-    setErrors(next);
-    if (next.zip || next.dates) return;
+    let error: string | undefined;
+    if ((from && !to) || (!from && to)) error = "Choose both a pickup and a return date.";
+    else if (from && to && to < from) error = "Return can't be before pickup.";
+    setDatesError(error);
+    if (error) return;
 
-    const filters: SearchFilters = {};
+    // The centre is never typed: it comes from the location shared on load, or the server default.
+    const filters: SearchFilters = { dist: radiusMiles };
     if (q.trim()) filters.q = q.trim();
-    if (zipText) filters.zip = zipText;
+    if (location.source === "browser") {
+      filters.lat = location.lat;
+      filters.lng = location.lng;
+    } else if (location.source === "profile") {
+      filters.zip = location.zip;
+    }
     if (from && to) {
       filters.from = from;
       filters.to = to;
@@ -78,31 +79,19 @@ export function HeroSearch() {
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label htmlFor={`${uid}-zip`} className="text-label-md text-muted-foreground">
-          City or ZIP code
+        <label htmlFor={`${uid}-dist`} className="text-label-md text-muted-foreground">
+          Distance
         </label>
-        <AddressAutocomplete
-          id={`${uid}-zip`}
-          kind="place"
-          placeholder="Omaha or 68132"
-          maxLength={80}
-          value={where}
-          aria-invalid={errors.zip ? true : undefined}
-          aria-describedby={errors.zip ? errorId("zip") : undefined}
-          onValueChange={(text) => {
-            setWhere(text);
-            setPickedZip("");
+        <Select
+          id={`${uid}-dist`}
+          value={String(radiusMiles)}
+          onValueChange={(v) => {
+            const miles = Number(v);
+            onRadiusChange(miles);
+            rememberDistance(miles);
           }}
-          onSelect={(place) => {
-            setWhere([place.neighborhood || place.city, place.state].filter(Boolean).join(", ") || place.zip);
-            setPickedZip(place.zip);
-          }}
+          options={distanceOptions(options.data?.maxRadiusMiles)}
         />
-        {errors.zip ? (
-          <p id={errorId("zip")} role="alert" className="text-label-md text-destructive-foreground">
-            {errors.zip}
-          </p>
-        ) : null}
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${uid}-dates`} className="text-label-md text-muted-foreground">
@@ -113,25 +102,25 @@ export function HeroSearch() {
           start={from}
           end={to}
           placeholder="Add dates"
-          aria-invalid={errors.dates ? true : undefined}
-          aria-describedby={errors.dates ? errorId("dates") : undefined}
+          aria-invalid={datesError ? true : undefined}
+          aria-describedby={datesError ? errorId("dates") : undefined}
           onChange={(s, e) => {
             setFrom(s);
             setTo(e);
           }}
         />
       </div>
-      <Button type="submit" size="lg" loading={busy} className="sm:col-span-2">
+      <Button type="submit" size="lg" className="sm:col-span-2">
         <Search aria-hidden="true" />
         Search
       </Button>
-      {errors.dates ? (
+      {datesError ? (
         <p
           id={errorId("dates")}
           role="alert"
           className="text-label-md text-destructive-foreground sm:col-span-2"
         >
-          {errors.dates}
+          {datesError}
         </p>
       ) : null}
     </form>

@@ -129,6 +129,21 @@ export function disputeFunds(d: Pick<Stripe.Dispute, "balance_transactions">): {
 
 const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
 
+const cardLast4 = (source: {
+  payment_method_details?: { card?: { last4?: string | null } | null } | null;
+  latest_charge?: unknown;
+}) => {
+  const details = source.payment_method_details?.card?.last4 ?? null;
+  if (details && /^\d{4}$/.test(details)) return details;
+  const charge = source.latest_charge;
+  if (charge && typeof charge === "object" && "payment_method_details" in charge) {
+    const nested = (charge as { payment_method_details?: { card?: { last4?: string | null } } })
+      .payment_method_details?.card?.last4;
+    return nested && /^\d{4}$/.test(nested) ? nested : null;
+  }
+  return null;
+};
+
 /** The fields apply_stripe_money_event reads (charges get their fee from the balance transaction). */
 export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Promise<Record<string, unknown>> {
   if (event.type.startsWith("charge.dispute.")) {
@@ -152,11 +167,13 @@ export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Pro
     const piId = paymentIntentId(s);
     let chargeId: string | null = null;
     let fee: number | null = null;
+    let last4: string | null = null;
     if (piId) {
       try {
         const pi = await stripe.paymentIntents.retrieve(piId, { expand: ["latest_charge.balance_transaction"] });
         const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
         chargeId = idOf(pi.latest_charge);
+        last4 = cardLast4(pi);
         if (charge?.balance_transaction) fee = (await feeOfCharge(stripe, charge)).feeCents;
       } catch {
         // charge.succeeded fills in the charge and fee later
@@ -170,6 +187,7 @@ export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Pro
       payment_status: s.payment_status,
       charge_id: chargeId,
       fee_cents: fee,
+      card_last4: last4,
     };
   }
   if (event.type.startsWith("transfer.")) {
@@ -182,6 +200,7 @@ export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Pro
       id: pi.id,
       latest_charge: idOf(pi.latest_charge),
       amount_received: pi.amount_received,
+      card_last4: cardLast4(pi),
       metadata: pi.metadata ?? {},
     };
   }
@@ -202,6 +221,7 @@ export async function moneyEventObject(event: Stripe.Event, stripe: Stripe): Pro
     payment_intent: idOf(ch.payment_intent),
     amount: ch.amount,
     amount_refunded: ch.amount_refunded,
+    card_last4: cardLast4(ch),
   };
   if (event.type === "charge.refunded") return base;
   return { ...base, fee_cents: ch.balance_transaction ? (await feeOfCharge(stripe, ch)).feeCents : null };
@@ -215,7 +235,22 @@ async function handleMoneyEvent(event: Stripe.Event, deps: PaymentDeps): Promise
     p_object: await moneyEventObject(event, deps.stripe),
   });
   if (error) throw new PaymentError(`apply_stripe_money_event: ${error.message}`);
-  return MoneyEventOutcomeSchema.parse(data);
+  const result = MoneyEventOutcomeSchema.parse(data);
+  if (
+    result.outcome === "refunded_duplicate" &&
+    result.bookingId &&
+    result.paymentIntentId &&
+    result.refundId
+  ) {
+    await refundPayment(deps, {
+      refundId: result.refundId,
+      paymentIntentId: result.paymentIntentId,
+      bookingId: result.bookingId,
+      amountCents: result.amountCents ?? 0,
+      stripeKey: result.refundStripeKey,
+    });
+  }
+  return result;
 }
 
 async function rpcOutcome(db: RpcClient, fn: string, args: Record<string, unknown>) {

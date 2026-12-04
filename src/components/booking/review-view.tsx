@@ -271,6 +271,15 @@ export function ReviewBookingView({
   const booking = useCreateBooking();
   const checkout = useStartCheckout();
   const submitError = booking.error;
+  const priceChange =
+    submitError instanceof BookingRejected && submitError.code === "price_changed" &&
+    typeof submitError.details?.quoteTotalCents === "number" &&
+    typeof submitError.details.newTotalCents === "number"
+      ? {
+          quoteTotalCents: submitError.details.quoteTotalCents,
+          newTotalCents: submitError.details.newTotalCents,
+        }
+      : null;
 
   function pay(bookingId: string) {
     checkout.mutate(bookingId, {
@@ -297,13 +306,14 @@ export function ReviewBookingView({
     windowsReady &&
     !booking.isPending;
 
-  function submit() {
-    if (!canContinue) return;
+  function submit(acceptedTotalCents?: number) {
+    if (!canContinue || !quote) return;
     const body: CreateBookingRequest = {
       listingId: listing.id,
       startDate,
       endDate,
       quantity,
+      quoteTotalCents: acceptedTotalCents ?? quote.total.amountCents,
       handoff,
       protection,
       ...(selfPickup && pickupWin ? { pickupSlot: pickupWin } : {}),
@@ -356,7 +366,7 @@ export function ReviewBookingView({
         </p>
         <p className="text-body-md text-muted-foreground">
           Total {formatCents(booking.data.quote.total.amountCents)} · reference{" "}
-          <span className="font-mono">{bookingId.slice(0, 8)}</span>
+          <span className="font-mono">{booking.data.booking.publicCode ?? bookingId.slice(0, 8)}</span>
         </p>
         {failed ? (
           <>
@@ -744,7 +754,25 @@ export function ReviewBookingView({
               description="Authorized at handoff and released when the item comes back in good condition."
             />
           ) : null}
-          {submitError ? (
+          {priceChange ? (
+            <div role="alert" aria-live="assertive" className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/10 p-4">
+              <p className="text-title-md text-foreground">
+                The price changed from {formatCents(priceChange.quoteTotalCents)} to{" "}
+                {formatCents(priceChange.newTotalCents)}.
+              </p>
+              <p className="text-body-md text-muted-foreground">
+                Confirm the updated total to continue to payment, or go back to review your booking.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button size="sm" onClick={() => submit(priceChange.newTotalCents)} disabled={!canContinue}>
+                  Confirm
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => booking.reset()}>
+                  Back
+                </Button>
+              </div>
+            </div>
+          ) : submitError ? (
             <Banner
               tone="error"
               title={
@@ -765,7 +793,7 @@ export function ReviewBookingView({
                   {quote ? formatCents(quote.total.amountCents) : "—"}
                 </span>
               </div>
-              <Button size="lg" disabled={!canContinue} onClick={submit} className="lg:w-full">
+              <Button size="lg" disabled={!canContinue || Boolean(priceChange)} onClick={() => submit()} className="lg:w-full">
                 {booking.isPending ? <Spinner label="Holding your booking" /> : null}
                 Continue to payment
               </Button>

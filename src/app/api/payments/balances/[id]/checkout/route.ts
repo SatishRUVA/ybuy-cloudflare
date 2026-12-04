@@ -15,7 +15,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /**
  * POST /api/payments/balances/:id/checkout → Stripe Checkout URL (cards only) for one open
  * balance. No body: the amount comes from the database. The webhook marks it paid.
- * 200 { url } · 401 · 404 balance_not_found · 409 balance_settled · 502 checkout_failed · 503
+ * 200 { url } · 401 · 404 balance_not_found · 409 balance_settled/in_progress/already_paid · 502 · 503
  */
 export async function POST(request: Request, { params }: Ctx) {
   const { id } = await params;

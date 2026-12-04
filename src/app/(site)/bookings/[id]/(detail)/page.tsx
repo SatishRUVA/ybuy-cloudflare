@@ -151,7 +151,15 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           <p className="text-body-md text-muted-foreground">
             {formatDateSpan(d.startDate, d.endDate)} · {units} · Owner {d.ownerName}
           </p>
-          <p className="font-mono text-body-sm text-muted-foreground">Reference {d.id.slice(0, 8)}</p>
+          <p className="font-mono text-body-sm text-muted-foreground">
+            Reference {d.publicCode ?? d.id.slice(0, 8)}
+          </p>
+          <a
+            href={`/api/bookings/${d.id}/agreement`}
+            className="inline-flex min-h-11 w-fit items-center text-label-md text-primary hover:underline"
+          >
+            Rental agreement{d.termsVersion ? ` · version ${d.termsVersion}` : ""}
+          </a>
         </div>
       </div>
       {next ? <p className="text-body-lg text-foreground">{next}</p> : null}
@@ -176,7 +184,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
       ) : null}
       {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
-      <Link href={`/help?booking=${d.id}#contact`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
+      <Link href={`/help?booking=${d.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
         Report a problem
       </Link>
       {d.status === "confirmed" || d.status === "ready" ? (

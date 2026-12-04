@@ -41,7 +41,8 @@ function Summary({ b }: { b: BookingPaymentStatus }) {
   return (
     <p className="text-body-md text-muted-foreground" data-testid="booking-summary">
       {b.listingTitle} · {formatDateSpan(b.startDate, b.endDate)} · {units} · Total{" "}
-      {formatCents(b.totalCents)} · reference <span className="font-mono">{b.id.slice(0, 8)}</span>
+      {formatCents(b.totalCents)} · reference{" "}
+      <span className="font-mono">{b.publicCode ?? b.id.slice(0, 8)}</span>
     </p>
   );
 }

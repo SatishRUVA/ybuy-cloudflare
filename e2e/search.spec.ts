@@ -138,33 +138,15 @@ test("typing in the search box replaces history; applying filters pushes it", as
   await expect(page.getByRole("searchbox", { name: "Search items" })).toHaveValue("kayak");
 });
 
-test("a city suggestion sets the search centre (nearest ZIP from our own centroids)", async ({ page }) => {
+test("results filters offer distance choices, not a ZIP field", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
-    await scope.getByLabel("Or search near a city or ZIP code").fill("Omaha");
-    await page.getByRole("option", { name: /Omaha/ }).click();
-    await expect(scope.getByRole("button", { name: /Near ZIP 68132/ })).toBeVisible();
+    await expect(scope.getByLabel("Or search near a city or ZIP code")).toHaveCount(0);
+    await scope.getByRole("combobox", { name: "Distance" }).click();
+    await scope.getByRole("option", { name: "Any distance" }).click();
   });
-  await expect(page).toHaveURL(/zip=68132/);
-});
-
-test("ZIP code sets the search centre; unknown ZIPs are explained", async ({ page }) => {
-  await gotoHydrated(page, "/search");
-  await withFilters(page, async (scope) => {
-    const zip = scope.getByLabel("Or search near a city or ZIP code");
-    await zip.fill("00000");
-    await scope.getByRole("button", { name: "Set", exact: true }).click();
-    await expect(scope.getByText("We don't have that ZIP code.")).toBeVisible();
-    await zip.fill("68512");
-    await scope.getByRole("button", { name: "Set", exact: true }).click();
-    await expect(scope.getByRole("button", { name: /Near ZIP 68512/ })).toBeVisible();
-  });
-  await expect(page).toHaveURL(/zip=68512/);
-  await expect(status(page)).toHaveText("1 rental near ZIP 68512");
-  await expect(cards(page).first().getByRole("link", { name: "Drill press" })).toBeVisible();
-
-  await page.reload();
-  await expect(status(page)).toHaveText("1 rental near ZIP 68512");
+  await expect(page).toHaveURL(/dist=100/);
+  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
 });
 
 test("empty state suggests wider dates or distance", async ({ page }) => {

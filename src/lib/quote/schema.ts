@@ -98,6 +98,10 @@ export const QuoteInputsSchema = z.object({
     protectionMinCents: z.number().int().nonnegative(),
     damageWaiverDeductibleCents: z.number().int().nonnegative(),
     bookingHoldMinutes: z.number().int().positive(),
+    /** Hours before pickup when cancellation becomes fully refundable. */
+    cancelFullRefundHours: z.number().int().nonnegative(),
+    /** Hours before pickup when the security hold is placed. */
+    holdLeadHours: z.number().int().positive(),
   }),
 });
 export type QuoteInputs = z.infer<typeof QuoteInputsSchema>;
@@ -136,6 +140,13 @@ export const QuoteSchema = z.object({
   total: z.object({ label: z.string(), amountCents: z.number().int().nonnegative() }),
   /** Refundable hold. Shown separately and never part of `total`. */
   hold: z.object({ label: z.string(), amountCents: z.number().int().nonnegative() }),
+  /** Plain-language reassurance facts, computed here from platform_config (never in the UI). */
+  policy: z.object({
+    /** Last day a cancellation is fully refundable, as YYYY-MM-DD. */
+    freeCancellationBy: IsoDate,
+    /** Hours before pickup that the hold is placed. */
+    holdLeadHours: z.number().int().positive(),
+  }),
   unitsAvailable: z.number().int().nonnegative(),
   /** Extras as priced (echo of the request, after validation). */
   extras: z.object({

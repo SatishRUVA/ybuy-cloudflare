@@ -427,6 +427,8 @@ describe("search_filter_options", () => {
       maxDailyRateCents: 6000,
     });
     expect(o.defaultCenter.label).toBe("Omaha, NE");
+    expect(o.defaultPlace).toEqual({ city: "Omaha", zip: "68102" });
+    expect(o.recentPlacesMax).toBe(3);
   });
 });
 

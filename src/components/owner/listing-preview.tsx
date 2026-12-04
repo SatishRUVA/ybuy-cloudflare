@@ -1,5 +1,6 @@
 "use client";
 
+import { Camera } from "lucide-react";
 import { formatMoney } from "@/lib/search/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -45,18 +46,26 @@ export function ListingPreview({
 
   return (
     <div>
-      <p className="mb-2 text-body-md text-muted-foreground">How renters will see it</p>
+      <p className="mb-2 flex items-center gap-2 text-label-md text-muted-foreground">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+        Live preview
+      </p>
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-preview">
         <div className="grid aspect-[4/3] place-items-center bg-surface-high text-body-md text-muted-foreground">
           {state.coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- signed or blob URL
             <img src={state.coverUrl} alt="" className="size-full object-cover" />
           ) : (
-            "Your cover photo"
+            <Camera aria-label="No photo yet" className="size-12 text-muted-foreground/60" strokeWidth={1.25} />
           )}
         </div>
         <div className="px-4 pt-3.5 pb-4">
-          <h3 className="text-[1.0625rem] leading-[1.375rem] font-semibold text-foreground">
+          <h3
+            className={cn(
+              "text-[1.0625rem] leading-[1.375rem] font-semibold",
+              state.title ? "text-foreground" : "text-muted-foreground/70",
+            )}
+          >
             {state.title || "Your item title"}
           </h3>
           <p className="mt-0.5 text-body-md text-muted-foreground">

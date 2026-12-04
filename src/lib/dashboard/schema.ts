@@ -52,6 +52,8 @@ const paged = <T extends z.ZodType>(item: T) =>
 
 export const RenterBookingSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
+  cardLast4: z.string().nullable().optional(),
   listingId: z.uuid(),
   listingTitle: z.string(),
   photoPath: z.string().nullable(),
@@ -119,6 +121,9 @@ const Address = z.object({
 
 export const BookingDetailSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
+  termsVersion: z.string().nullable().optional(),
+  cardLast4: z.string().nullable().optional(),
   listingId: z.uuid(),
   listingTitle: z.string(),
   photoPath: z.string().nullable(),
@@ -191,6 +196,7 @@ export type OwnerSummary = z.infer<typeof OwnerSummarySchema>;
 
 export const OwnerListingSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
   title: z.string(),
   status: ListingStatus,
   photoPath: z.string().nullable(),
@@ -204,6 +210,7 @@ export const OwnerListingsSchema = paged(OwnerListingSchema);
 
 export const OwnerBookingSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
   listingId: z.uuid(),
   listingTitle: z.string(),
   renterName: z.string(),
@@ -221,6 +228,7 @@ export const OwnerBookingsSchema = paged(OwnerBookingSchema);
 
 export const OwnerAuctionSchema = z.object({
   auctionId: z.uuid(),
+  publicCode: z.string().nullable().optional(),
   listingId: z.uuid(),
   listingTitle: z.string(),
   phase: z.enum(["scheduled", "live", "ended", "offered", "sold", "unsold", "cancelled"]),

@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>YBuy Admin Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm operations console; precise, quiet, trustworthy with money.
+   IDEA: a control room ledger: every action leaves a signed line in the audit book.
+   PICTURE: the working screens themselves (queues, drawers, sliders, previews).
+   COLOUR and TYPE: Admin = YBuy green on white; Control center = monochrome ink. Inter, 4 sizes.
+   LAYOUT: left sidebar, dense tables, right drawer for detail, confirm sheet for sensitive changes. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#F6F5F1,#0F1311);--panel:light-dark(#fff,#161C19);--ink:light-dark(#17211C,#E8EEEA);--mute:light-dark(#5B6A62,#9AA8A0);
+ --line:light-dark(#E3E6E2,#26302B);--soft:light-dark(#F1F3F0,#1C2420);
+ --acc:light-dark(#0F5A43,#5FC39C);--acc-ink:light-dark(#fff,#08140F);--accsoft:light-dark(#E3F1EA,#183229);
+ --warn:light-dark(#A35C14,#E7A866);--warnsoft:light-dark(#FDF3E7,#33261A);--bad:light-dark(#B3261E,#FF8A80);--badsoft:light-dark(#FCECEC,#3A1C1C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body.control{--acc:light-dark(#111,#F2F2F2);--acc-ink:light-dark(#fff,#111);--accsoft:light-dark(#EDEDED,#2A2A2A);--bg:light-dark(#FAFAFA,#0E0E0E);--panel:light-dark(#fff,#171717);--ink:light-dark(#111,#F2F2F2);--mute:light-dark(#666,#A3A3A3);--line:light-dark(#E5E5E5,#2B2B2B);--soft:light-dark(#F4F4F4,#1F1F1F)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+code{font-size:12px;background:var(--soft);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:700}
+.brand small{display:block;color:var(--mute);font-size:12px}
+.portal{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:10px;padding:3px;margin:0 4px 8px}
+.portal button{border:0;background:none;padding:8px;border-radius:8px;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer}
+.portal button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.grp{font-size:12px;color:var(--mute);padding:12px 10px 4px}
+.nav{display:flex;align-items:center;justify-content:space-between;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--ink);min-height:36px;width:100%}
+.nav:hover{background:var(--soft)}.nav[aria-current=page]{background:var(--accsoft);color:var(--acc);font-weight:600}
+.cnt{font-size:12px;background:var(--warnsoft);color:var(--warn);border-radius:99px;padding:0 8px;font-weight:600}
+.who{margin-top:auto;border-top:1px solid var(--line);padding:12px 8px 4px;display:flex;flex-direction:column;gap:6px}
+.who label{font-size:12px;color:var(--mute)}
+select,input[type=text],input[type=number],input[type=date],input[type=password],input[type=email],textarea{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px;min-height:38px;width:100%}
+input::-webkit-inner-spin-button{-webkit-appearance:none}input[type=number]{appearance:textfield}
+main{padding:24px clamp(16px,3vw,36px) 60px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:24px;line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:0 0 6px}
+.sub{color:var(--mute);margin:4px 0 0;max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stackc{display:flex;flex-direction:column;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left}
+button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--acc)}.kpi small{color:var(--mute);display:block}.kpi b{font-size:21px;display:block;margin-top:2px;white-space:nowrap}
+.up{color:var(--acc);font-size:12px}.dn{color:var(--bad);font-size:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.fig{position:relative;height:220px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.seg{display:inline-flex;background:var(--soft);border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--mute);font-size:13px}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);font-weight:600}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:var(--mute);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.s{cursor:pointer}th.s:hover{color:var(--ink)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}tr.row{cursor:pointer}tr.row:hover td{background:var(--soft)}
+tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:var(--accsoft);color:var(--acc)}.wa{background:var(--warnsoft);color:var(--warn)}.ba{background:var(--badsoft);color:var(--bad)}.ne{background:var(--soft);color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 13px;min-height:36px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}.tools input{flex:1 1 220px;width:auto}.tools select{width:auto}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;gap:8px;flex-wrap:wrap}
+.list{display:flex;flex-direction:column}.li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-20px 0 40px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .25s ease;z-index:20;display:flex;flex-direction:column}
+.drawer:not(.on){visibility:hidden;box-shadow:none}.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.db{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:14px}.df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.x{border:0;background:var(--soft);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:18px;flex:none}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ph{aspect-ratio:1;border-radius:8px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0}
+.flag{border-radius:10px;padding:10px 12px;font-size:13px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:19;display:none}.scrim.on{display:block}
+.sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(580px,94vw);max-height:90vh;overflow:auto;background:var(--panel);border-radius:14px;z-index:30;display:none;box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.sheet.on{display:block}
+.diff{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}.diff div{background:var(--soft);border-radius:10px;padding:10px 12px}.diff b{font-size:17px;display:block;overflow-wrap:anywhere}
+.field{display:flex;flex-direction:column;gap:5px}.field>span{font-weight:600;font-size:13px}.hint{color:var(--mute);font-size:12px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.sw{position:relative;display:inline-block;width:42px;height:24px;flex:none;vertical-align:middle}.sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:99px;background:light-dark(#C9CFCB,#3A443F);transition:.2s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.swrow:last-child{border:0}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.denied{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:10px;padding:10px 12px;color:var(--mute);font-size:13px}
+.proto{font-size:12px;color:var(--mute)}
+.menu{display:none}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}.tl li{position:relative;padding:0 0 12px 16px}.tl li::before{content:"";position:absolute;left:-6px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--acc)}.tl li.off::before{border-color:var(--line)}
+.msg{background:var(--soft);border-radius:10px;padding:10px 12px}.msg.me{background:var(--accsoft)}.msg.note{background:var(--warnsoft)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:99px;padding:4px 10px;background:var(--panel);cursor:pointer;font-size:13px}.chip[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.scroll{overflow-x:auto}
+.gsearch{position:relative;margin-bottom:18px;max-width:760px}.gsearch input{min-height:44px;border-radius:12px;padding-left:14px;font-size:15px}
+.gres{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.14);z-index:15;padding:6px;max-height:420px;overflow:auto}
+.gopt{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px;cursor:pointer}.gopt:hover,.gopt:focus{background:var(--soft)}
+.inbox{display:grid;grid-template-columns:280px minmax(0,1fr) 300px;gap:14px;align-items:start}
+.tlist{max-height:72vh;overflow:auto}.titem{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 14px;cursor:pointer}.titem:hover{background:var(--soft)}.titem[aria-current=true]{background:var(--accsoft)}
+.tside .li{align-items:flex-start}
+@media(max-width:1200px){.inbox{grid-template-columns:240px minmax(0,1fr)}.tside{grid-column:1/-1}}
+@media(max-width:800px){.inbox{grid-template-columns:1fr}.tlist{max-height:260px}}
+.hb{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;inset:0 auto 0 0;width:260px;z-index:25;transform:translateX(-105%);transition:.25s}.side.on{transform:none}.menu{display:inline-flex;margin-bottom:8px}.grid2{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:calc(8em + 10px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side" aria-label="Portal navigation">
+  <div class="brand"><span class="logo">Y</span><div><b id="pName">YBuy Admin</b><small id="pSub">Operations</small></div></div>
+  <div class="portal" role="group" aria-label="Portal">
+    <button id="pAdmin" aria-pressed="true">Admin</button><button id="pControl" aria-pressed="false">Control center</button>
+  </div>
+  <nav id="nav"></nav>
+  <div class="who">
+    <label for="role">Viewing as (prototype)</label>
+    <select id="role">
+      <option value="admin">Admin</option><option value="super" selected>Super Admin</option>
+    </select>
+    <span class="proto">Prototype with sample data. Nothing is saved.</span>
+  </div>
+</aside>
+<main id="main"></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Details"></aside>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Confirm"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>(c<0?'−':'')+'$'+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:Math.abs(c)%100?2:0,maximumFractionDigits:2});
+const now=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+
+/* ---------- roles: two only ---------- */
+const ROLE={admin:'Admin',super:'Super Admin'};
+let role='super';
+const can=p=>role==='super'||!String(p).startsWith('control');
+const LIMIT={admin:20000,super:Infinity},DAYLIMIT={admin:100000,super:Infinity};
+const limit=()=>LIMIT[role];
+const revealed=id=>role==='super'||S.revealed.has(id);
+const APPROVALS=[{id:'AP-12',type:'Refund',item:'R-548 · B-90777',who:'Alicia Moreno',amt:38500,by:'Chris T. (Admin)',why:'Lens scratched, dispute D-210 decided for renter',st:'Waiting'}];
+
+
+/* ---------- state ---------- */
+const S={portal:'admin',revealed:new Set(),tsel:null,tf:'open',ctab:'overview',cust:null,gq:'',msgOpen:null,msgWhy:'',view:'dashboard',range:'30',q:{},sort:{},page:{},audit:[],ver:23,
+ cfg:{renterFee:10,ownerFee:0,minFee:150,maxFee:5000,floor:70,cap:130,incMode:'pct',inc:5,incMin:50,maxBids:3,autobid:true,visibility:'Anonymous top 3',snipe:2,maxExt:10,closeH:24,payMin:60,
+  reviewFrom:100000,maxValue:500000,newOwnerReview:30000,photos:4,photoMB:3,minPx:320,openDays:30,advance:180,renew:'One tap',
+  dlvOn:true,dlvMax:10000,radDef:10,radMax:25,slotMin:120,zips:['750','751','752','760'],
+  ptsPerDollar:10,ptValue:1,multiplier:1,signup:500,referral:1000,capPts:5000,expiryM:12,campStart:'2026-12-01',campEnd:'2027-01-31',
+  timeout:30,reauth:10,loginLimit:5,mfa:true,taxBase:{rental:true,fee:true,delivery:false,setup:false,protection:false},taxProvider:'YBuy rate table',
+  refundOps:0,refundFin:20000,refundFinDay:100000,refundDis:10000},
+ cats:[['Tools',1,1],['Outdoors & camping',1,1],['Party & events',1,1],['Photo & video',1,1],['Bikes',1,0],['Music & audio',1,1],['Vehicles',0,0],['Weapons',0,0]],
+ flags:[{k:'auction_enabled',n:'Bidding',on:true,pct:100,env:'All'},{k:'delivery_enabled',n:'Delivery',on:true,pct:100,env:'All'},{k:'insurance_enabled',n:'Damage protection',on:true,pct:100,env:'All'},{k:'rewards_enabled',n:'Reward points',on:false,pct:0,env:'Staging'},{k:'referral_enabled',n:'Referrals',on:false,pct:0,env:'Staging'},{k:'owner_promotions_enabled',n:'Owner promotions',on:false,pct:0,env:'Staging'},{k:'ai_listing_draft',n:'AI listing draft',on:true,pct:100,env:'All'},{k:'new_booking_flow',n:'New booking flow',on:true,pct:25,env:'Production'}],
+ tax:[{j:'Texas (state)',r:6.25},{j:'Irving (city)',r:1},{j:'Dallas (city)',r:1},{j:'Dallas MTA (transit)',r:1}],
+ providers:[{n:'YBuy damage protection',type:'Platform',st:'Active',key:''},{n:'Partner insurer (future)',type:'API',st:'Not connected',key:''}],
+ plans:[{n:'Basic protection',ded:5000,cov:15000,price:'$3 / day',cats:'All except Vehicles'},{n:'Plus protection',ded:2500,cov:50000,price:'8% of rental',cats:'Photo & video, Bikes'}],
+ staff:[{n:'Jamie R. (you)',e:'jamie@ybuy.test',r:'super',mfa:'On',last:'Now',st:'Active',lim:0,day:0},{n:'Chris T.',e:'chris@ybuy.test',r:'admin',mfa:'On',last:'Today 9:12 AM',st:'Active',lim:20000,day:100000},{n:'Dana K.',e:'dana@ybuy.test',r:'admin',mfa:'On',last:'Yesterday',st:'Active',lim:20000,day:100000},{n:'Lee M.',e:'lee@ybuy.test',r:'admin',mfa:'Not set up',last:'Invited',st:'Invited',lim:10000,day:50000},{n:'Ari P.',e:'ari@ybuy.test',r:'super',mfa:'On',last:'Nov 26',st:'Active',lim:0,day:0}]};
+
+/* ---------- sample data ---------- */
+const PEOPLE=[['U-1001','Maya Lindqvist','maya@example.com','(214) 555-0101','Both','Verified','Active',14,6,61200,184500,4.9,0,'Mar 2026'],['U-1002','Dre Whitaker','dre@example.com','(214) 555-0102','Owner','Verified','Active',2,4,9800,95200,4.8,1,'Apr 2026'],['U-1003','Sofia Brandt','sofia@example.com','(469) 555-0103','Owner','Pending','Pending verification',0,2,0,0,0,0,'Nov 2026'],['U-1004','Marcus Okafor','marcus@example.com','(972) 555-0104','Both','Verified','Active',6,3,22100,40800,4.7,0,'May 2026'],['U-1005','Priya Nair','priya@example.com','(972) 555-0105','Owner','Verified','Active',1,5,4500,212300,5.0,0,'Feb 2026'],['U-1006','Tyler Hansen','tyler@example.com','(214) 555-0106','Renter','Verified','Active',9,0,48700,0,4.9,1,'Jun 2026'],['U-1007','Alicia Moreno','alicia@example.com','(469) 555-0107','Renter','Verified','Restricted',4,0,30200,0,4.2,2,'Jul 2026'],['U-1008','Jordan Pierce','jordan@example.com','(972) 555-0108','Renter','Verified','Active',3,0,11800,0,5.0,0,'Sep 2026'],['U-1009','Kevin Doyle','kevin@example.com','(214) 555-0109','Renter','Unverified','Suspended',1,0,2400,0,3.0,1,'Oct 2026'],['U-1010','Nina Park','nina@example.com','(469) 555-0110','Both','Verified','Active',5,2,16400,22600,4.8,0,'Aug 2026']]
+ .map(([id,name,email,phone,type,ver,status,bk,ls,spend,earn,rating,disp,joined])=>({id,name,email,phone,type,ver,status,bk,ls,spend,earn,rating,disp,joined,notes:[]}));
+const OWNERS=[['U-1001','Maya Lindqvist','Payouts on',0,184500,18450,0,6,0,12,0],['U-1002','Dre Whitaker','Disabled by Stripe',9600,95200,9520,4600,4,0,8,1],['U-1003','Sofia Brandt','Setup not started',4200,0,0,0,1,1,1,0],['U-1004','Marcus Okafor','Needs more info',0,40800,4080,0,2,1,7,0],['U-1005','Priya Nair','Payouts on',0,212300,21230,1200,4,1,18,0],['U-1010','Nina Park','Payouts on',0,22600,2260,0,2,0,4,0]]
+ .map(([id,name,connect,held,earn,fees,refunds,live,pending,rentals,cancels])=>({id,name,connect,held,earn,fees,refunds,live,pending,rentals,cancels,status:cancels?'Cancel review':'Active'}));
+const LISTINGS=[
+ {id:'L-2041',t:'Sony FX3 cinema camera kit',o:'Priya Nair',v:420000,r:9500,cat:'Photo & video',why:'Value over the review threshold',c:['#2A2F4A','#3E4466','#585E86','#11142A'],st:'Pending review',age:'2 h'},
+ {id:'L-2038',t:'Electric e-bike, 750W',o:'Marcus Okafor',v:189900,r:4500,cat:'Bikes',why:'Value over the review threshold',c:['#D7E6DE','#A9CDBA','#2F6B53','#E9F2EC'],st:'Pending review',age:'5 h'},
+ {id:'L-2033',t:'Wedding arch with drapes',o:'Sofia Brandt',v:48000,r:6000,cat:'Party & events',why:'New owner, value over $300',c:['#F9E3E6','#E9B9C1','#8A3D4C','#FBEFF1'],st:'Pending review',age:'1 d'},
+ {id:'L-2012',t:'Cordless drill with 2 batteries',o:'Maya Lindqvist',v:30000,r:1200,cat:'Tools',why:'Reported by a renter: photos don\'t match',c:['#F0E2CF','#D9BF98','#8A6A3D','#F7EEE2'],st:'Flagged',age:'3 d'},
+ {id:'L-1990',t:'Pressure washer, 3100 PSI',o:'Dre Whitaker',v:42000,r:2800,cat:'Tools',why:'',c:['#F3E6D3','#D9BF98','#7A5A2E','#EAD8BE'],st:'Paused',age:'—'},
+ {id:'L-1975',t:'4-person tent',o:'Maya Lindqvist',v:26000,r:1500,cat:'Outdoors & camping',why:'',c:['#DDEBE4','#A9CDBA','#2F6B53','#C9DFD3'],st:'Published',age:'—'},
+ {id:'L-1960',t:'Outdoor projector and screen',o:'Priya Nair',v:85000,r:2400,cat:'Photo & video',why:'',c:['#2A2F4A','#11142A','#585E86','#3E4466'],st:'Published',age:'—'},
+ {id:'L-1902',t:'Karaoke speaker, 2 mics',o:'Nina Park',v:32000,r:2500,cat:'Music & audio',why:'',c:['#E3E0EE','#C9C3F0','#4D4575','#EEEBF5'],st:'Closed',age:'—'}];
+const BOOKINGS=[['B-90812','4-person tent','Tyler Hansen','Maya Lindqvist','Dec 5 – 7','Confirmed','Pickup',4620],['B-90801','Pressure washer','Jordan Pierce','Dre Whitaker','Nov 29 – 30','Active rental','Delivery',5390],['B-90777','Sony FX3 kit','Alicia Moreno','Priya Nair','Nov 20 – 24','Disputed','Pickup',41250],['B-90750','Karaoke speaker','Nina Park','Nina Park','—','Failed','Pickup',0],['B-90731','Cordless drill','Kevin Doyle','Maya Lindqvist','Nov 22 – 23','Unresolved handoff','Pickup',1430],['B-90702','Outdoor projector','Marcus Okafor','Priya Nair','Nov 14 – 16','Completed','Pickup',5390],['B-90688','4-person tent','Alicia Moreno','Maya Lindqvist','Nov 8 – 10','Cancelled','Pickup',3520],['B-90650','Pressure washer','Tyler Hansen','Dre Whitaker','Nov 1 – 2','Completed','Delivery',5390]]
+ .map(([id,item,renter,owner,dates,status,method,total])=>({id,item,renter,owner,dates,status,method,total}));
+const AUCT=[{id:'A-118',t:'Outdoor projector',o:'Priya Nair',d:'Dec 24 – 26',top:3200,bids:9,bidders:4,st:'Live',ends:'3h 12m',rate:2400},{id:'A-117',t:'Bounce house, 13 ft',o:'Nina Park',d:'Dec 31 – Jan 1',top:8800,bids:14,bidders:6,st:'Live',ends:'21h',rate:8000},{id:'A-109',t:'Kayak',o:'Marcus Okafor',d:'Nov 28 – 29',top:3600,bids:6,bidders:3,st:'Winner unpaid',ends:'Pay by 9:40 PM',rate:3000},{id:'A-101',t:'Paddleboard',o:'Maya Lindqvist',d:'Nov 15 – 16',top:2900,bids:5,bidders:3,st:'Paid',ends:'Ended',rate:2500}];
+const TX=[['T-7710','B-90812','Tyler Hansen','Maya Lindqvist',3500,350,282,0,0,3500,'pi_3QxA…9a','acct_1Pm…4f','Succeeded','Nov 29'],['T-7704','B-90801','Jordan Pierce','Dre Whitaker',2800,280,224,300,0,2800,'pi_3QwZ…2c','acct_1Pk…7d','Succeeded','Nov 28'],['T-7690','B-90777','Alicia Moreno','Priya Nair',38000,3800,3040,0,0,38000,'pi_3QvM…1e','acct_1Pq…2a','Disputed','Nov 19'],['T-7688','B-90750','Nina Park','Nina Park',0,0,0,0,0,0,'pi_3QvK…8b','—','Failed','Nov 19'],['T-7650','B-90688','Alicia Moreno','Maya Lindqvist',3000,300,240,0,3000,0,'pi_3Qt1…5d','acct_1Pm…4f','Refunded','Nov 7'],['T-7642','B-90702','Marcus Okafor','Priya Nair',4800,480,384,0,0,4800,'pi_3Qs9…0f','acct_1Pq…2a','Succeeded','Nov 13']]
+ .map(([id,b,renter,owner,rent,fee,tax,prot,refund,net,pi,acct,st,date])=>({id,b,renter,owner,rent,fee,tax,prot,refund,net,pi,acct,st,date}));
+const PAYOUTS=[{id:'P-3301',o:'Maya Lindqvist',amt:3500,st:'Scheduled',date:'Dec 2',why:''},{id:'P-3297',o:'Dre Whitaker',amt:9600,st:'Failed',date:'Nov 28',why:'Stripe disabled transfers: bank account needs updating'},{id:'P-3290',o:'Sofia Brandt',amt:4200,st:'Held',date:'—',why:'Owner hasn\'t set up payouts yet'},{id:'P-3284',o:'Priya Nair',amt:4800,st:'Sent',date:'Nov 20',why:''},{id:'P-3280',o:'Marcus Okafor',amt:2400,st:'Held',date:'—',why:'Stripe needs more info'}];
+const REFUNDS=[{id:'R-551',b:'B-90812',who:'Tyler Hansen',amt:4620,why:'Owner cancelled',policy:'Full refund',st:'Ready'},{id:'R-548',b:'B-90777',who:'Alicia Moreno',amt:38500,why:'Item not as described',policy:'Decided by dispute D-210',st:'Needs approval'},{id:'R-545',b:'B-90731',who:'Kevin Doyle',amt:1430,why:'Failed pickup',policy:'Full refund if owner missed',st:'Ready'},{id:'R-540',b:'B-90688',who:'Alicia Moreno',amt:3000,why:'Renter cancelled 48 h+ before',policy:'Rental refunded, fee kept',st:'Refunded'}];
+const DISPUTES=[{id:'D-210',type:'Item not as described',b:'B-90777',r:'Alicia Moreno',o:'Priya Nair',amt:38500,st:'Decision pending',who:'Ari P.',age:'4 d'},{id:'D-208',type:'Item damaged',b:'B-90702',r:'Marcus Okafor',o:'Priya Nair',amt:12000,st:'Owner response',who:'Ari P.',age:'6 d'},{id:'D-205',type:'Late return',b:'B-90650',r:'Tyler Hansen',o:'Dre Whitaker',amt:2800,st:'Evidence submitted',who:'Unassigned',age:'8 d'},{id:'D-199',type:'Owner did not provide item',b:'B-90731',r:'Kevin Doyle',o:'Maya Lindqvist',amt:1430,st:'Investigation',who:'Unassigned',age:'9 d'}];
+const TICKETS=[{id:'S-4410',s:'Can\'t change my pickup time',from:'Tyler Hansen',p:'Normal',st:'Open',who:'Unassigned',sla:'2 h left',msgs:[['Tyler','I booked the tent for Dec 5 but need to pick up an hour later. The app won\'t let me change it.']]},{id:'S-4407',s:'Payout hasn\'t arrived',from:'Dre Whitaker',p:'High',st:'Escalated',who:'Chris T.',sla:'Overdue 1 h',msgs:[['Dre','My payout from Nov 28 never came.'],['Chris T.','Stripe has paused transfers on your account. Please update your bank details from your dashboard.']]},{id:'S-4401',s:'Report: renter was rude',from:'Maya Lindqvist',p:'Low',st:'Waiting for customer',who:'Lee M.',sla:'Paused',msgs:[['Maya','The renter was rude at pickup.']]},{id:'S-4398',s:'How do bids work?',from:'Jordan Pierce',p:'Low',st:'Resolved',who:'Lee M.',sla:'Met',msgs:[['Jordan','Do I pay when I bid?'],['Lee M.','No. You only pay if you win, within an hour.']]}];
+TICKETS.forEach((t,i)=>{t.ch=['Email','In-app','Phone','Email'][i];t.opened=['20 min ago','Yesterday','2 days ago','3 days ago'][i];t.tags=[['Booking','Handoff'],['Payouts'],['Safety'],['Bidding']][i];if(t.st==='Resolved')t.csat='4 of 5'});
+const REVIEWS=[{id:'V-881',by:'Alicia Moreno',about:'Priya Nair',stars:1,text:'Owner is a scammer, call me at 214-555-0199 for the real story',rep:3,st:'Reported'},{id:'V-877',by:'Kevin Doyle',about:'Maya Lindqvist',stars:1,text:'Terrible.',rep:1,st:'Reported'},{id:'V-870',by:'Tyler Hansen',about:'Maya Lindqvist',stars:5,text:'Spotless tent and great tips for a first trip.',rep:0,st:'Visible'},{id:'V-866',by:'Nina Park',about:'Nina Park',stars:5,text:'Best karaoke set ever!',rep:0,st:'Flagged: possible self-review'}];
+const CAMPAIGNS=[{n:'Holiday double points',dates:'Dec 1 – Jan 31',mult:'2×',used:'1,240 rentals',st:'Scheduled'},{n:'Sign-up bonus',dates:'Always',mult:'500 pts',used:'312 people',st:'Active'},{n:'Refer a neighbor',dates:'Always',mult:'1,000 pts each',used:'48 referrals',st:'Active'}];
+const POINTS=[['Tyler Hansen','Rental B-90812','+350','Nov 29'],['Jordan Pierce','Referral: Ana R.','+1,000','Nov 27'],['Kevin Doyle','Referral: 6 accounts in 1 hour','+6,000','Nov 26'],['Maya Lindqvist','Redeemed at checkout','−500','Nov 25']];
+
+/* ---------- helpers ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
+function log(module,action,entity,before,after,reason,result='ok'){S.audit.unshift({at:'Today '+now(),who:ROLE[role],module,action,entity,before,after,reason,result})}
+const denied=what=>`<div class="denied" role="note"><span aria-hidden="true">🔒︎</span> ${esc(ROLE[role])} can't ${esc(what)}. Ask a Super Admin for access.</div>`;
+const pill=s=>{const c=/Active|Published|Succeeded|Sent|Paid|Verified|Payouts on|Completed|Confirmed|Visible|Resolved|Met|Refunded|On\b|Ready|Running|Healthy|Approved/.test(s)?'ok':/Fail|Ban|Suspend|Disabled|Disputed|Overdue|Reported|unpaid|Rejected|Removed|Error|Denied/.test(s)?'ba':/Closed|Archived|Cancelled|Deactivated|Paused|—|Scheduled|Not connected|Superseded/.test(s)?'ne':'wa';return `<span class="pill ${c}">${esc(s)}</span>`};
+function head(t,sub,extra=''){return `<div class="top"><div><button class="btn menu" id="menu" aria-label="Open menu">☰ Menu</button><h1>${t}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${extra}</div>`}
+function kv(o){return `<dl class="kv">${Object.entries(o).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`}
+
+/* Generic table: rows, columns [label, fn(row)->html, sortKey, numeric], filters [[label, fn]] */
+function table(key,rows,cols,opt={}){
+ const q=(S.q[key]||'').toLowerCase(),f=S.q[key+'_f']||'All';
+ let r=rows.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q));
+ if(opt.filter&&f!=='All')r=r.filter(x=>opt.filter.fn(x)===f);
+ const so=S.sort[key];if(so){const c=cols[so.i];r=[...r].sort((a,b)=>{const A=c[2](a),B=c[2](b);return (A>B?1:A<B?-1:0)*so.d})}
+ const per=opt.per||8,pg=Math.min(S.page[key]||0,Math.max(0,Math.ceil(r.length/per)-1)),shown=r.slice(pg*per,pg*per+per);
+ const fopts=opt.filter?['All',...new Set(rows.map(opt.filter.fn))]:null;
+ return `<div class="tools"><input type="text" data-q="${key}" placeholder="${opt.ph||'Search'}" value="${esc(S.q[key]||'')}" aria-label="Search">${fopts?`<select data-f="${key}" aria-label="${opt.filter.label}">${fopts.map(o=>`<option ${o===f?'selected':''}>${esc(o)}</option>`).join('')}</select>`:''}${opt.extra||''}<button class="btn" data-csv="${key}">Copy CSV</button></div>
+ <div class="card" style="padding:0"><div class="scroll"><table class="stack"><thead><tr>${cols.map((c,i)=>`<th class="${c[3]?'n ':''}${c[2]?'s':''}" ${c[2]?`data-sort="${key}:${i}" aria-sort="${so&&so.i===i?(so.d>0?'ascending':'descending'):'none'}"`:''}>${c[0]}${so&&so.i===i?(so.d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>
+ ${shown.length?shown.map(x=>`<tr class="${opt.open?'row':''}" ${opt.open?`data-open="${key}:${esc(x.id)}" tabindex="0"`:''}>${cols.map(c=>`<td class="${c[3]?'n':''}">${c[1](x)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">${q||f!=='All'?'Nothing matches. Clear the search or filter.':esc(opt.empty||'Nothing here yet.')}</td></tr>`}
+ </tbody></table></div><div class="pager"><span>${r.length?`${pg*per+1}–${pg*per+shown.length} of ${r.length}`:'0 results'}</span><span><button class="btn" data-pg="${key}:-1" ${pg?'':'disabled'}>Previous</button> <button class="btn" data-pg="${key}:1" ${(pg+1)*per<r.length?'':'disabled'}>Next</button></span></div></div>`;
+}
+const CSV={};
+
+/* Action dialog: reason required, optional extra fields html */
+function act(title,{perm,extra='',confirmLabel='Confirm',danger,note,onOk,reasonOptional}){
+ if(perm&&!can(perm)){toast(ROLE[role]+' can\'t do this');return}
+ $('#sheet').innerHTML=`<div class="dh"><b>${esc(title)}</b><button class="x" aria-label="Close">×</button></div><div class="db">${note?`<div class="flag ne">${note}</div>`:''}${extra}
+ <label class="field"><span>Reason${reasonOptional?' (optional)':' (required, saved in the audit log)'}</span><textarea id="areason" rows="3"></textarea></label></div>
+ <div class="df"><button class="btn ${danger?'bad':'pri'}" id="aok">${esc(confirmLabel)}</button><button class="btn" id="ano">Cancel</button></div>`;
+ openSheet();
+ $('#aok').onclick=()=>{const r=$('#areason').value.trim();if(!r&&!reasonOptional){$('#areason').focus();toast('Add a reason first');return}const res=onOk(r);if(res===false)return;closeAll();render()};
+}
+function openSheet(){$('#sheet').classList.add('on');$('#scrim').classList.add('on');$('#sheet .x').onclick=closeAll;$('#ano')&&($('#ano').onclick=closeAll);setTimeout(()=>($('#sheet textarea, #sheet input, #sheet select')||$('#sheet .x')).focus(),30)}
+function openDrawer(title,body,foot=''){$('#drawer').innerHTML=`<div class="dh"><b>${title}</b><button class="x" aria-label="Close">×</button></div><div class="db">${body}</div>${foot?`<div class="df">${foot}</div>`:''}`;$('#drawer').classList.add('on');$('#scrim').classList.add('on');$('#drawer .x').onclick=closeAll;$('#drawer .x').focus()}
+function closeAll(){$('#drawer').classList.remove('on');$('#sheet').classList.remove('on');$('#scrim').classList.remove('on')}
+$('#scrim').onclick=closeAll;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+function btn(label,perm,id,cls=''){return `<button class="btn ${cls}" id="${id}" ${can(perm)?'':`disabled title="${esc(ROLE[role])} can't do this"`}>${label}</button>`}
+
+/* Config change confirm (Control center) */
+function confirmChange(title,changes,apply){
+ $('#sheet').innerHTML=`<div class="dh"><b>${esc(title)}</b><button class="x" aria-label="Close">×</button></div><div class="db">
+ ${changes.length?changes.map(([l,b,a])=>`<div><span class="hint">${esc(l)}</span><div class="diff"><div><span class="hint">Now</span><b>${esc(b)}</b></div><span aria-hidden="true">→</span><div><span class="hint">New</span><b>${esc(a)}</b></div></div></div>`).join(''):'<p>Nothing changed yet. Edit a value first.</p>'}
+ <div class="row2"><label class="field"><span>Takes effect</span><select id="eff"><option>Now</option><option>Tomorrow, 12:00 AM</option><option>Dec 1, 12:00 AM</option></select></label>
+ <label class="field"><span>Authenticator code</span><input type="text" id="otp" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="one-time-code"></label></div>
+ <label class="field"><span>Reason (required)</span><textarea id="cwhy" rows="2"></textarea></label>
+ <p class="hint">Bookings and auctions already made keep the rules they started with. This saves version ${S.ver+1}.</p></div>
+ <div class="df"><button class="btn pri" id="cok" ${changes.length?'':'disabled'}>Save change</button><button class="btn" id="ano">Cancel</button></div>`;
+ openSheet();
+ $('#cok').onclick=()=>{const w=$('#cwhy').value.trim(),o=$('#otp').value.replace(/\D/g,''),e=$('#eff').value;if(o.length!==6){$('#otp').focus();toast('Enter the 6-digit code from your authenticator app');return}if(!w){$('#cwhy').focus();toast('Add a reason');return}
+  apply();S.ver++;changes.forEach(([l,b,a])=>{log('Config','Config changed',l,b,a,w);if(e==='Now')HIST.forEach(h=>{if(h.key===l&&h.st==='Active')h.st='Superseded'});HIST.unshift({v:S.ver,key:l,b,a,who:ROLE[role],why:w,when:'Today '+now(),eff:e,st:e==='Now'?'Active':'Scheduled'})});closeAll();render();toast(e==='Now'?'Saved and live':'Saved. Takes effect '+e)}}
+const HIST=[{v:23,key:'renterFee',b:'12%',a:'10%',who:'Super Admin',why:'Launch pricing',when:'Nov 27',eff:'Now',st:'Active'},{v:22,key:'auction_enabled',b:'Off',a:'On',who:'Super Admin',why:'Bidding ready for launch',when:'Nov 25',eff:'Now',st:'Active'},{v:21,key:'reviewFrom',b:'$500',a:'$1,000',who:'Super Admin',why:'Too many low-risk reviews',when:'Nov 20',eff:'Now',st:'Superseded'}];
+
+/* ---------- navigation ---------- */
+const NAV={admin:[['','dashboard','Dashboard'],['Marketplace','users','Users'],['','owners','Owners'],['','listings','Listings',()=>LISTINGS.filter(l=>/Pending|Flagged/.test(l.st)).length],['','bookings','Bookings',()=>BOOKINGS.filter(b=>/Unresolved|Disputed/.test(b.status)).length],['','auctions','Auctions & bidding'],['Financials','transactions','Transactions'],['','payouts','Payouts',()=>PAYOUTS.filter(p=>p.st==='Failed').length],['','refunds','Refunds',()=>REFUNDS.filter(r=>r.st!=='Refunded').length],['Customer experience','disputes','Disputes',()=>DISPUTES.length],['','tickets','Support',()=>TICKETS.filter(t=>t.st!=='Resolved').length],['','reviews','Reviews & reports',()=>REVIEWS.filter(r=>r.st!=='Visible').length],['','promotions','Promotions & rewards'],['','account','My account']],
+ control:[['','overview','Overview'],['','approvals','Approvals',()=>APPROVALS.filter(a=>a.st==='Waiting').length],['Rules','config','Platform configuration'],['','fees','Fees & commission'],['','listingpol','Listing policies'],['','auctionrules','Bidding rules'],['','insurance','Protection & insurance'],['','delivery','Delivery'],['','tax','Tax'],['','rewards','Rewards & referrals'],['','flags','Feature flags'],['Access','staff','Staff'],['','history','Configuration history'],['','audit','Audit log'],['System','health','System health'],['','security','Security']]};
+function nav(){let h='';NAV[S.portal].forEach(([g,k,l,n])=>{if(g)h+=`<div class="grp">${g}</div>`;if(S.portal==='admin'&&!can(k))return;const c=n?n():0;h+=`<button class="nav" data-v="${k}" ${S.view===k?'aria-current="page"':''}><span>${l}</span>${c?`<span class="cnt">${c}</span>`:''}</button>`});$('#nav').innerHTML=h}
+
+/* ================= ADMIN VIEWS ================= */
+const V={};
+V.dashboard=()=>{
+ const m={'1':.05,'7':.25,'30':1,'90':2.8}[S.range];
+ const k=[['Registered users',Math.round(4210*Math.min(m,1)+3000)+'', '+8%','users'],['Active renters',Math.round(1120*m)+'','+6%','users'],['Active owners',Math.round(386*Math.min(1,m+.3))+'','+4%','owners'],['Live listings','1,284','+6%','listings'],['Pending reviews',LISTINGS.filter(l=>l.st==='Pending review').length+'','','listings'],['Active bookings','212','+11%','bookings'],['Completed rentals',Math.round(640*m)+'','+9%','bookings'],['Cancelled',Math.round(38*m)+'','−3%','bookings'],['Live auctions',AUCT.filter(a=>a.st==='Live').length+'','','auctions'],['Open disputes',DISPUTES.length+'','','disputes'],['Open tickets',TICKETS.filter(t=>t.st!=='Resolved').length+'','','tickets'],['GMV',money(Math.round(8421000*m)),'+9%','transactions'],['Platform revenue',money(Math.round(842100*m)),'+9%','transactions'],['Refunds',money(Math.round(194000*m)),'−12%','refunds'],['Payment failures',Math.round(6*m)+'','+2','transactions']];
+ const cats=[['Tools',38],['Party & events',24],['Outdoors',17],['Photo & video',12],['Music & audio',9]];
+ return head('Marketplace health','Irving and Dallas launch area. Every number opens its list, already filtered.',
+  `<div class="seg" role="group" aria-label="Date range">${[['1','Today'],['7','7 days'],['30','30 days'],['90','90 days']].map(([r,l])=>`<button data-r="${r}" aria-pressed="${S.range===r}">${l}</button>`).join('')}</div>`)+
+ `<div class="kpis">${k.map(([l,v,d,go])=>`<button class="kpi" data-go="${go}"><small>${l}</small><b>${v}</b>${d?`<span class="${/^−/.test(d)&&!/Refunds|Cancelled/.test(l)||/^\+/.test(d)&&/failures/.test(l)?'dn':'up'}">${d} vs last period</span>`:'<span class="hint">needs attention</span>'}</button>`).join('')}</div>
+ <div class="grid2"><div class="card"><h2>Platform revenue per day</h2><div class="fig"><svg id="chart" role="img" aria-label="Revenue per day, rising over the period"></svg></div></div>
+ <div class="card"><h2>Needs attention</h2><div class="list">
+  ${[[LISTINGS.filter(l=>l.st==='Pending review').length+' listings waiting for review','listings'],[REFUNDS.filter(r=>r.st==='Needs approval').length+' refund over a staff limit','refunds'],['Kayak auction winner hasn\'t paid','auctions'],['1 unresolved handoff','bookings'],[PAYOUTS.filter(p=>p.st==='Failed').length+' failed payout','payouts'],['1 ticket past its response time','tickets']].map(([t,go])=>`<div class="li"><span>${t}</span><button class="btn" data-go="${go}">Open</button></div>`).join('')}
+ </div></div></div>
+ <div class="grid3" style="margin-top:14px">
+  <div class="card"><h2>Bookings by category</h2>${cats.map(([c,p])=>`<div class="hb"><span>${c}</span><div class="bar"><i style="width:${p*2.4}%"></i></div><span class="n">${p}%</span></div>`).join('')}</div>
+  <div class="card"><h2>Booking funnel</h2>${[['Listing views','18,420',100],['Started booking','2,210',12],['Paid','1,342',7.3],['Completed','1,268',6.9]].map(([c,v,p])=>`<div class="hb"><span>${c}</span><div class="bar"><i style="width:${Math.max(p,3)}%"></i></div><span class="n">${v}</span></div>`).join('')}</div>
+  <div class="card"><h2>Owners and renters</h2>${[['New renters','+312',80],['New owners','+58',22],['Auction bidders','+144',45],['Listing approvals','41',30]].map(([c,v,p])=>`<div class="hb"><span>${c}</span><div class="bar"><i style="width:${p}%"></i></div><span class="n">${v}</span></div>`).join('')}</div>
+ </div><p class="proto" style="margin-top:12px">Sample data for the prototype.</p>`};
+
+V.users=()=>head('Users','Click anyone to open their full profile: every booking, payment, ticket, device and note in one place.')+
+ table('users',PEOPLE,[['Name',u=>`<b>${esc(u.name)}</b><br><span class="hint">${u.id} · ${revealed(u.id)?esc(u.email):'••••@example.com'}</span>`,u=>u.name],['Type',u=>u.type,u=>u.type],['Verified',u=>pill(u.ver),u=>u.ver],['Status',u=>pill(u.status),u=>u.status],['Bookings',u=>u.bk,u=>u.bk,1],['Listings',u=>u.ls,u=>u.ls,1],['Spent',u=>money(u.spend),u=>u.spend,1],['Earned',u=>money(u.earn),u=>u.earn,1],['Rating',u=>u.rating?u.rating.toFixed(1)+' ★':'—',u=>u.rating,1],['Joined',u=>u.joined,null]],{open:1,ph:'Search name, email or ID',filter:{label:'Status',fn:u=>u.status}});
+V.owners=()=>head('Owners','Payout status comes from Stripe and can\'t be changed here.')+
+ table('owners',OWNERS,[['Owner',o=>`<b>${esc(o.name)}</b><br><span class="hint">${o.id}</span>`,o=>o.name],['Payouts',o=>pill(o.connect),o=>o.connect],['Held earnings',o=>o.held?money(o.held):'—',o=>o.held,1],['Live',o=>o.live,o=>o.live,1],['Pending',o=>o.pending,o=>o.pending,1],['Rentals',o=>o.rentals,o=>o.rentals,1],['Earned',o=>money(o.earn),o=>o.earn,1],['YBuy fees',o=>money(o.fees),o=>o.fees,1],['Status',o=>pill(o.status),o=>o.status]],{open:1,filter:{label:'Payouts',fn:o=>o.connect}});
+function ownerDrawer(id){const o=OWNERS.find(x=>x.id===id);
+ openDrawer(esc(o.name),`${kv({'Payouts (from Stripe)':pill(o.connect),'Stripe account':'acct_1P•••'+o.id.slice(-2),'Held earnings':o.held?money(o.held)+' — sent once payouts work':'None','Live listings':o.live,'Pending listings':o.pending,'Completed rentals':o.rentals,'Total earned':money(o.earn),'YBuy fees':money(o.fees),'Refunds':money(o.refunds),'Cancellations (30 days)':o.cancels,'Status':pill(o.status)})}
+ <div class="flag ne">Only Stripe can mark payouts as set up. Staff can't change it.</div>`,
+ (o.status==='Active'?btn('Pause owner','owners.pause','oPause','bad'):btn('Re-enable','owners.pause','oOn','pri'))+(o.held&&o.connect!=='Payouts on'?`<button class="btn" id="oRemind">Send payout setup reminder</button>`:''));
+ const s=(st,label)=>()=>act(label+': '+o.name,{perm:'owners.pause',confirmLabel:label,danger:st==='Paused',note:st==='Paused'?'All their listings are hidden. Existing bookings go ahead.':'Their listings come back if nothing else blocks them.',onOk:r=>{const b=o.status;o.status=st;log('Owners',label,o.id,b,st,r);toast(label+' saved')}});
+ $('#oPause')&&($('#oPause').onclick=s('Paused','Pause owner'));$('#oOn')&&($('#oOn').onclick=s('Active','Re-enable'));
+ $('#oRemind')&&($('#oRemind').onclick=()=>{log('Owners','Payout reminder sent',o.id,'','email','');toast('Reminder emailed to '+o.name)})}
+
+V.listings=()=>head('Listings','Items over the review value wait here and can\'t be booked until approved.')+
+ table('listings',LISTINGS,[['Listing',l=>`<b>${esc(l.t)}</b><br><span class="hint">${l.id} · ${esc(l.cat)}</span>`,l=>l.t],['Owner',l=>esc(l.o),l=>l.o],['Why it\'s here',l=>esc(l.why||'—'),null],['Value',l=>money(l.v),l=>l.v,1],['Daily',l=>money(l.r),l=>l.r,1],['Status',l=>pill(l.st),l=>l.st],['Waiting',l=>l.age,null]],{open:1,ph:'Search title, owner or ID',filter:{label:'Status',fn:l=>l.st}});
+function listingDrawer(id){const l=LISTINGS.find(x=>x.id===id),pend=/Pending|Flagged/.test(l.st);
+ openDrawer(esc(l.t),`<div class="photos">${l.c.map((c,i)=>`<div class="ph" style="background:${c}" role="img" aria-label="Photo ${i+1}"></div>`).join('')}</div>
+ ${l.why?`<div class="flag wa">${esc(l.why)}</div>`:''}
+ ${kv({'Owner':esc(l.o)+' · 4.8 ★ · payouts set up','Category':esc(l.cat),'Value':money(l.v),'Daily price':money(l.r)+' · 10% off weekly · 25% off 30 days','Open':'Dec 1 – Dec 30, any day, same-day notice','Handoff':'Pickup in Irving 75038, mornings and evenings','Status':pill(l.st)})}
+ <div><h3>Description</h3><p style="margin:0">Includes everything shown in the photos. Cleaned and checked after every rental.</p></div>`,
+ (pend?btn('Approve and publish','listings.approve','lAp','pri')+btn('Ask for changes','listings.approve','lCh')+btn('Reject','listings.approve','lRj','bad'):'')+(l.st==='Published'?btn('Pause','listings.pause','lPa'):'')+(l.st==='Paused'?btn('Unpause','listings.pause','lUp'):'')+(l.st!=='Suspended'?btn('Remove from marketplace','listings.suspend','lSu','bad'):''));
+ const go=(st,label,need=true,note)=>()=>act(label+': '+l.t,{perm:/Remove/.test(label)?'listings.suspend':/Pause|Unpause/.test(label)?'listings.pause':'listings.approve',confirmLabel:label,reasonOptional:!need,danger:/Reject|Remove/.test(label),note,onOk:r=>{const b=l.st;l.st=st;l.why='';log('Listings',label,l.id,b,st,r||'Checked photos and value');toast(label+'. The owner was notified.')}});
+ $('#lAp')&&($('#lAp').onclick=go('Published','Approve and publish',false,'It becomes bookable right away.'));
+ $('#lCh')&&($('#lCh').onclick=go('Draft','Ask for changes',true,'The owner sees your reason and can edit and resubmit.'));
+ $('#lRj')&&($('#lRj').onclick=go('Rejected','Reject',true,'The owner sees your reason.'));
+ $('#lPa')&&($('#lPa').onclick=go('Paused','Pause'));$('#lUp')&&($('#lUp').onclick=go('Published','Unpause',false));
+ $('#lSu')&&($('#lSu').onclick=go('Suspended','Remove from marketplace',true,'Hidden from search. Existing bookings go ahead unless you cancel them.'))}
+
+V.bookings=()=>head('Bookings','Full timeline and money for every booking. Completed bookings\' amounts can\'t be changed.')+
+ table('bookings',BOOKINGS,[['Booking',b=>`<b>${b.id}</b><br><span class="hint">${esc(b.item)}</span>`,b=>b.id],['Renter',b=>esc(b.renter),b=>b.renter],['Owner',b=>esc(b.owner),b=>b.owner],['Dates',b=>b.dates,null],['Handoff',b=>b.method,b=>b.method],['Status',b=>pill(b.status),b=>b.status],['Total',b=>money(b.total),b=>b.total,1]],{open:1,filter:{label:'Status',fn:b=>b.status}});
+function bookingDrawer(id){const b=BOOKINGS.find(x=>x.id===id),r=Math.round(b.total/1.177),fee=Math.round(r*.1),tax=b.total-r-fee;
+ const steps=['Booking requested','Payment confirmed','Booking confirmed','Pickup scheduled','Rental active','Return completed','Completed'];
+ const at={'Confirmed':2,'Active rental':4,'Completed':6,'Unresolved handoff':3,'Disputed':5,'Cancelled':2,'Failed':0}[b.status]??2;
+ openDrawer(b.id+' · '+esc(b.item),`${kv({'Renter':esc(b.renter),'Owner':esc(b.owner),'Dates':b.dates,'Handoff':b.method+(b.method==='Delivery'?' (both trips)':''),'Pickup PIN':'•••• (shown to the renter only)','Status':pill(b.status)})}
+ <div><h3>Payment</h3><table><tbody><tr><td>Rental</td><td class="n">${money(r)}</td></tr><tr><td>Service fee</td><td class="n">${money(fee)}</td></tr><tr><td>Tax</td><td class="n">${money(tax)}</td></tr><tr><td><b>Paid</b></td><td class="n"><b>${money(b.total)}</b></td></tr><tr><td>Security hold</td><td class="n">$15 (released)</td></tr></tbody></table></div>
+ <div><h3>Timeline</h3><ul class="tl">${steps.map((s,i)=>`<li class="${i>at?'off':''}">${s}${i===at&&/Unresolved|Disputed|Cancelled|Failed/.test(b.status)?` → <b>${b.status}</b>`:''}</li>`).join('')}</ul></div>
+ <div class="flag ne">Rental agreement accepted Nov 18, 4:02 PM · terms version 2026-11</div>`,
+ (/Confirmed|Active/.test(b.status)?btn('Cancel booking','bookings.cancel','bCx','bad'):'')+(/Unresolved/.test(b.status)?btn('Owner missed','bookings.noshow','bNo1')+btn('Renter missed','bookings.noshow','bNo2')+btn('Both fine, reschedule','bookings.noshow','bOk'):'')+(/Completed|Active|Unresolved/.test(b.status)?btn('Open a dispute','bookings.escalate','bEs'):''));
+ $('#bCx')&&($('#bCx').onclick=()=>act('Cancel '+b.id,{perm:'bookings.cancel',danger:true,confirmLabel:'Cancel and refund',note:`Policy: more than 48 h before pickup → rental refunded (${money(r)}), service fee kept. Refund goes through Stripe, then the ledger.`,extra:`<label class="field"><span>Who cancelled</span><select><option>Renter asked</option><option>Owner asked (full refund)</option><option>Item unavailable (full refund)</option></select></label>`,onOk:x=>{b.status='Cancelled';log('Bookings','Booking cancelled',b.id,'confirmed','cancelled',x);toast('Cancelled. Refund sent through Stripe; both were notified.')}}));
+ const ns=(who,st)=>()=>act(who+' missed the handoff',{perm:'bookings.noshow',confirmLabel:'Confirm',note:who==='Owner'?'Renter gets a full refund. Counts toward the owner\'s cancellations.':who==='Renter'?'Rental and service fee stay. Protection, setup and return-trip delivery are refunded.':'The booking goes back to Confirmed and both pick a new time.',onOk:x=>{b.status=st;log('Bookings',who+' no-show',b.id,'unresolved',st,x);toast('Saved. Both were notified.')}});
+ $('#bNo1')&&($('#bNo1').onclick=ns('Owner','No-show (owner)'));$('#bNo2')&&($('#bNo2').onclick=ns('Renter','No-show (renter)'));$('#bOk')&&($('#bOk').onclick=ns('Neither','Confirmed'));
+ $('#bEs')&&($('#bEs').onclick=()=>act('Open a dispute for '+b.id,{perm:'bookings.escalate',confirmLabel:'Open dispute',extra:`<label class="field"><span>Type</span><select id="dtype">${['Item damaged','Item missing','Item not as described','Owner did not provide item','Renter did not return item','Late return','Payment issue','Refund disagreement','Fraud or suspicious behavior'].map(t=>`<option>${t}</option>`).join('')}</select></label>`,onOk:x=>{const t=$('#dtype').value;DISPUTES.unshift({id:'D-'+(211+DISPUTES.length),type:t,b:b.id,r:b.renter,o:b.owner,amt:b.total,st:'Dispute created',who:'Unassigned',age:'now'});b.status='Disputed';log('Disputes','Dispute opened',b.id,'',t,x);toast('Dispute opened')}}))}
+
+V.auctions=()=>head('Auctions & bidding','A bid is not a payment. The winner\'s card is charged only when they pay. Bidder names are visible to staff only.')+
+ table('auctions',AUCT,[['Auction',a=>`<b>${esc(a.t)}</b><br><span class="hint">${a.id} · ${esc(a.o)}</span>`,a=>a.t],['Dates',a=>a.d,null],['Daily price',a=>money(a.rate),a=>a.rate,1],['Top bid / day',a=>money(a.top),a=>a.top,1],['Bids',a=>a.bids,a=>a.bids,1],['Bidders',a=>a.bidders,a=>a.bidders,1],['Status',a=>pill(a.st),a=>a.st],['Ends',a=>a.ends,null]],{open:1,filter:{label:'Status',fn:a=>a.st}});
+function auctionDrawer(id){const a=AUCT.find(x=>x.id===id),c=S.cfg;
+ openDrawer(esc(a.t)+' · '+a.id,`<div class="flag ne">Rules saved when it started: bids ${c.floor}–${c.cap}% of ${money(a.rate)}/day (${money(Math.ceil(a.rate*c.floor/100))}–${money(Math.floor(a.rate*c.cap/100))}), steps ${c.incMode==='pct'?c.inc+'% (min '+money(c.incMin)+')':money(c.incMin)}, ${c.maxBids} bids per renter, ${c.snipe}-min extensions up to ${c.maxExt} min, closes ${c.closeH} h before pickup, winner pays within ${c.payMin} min.</div>
+ <div><h3>Bid timeline</h3><table><tbody>${[['8:41 PM','Tyler Hansen',a.top,'Top'],['8:39 PM','Jordan Pierce',a.top-50,''],['8:12 PM','Tyler Hansen',a.top-150,''],['7:55 PM','Alicia Moreno',a.top-300,'']].map(([t,w,v,x])=>`<tr><td>${t}</td><td>${w}</td><td class="n">${money(v)}/day</td><td>${x?pill(x):''}</td></tr>`).join('')}</tbody></table><p class="hint">Bidders see "Bidder 1, 2, 3" for the top three, never names.</p></div>
+ ${a.st==='Winner unpaid'?'<div class="flag wa">Tyler Hansen won at '+money(a.top)+'/day and hasn\'t paid. The window ends at 9:40 PM; then the next bidder is offered the dates automatically.</div>':''}`,
+ (a.st==='Live'?btn('Pause','auctions.pause','aP')+btn('Cancel auction','auctions.cancel','aC','bad'):'')+(a.st==='Paused'?btn('Resume','auctions.pause','aR','pri'):'')+(a.st==='Winner unpaid'?btn('Offer to next bidder now','auctions.offer','aN','pri'):'')+`<button class="btn" id="aF">Flag for review</button>`);
+ const s=(st,label,perm)=>()=>act(label+': '+a.t,{perm,confirmLabel:label,danger:/Cancel/.test(label),note:/Cancel/.test(label)?'All bidders are told. No one is charged. The dates open for normal booking.':'',onOk:r=>{const b=a.st;a.st=st;log('Auctions',label,a.id,b,st,r);toast(label+'. Bidders were notified.')}});
+ $('#aP')&&($('#aP').onclick=s('Paused','Pause','auctions.pause'));$('#aR')&&($('#aR').onclick=s('Live','Resume','auctions.pause'));$('#aC')&&($('#aC').onclick=s('Cancelled','Cancel auction','auctions.cancel'));$('#aN')&&($('#aN').onclick=s('Offered to next bidder','Offer to next bidder','auctions.offer'));
+ $('#aF').onclick=()=>act('Flag '+a.id,{confirmLabel:'Flag',onOk:r=>{log('Auctions','Flagged for manipulation review',a.id,'','flagged',r);toast('Flagged')}})}
+
+V.transactions=()=>head('Transactions','The ledger. Stripe is the source of truth; nothing here can be edited.')+
+ table('tx',TX,[['Transaction',t=>`<b>${t.id}</b><br><span class="hint">${t.b} · ${t.date}</span>`,t=>t.id],['Renter',t=>esc(t.renter),t=>t.renter],['Owner',t=>esc(t.owner),t=>t.owner],['Rental',t=>money(t.rent),t=>t.rent,1],['Fee',t=>money(t.fee),t=>t.fee,1],['Tax',t=>money(t.tax),t=>t.tax,1],['Protection',t=>money(t.prot),t=>t.prot,1],['Refund',t=>t.refund?money(-t.refund):'—',t=>t.refund,1],['Owner net',t=>money(t.net),t=>t.net,1],['Stripe',t=>`<code>${t.pi}</code>`,null],['Status',t=>pill(t.st),t=>t.st]],{open:1,filter:{label:'Status',fn:t=>t.st}});
+function txDrawer(id){const t=TX.find(x=>x.id===id);openDrawer(t.id,kv({'Booking':t.b,'Date':t.date,'Renter':esc(t.renter),'Owner':esc(t.owner),'Rental':money(t.rent),'Service fee':money(t.fee),'Tax':money(t.tax),'Protection':money(t.prot),'Refunded':money(t.refund),'Owner net':money(t.net),'Stripe payment':`<code>${t.pi}</code>`,'Stripe account':`<code>${t.acct}</code>`,'Status':pill(t.st)})+'<div class="flag ne">Ledger rows are permanent. Corrections are new rows, never edits.</div>')}
+
+V.payouts=()=>head('Payouts','Owner payments, tracked separately from renter payments.')+
+ table('payouts',PAYOUTS,[['Payout',p=>`<b>${p.id}</b>`,p=>p.id],['Owner',p=>esc(p.o),p=>p.o],['Amount',p=>money(p.amt),p=>p.amt,1],['Status',p=>pill(p.st),p=>p.st],['Date',p=>p.date,null],['Why',p=>esc(p.why||'—'),null]],{open:1,filter:{label:'Status',fn:p=>p.st}});
+function payoutDrawer(id){const p=PAYOUTS.find(x=>x.id===id);openDrawer(p.id+' · '+esc(p.o),kv({'Amount':money(p.amt),'Status':pill(p.st),'Date':p.date,'Detail':esc(p.why||'—')})+(p.st==='Held'?'<div class="flag wa">Held until the owner finishes payout setup in Stripe. It goes out automatically after that.</div>':''),p.st==='Failed'?btn('Retry payout','payouts.retry','pR','pri'):'');
+ $('#pR')&&($('#pR').onclick=()=>act('Retry '+p.id,{perm:'payouts.retry',confirmLabel:'Retry',note:'Only retry once the owner has fixed their account in Stripe, or it will fail again.',onOk:r=>{p.st='Scheduled';p.why='';log('Payouts','Payout retried',p.id,'failed','scheduled',r);toast('Scheduled. The payouts job sends it within 10 minutes.')}}))}
+
+V.refunds=()=>head('Refunds','Stripe refunds the card first, then the ledger updates, then both people are told.')+
+ (can('refunds.issue')?'':denied('issue refunds'))+`<p class="hint">Your limit as ${ROLE[role]}: ${limit()===Infinity?'no limit':limit()?money(limit())+' per refund':'view only'}.</p>`+
+ table('refunds',REFUNDS,[['Refund',r=>`<b>${r.id}</b><br><span class="hint">${r.b}</span>`,r=>r.id],['Renter',r=>esc(r.who),r=>r.who],['Reason',r=>esc(r.why),null],['Policy',r=>esc(r.policy),null],['Amount',r=>money(r.amt),r=>r.amt,1],['Status',r=>pill(r.st),r=>r.st]],{open:1,filter:{label:'Status',fn:r=>r.st}});
+function refundDrawer(id){const r=REFUNDS.find(x=>x.id===id),lim=limit(),issue=can('refunds.issue')&&r.st!=='Refunded';
+ openDrawer('Refund '+r.id,`${kv({'Booking':r.b+' · '+esc(r.who),'Reason':esc(r.why),'Paid':'$412.00 (rental $350, fee $35, tax $27)','Policy says':esc(r.policy),'Status':pill(r.st)})}
+ <ol class="hint" style="margin:0;padding-left:18px"><li>Check the booking and policy</li><li>Check evidence</li><li>Refund through Stripe (one-time key, can't double-refund)</li><li>Ledger updated</li><li>Renter and owner notified</li></ol>
+ ${issue?`<label class="field"><span>Refund amount</span><input type="number" id="amt" value="${r.amt/100}" step="0.01" min="0" max="412"></label><div id="limitMsg"></div>`:(r.st==='Refunded'?'<div class="flag ok">Refunded and reconciled.</div>':denied('issue refunds'))}`,
+ issue?`<button class="btn pri" id="rGo"></button>`:'');
+ if(!issue)return;
+ const upd=()=>{const c=Math.round(+$('#amt').value*100),over=c>lim;$('#limitMsg').innerHTML=`<div class="flag ${over?'wa':'ok'}">${over?`Over your ${money(lim)} limit. This becomes an approval request for a Super Admin.`:'Within your limit.'}</div>`;$('#rGo').textContent=over?'Send for approval':'Refund '+money(c)};
+ $('#amt').oninput=upd;upd();
+ $('#rGo').onclick=()=>{const c=Math.round(+$('#amt').value*100);if(!(c>0)){toast('Enter an amount');return}const over=c>lim;
+  act(over?'Ask a Super Admin to approve '+money(c):'Refund '+money(c)+' to '+r.who,{perm:'refunds.issue',confirmLabel:over?'Send for approval':'Refund',extra:over?'':`<label class="field"><span>Authenticator code</span><input type="text" id="rotp" inputmode="numeric" maxlength="6" placeholder="6 digits"></label>`,onOk:w=>{if(!over&&($('#rotp').value.replace(/\D/g,'').length!==6)){toast('Enter the 6-digit code');$('#rotp').focus();return false}
+   if(over){r.st='Needs approval';APPROVALS.unshift({id:'AP-'+(13+APPROVALS.length),type:'Refund',item:r.id+' · '+r.b,who:r.who,amt:c,by:'You ('+ROLE[role]+')',why:w,st:'Waiting'});log('Refunds','Approval requested',r.id,'',money(c),w);toast('Sent to a Super Admin')}else{r.st='Refunded';log('Refunds','Refund issued',r.id,'',money(c),w);TX.unshift({id:'T-'+(7711+S.audit.length),b:r.b,renter:r.who,owner:'—',rent:0,fee:0,tax:0,prot:0,refund:c,net:0,pi:'re_3Q…new',acct:'—',st:'Refunded',date:'Today'});toast('Refunded through Stripe. Ledger updated; both notified.')}}})}}
+
+V.disputes=()=>head('Disputes','Every decision needs a reason and is timestamped.')+
+ table('disputes',DISPUTES,[['Case',d=>`<b>${d.id}</b><br><span class="hint">${esc(d.type)}</span>`,d=>d.id],['Booking',d=>d.b,null],['Renter',d=>esc(d.r),d=>d.r],['Owner',d=>esc(d.o),d=>d.o],['At stake',d=>money(d.amt),d=>d.amt,1],['Stage',d=>pill(d.st),d=>d.st],['Assigned',d=>esc(d.who),d=>d.who],['Open for',d=>d.age,null]],{open:1,filter:{label:'Stage',fn:d=>d.st}});
+function disputeDrawer(id){const d=DISPUTES.find(x=>x.id===id),stages=['Dispute created','Evidence submitted','Admin assigned','Investigation','Owner response','Renter response','Decision pending','Resolved','Closed'],at=Math.max(0,stages.indexOf(d.st));
+ openDrawer(d.id+' · '+esc(d.type),`${kv({'Booking':d.b,'Renter':esc(d.r),'Owner':esc(d.o),'At stake':money(d.amt),'Assigned':esc(d.who)})}
+ <div><h3>Evidence</h3><div class="photos">${['#F0E2CF','#D9BF98','#2A2F4A','#E3E0EE'].map((c,i)=>`<div class="ph" style="background:${c}" role="img" aria-label="${['Pickup photo','Return photo','Renter photo','Receipt'][i]}"></div>`).join('')}</div><p class="hint">Pickup and return photos, messages, receipts and the rental agreement. <button class="btn" id="dUp">Add file</button></p></div>
+ <div><h3>Statements</h3><div class="msg"><b>${esc(d.r)}:</b> The lens had a scratch that made every shot blurry.</div><div class="msg" style="margin-top:6px"><b>${esc(d.o)}:</b> It was fine at pickup. See the pickup photos.</div></div>
+ <div><h3>Progress</h3><ul class="tl">${stages.map((s,i)=>`<li class="${i>at?'off':''}">${s}</li>`).join('')}</ul></div>`,
+ btn('Assign to me','disputes.assign','dA')+btn('Ask for a response','disputes.assign','dQ')+btn('Decide','disputes.decide','dD','pri'));
+ $('#dA')&&($('#dA').onclick=()=>{if(!can('disputes.assign'))return;d.who='You';d.st=d.st==='Dispute created'?'Admin assigned':d.st;log('Disputes','Assigned',d.id,'','you','');closeAll();render();toast('Assigned to you')});
+ $('#dQ')&&($('#dQ').onclick=()=>act('Ask for a response',{perm:'disputes.assign',confirmLabel:'Send',extra:'<label class="field"><span>Ask</span><select><option>Owner</option><option>Renter</option><option>Both</option></select></label>',onOk:r=>{d.st='Owner response';log('Disputes','Response requested',d.id,'',r,r);toast('Sent. They have 48 hours to reply.')}}));
+ $('#dD')&&($('#dD').onclick=()=>act('Decide '+d.id,{perm:'disputes.decide',confirmLabel:'Save decision',extra:`<label class="field"><span>Outcome</span><select id="dout"><option>Refund the renter</option><option>Charge the renter for damage</option><option>Split</option><option>No money moves</option></select></label><label class="field"><span>Amount</span><input type="number" id="damt" value="${d.amt/100}"></label><p class="hint">Refunds over your limit go to a Super Admin. Charges use the renter's saved card.</p>`,onOk:r=>{const amt=Math.round(+$('#damt').value*100),out=$('#dout').value;if(/Refund|Split/.test(out)&&amt>limit()){d.st='Decision pending';APPROVALS.unshift({id:'AP-'+(13+APPROVALS.length),type:'Dispute payout',item:d.id+' · '+d.b,who:d.r,amt,by:'You ('+ROLE[role]+')',why:out+': '+r,st:'Waiting'});log('Disputes','Decision sent for approval',d.id,'',money(amt),r);toast('Over your limit: sent to Approvals');return}d.st='Resolved';log('Disputes','Decision: '+out,d.id,'decision pending',money(amt),r);toast('Decision saved. Both were notified.')}}));
+ $('#dUp').onclick=()=>toast('In the app this opens a file picker. Files go to private storage.')}
+
+V.reviews=()=>head('Reviews & reports','You can hide reviews that break the rules. Star ratings can\'t be edited; hiding one removes it from the average.')+
+ table('reviews',REVIEWS,[['Review',v=>`${'★'.repeat(v.stars)}${'☆'.repeat(5-v.stars)}<br><span class="hint">${v.id}</span>`,v=>v.stars],['By',v=>esc(v.by),v=>v.by],['About',v=>esc(v.about),v=>v.about],['Text',v=>esc(v.text),null],['Reports',v=>v.rep,v=>v.rep,1],['Status',v=>pill(v.st),v=>v.st]],{open:1,filter:{label:'Status',fn:v=>v.st}});
+function reviewDrawer(id){const v=REVIEWS.find(x=>x.id===id);
+ openDrawer('Review '+v.id,`${kv({'By':esc(v.by),'About':esc(v.about),'Stars':'★'.repeat(v.stars)+' (can\'t be edited)','Reports':v.rep,'Status':pill(v.st)})}<div class="msg">${esc(v.text)}</div>${/\d{3}-\d{3}-\d{4}/.test(v.text)?'<div class="flag wa">Contains a phone number. Sharing contact details breaks the review rules.</div>':''}${v.by===v.about?'<div class="flag wa">Reviewer and owner are the same account.</div>':''}`,
+ (v.st!=='Hidden'?btn('Hide review','reviews.hide','vH','bad'):btn('Show again','reviews.hide','vS'))+btn('Keep, dismiss reports','reviews.hide','vK'));
+ const s=(st,label)=>()=>act(label,{perm:'reviews.hide',confirmLabel:label,onOk:r=>{const b=v.st;v.st=st;log('Reviews',label,v.id,b,st,r);toast(label+' saved')}});
+ $('#vH')&&($('#vH').onclick=s('Hidden','Hide review'));$('#vS')&&($('#vS').onclick=s('Visible','Show again'));$('#vK')&&($('#vK').onclick=s('Visible','Keep review'))}
+
+V.promotions=()=>head('Promotions & rewards','Campaign settings live in the control center. Here you watch use and catch abuse.')+
+ `<div class="kpis">${[['Points given, 30 days','184,200'],['Points redeemed','61,500'],['Value redeemed',money(61500)],['Referral sign-ups','48']].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+ <div class="grid2"><div class="card" style="padding:0"><table class="stack"><thead><tr><th>Person</th><th>What</th><th class="n">Points</th><th>Date</th><th></th></tr></thead><tbody>${POINTS.map((p,i)=>`<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td><td class="n">${p[2]}</td><td>${p[3]}</td><td>${/6 accounts/.test(p[1])?`<button class="btn bad" data-flagpts="${i}">Flag</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+ <div class="card"><h2>Campaigns</h2><div class="list">${CAMPAIGNS.map(c=>`<div class="li"><span><b>${c.n}</b><br><span class="hint">${c.dates} · ${c.mult} · ${c.used}</span></span>${pill(c.st)}</div>`).join('')}</div></div></div>`;
+
+V.account=()=>head('My account','')+`<div class="grid3"><div class="card">${kv({'Name':'Jamie R.','Role':ROLE[role],'Two-step sign-in':pill('On'),'Session ends':'After 30 min idle','Refund limit':limit()===Infinity?'No limit':money(limit())+' each · '+money(DAYLIMIT[role])+' a day'})}</div>
+ <div class="card"><h2>What you can do</h2><p style="margin:0">${role==='super'?'Everything, including the control center, approvals and staff.':'Everything in the Admin portal. Money over your limit goes to a Super Admin for approval. Contact details and private messages open only with a reason.'}</p><p class="hint">You can't change your own access.</p></div>
+ <div class="card"><h2>Recent sign-ins</h2><div class="list">${[['Today 8:58 AM','Chrome · Irving, TX'],['Yesterday','Chrome · Irving, TX'],['Nov 26','Safari iPhone · Dallas, TX']].map(([a,b])=>`<div class="li"><span>${a}</span><span class="hint">${b}</span></div>`).join('')}</div></div></div>`;
+
+/* ================= CONTROL VIEWS ================= */
+const c=()=>S.cfg;
+V.overview=()=>head('Control center','Business rules, money settings and access. Every change is versioned, audited and can be scheduled.')+
+ `<div class="kpis">${[['GMV, 30 days','$84,210'],['Platform revenue','$8,421'],['Owners','386'],['Renters','2,940'],['Listings','1,284'],['Bookings','1,342'],['Live auctions',AUCT.filter(a=>a.st==='Live').length],['Payouts sent','$61,980'],['Refunds','$1,940'],['Dispute rate','0.3%'],['Payment failures','0.4%'],['Growth','+9%']].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+ <div class="grid2"><div class="card"><h2>Recent configuration changes</h2>${histTable(5)}</div>
+ <div class="card"><h2>Alerts</h2><div class="list">${[['1 failed payout (Dre W.)','ba'],['Refund waiting for your approval','wa'],['Staff member without two-step sign-in','wa'],['All scheduled jobs healthy','ok']].map(([t,k])=>`<div class="li"><span>${t}</span><span class="pill ${k}">${k==='ok'?'OK':'Check'}</span></div>`).join('')}</div></div></div>`;
+const CFG_META=[['Fees','renterFee','Renter service fee','%'],['Fees','ownerFee','Owner fee','%'],['Fees','minFee','Minimum renter fee','$'],['Fees','maxFee','Maximum renter fee','$'],['Listings','reviewFrom','Review listings worth more than','$'],['Listings','maxValue','Refuse listings worth more than','$'],['Listings','newOwnerReview','Review new owners\' first 2 listings over','$'],['Listings','photos','Photos per listing (max)',''],['Listings','photoMB','Max photo size','MB'],['Listings','openDays','Listing stays open (max)','days'],['Listings','advance','Can open up to','days ahead'],['Bidding','floor','Lowest bid','% of daily price'],['Bidding','cap','Book now price','% of daily price'],['Bidding','inc','Bid step','% of daily price'],['Bidding','incMin','Smallest bid step','$'],['Bidding','maxBids','Bids per renter',''],['Bidding','snipe','Late-bid extension','min'],['Bidding','maxExt','Max extension','min'],['Bidding','closeH','Closes before pickup','h'],['Bidding','payMin','Winner pays within','min'],['Delivery','dlvMax','Max delivery fee (both trips)','$'],['Delivery','radMax','Max delivery distance','miles'],['Rewards','ptsPerDollar','Points per $1 spent',''],['Rewards','signup','Sign-up bonus','points'],['Refunds','refundFin','Finance Admin limit per refund','$'],['Refunds','refundFinDay','Finance Admin limit per day','$'],['Refunds','refundDis','Dispute Admin limit per refund','$'],['Security','timeout','Staff session timeout','min'],['Security','reauth','Ask for the code again after','min']];
+const fmtv=(k,v)=>{const m=CFG_META.find(x=>x[1]===k);if(!m)return String(v);return m[3]==='$'?money(v):v+(m[3]?(/^[%]/.test(m[3])?'':' ')+m[3]:'')};
+V.config=()=>head('Platform configuration','Every business rule in one place. Click a row to change it.')+
+ table('cfg',CFG_META.map(([g,k,n,u])=>({id:k,g,n,u,v:S.cfg[k],ver:HIST.find(h=>h.key===k)?.v||'1',by:HIST.find(h=>h.key===k)?.who||'Seed',when:HIST.find(h=>h.key===k)?.when||'Nov 1'})),[['Setting',x=>`<b>${esc(x.n)}</b><br><code>${x.id}</code>`,x=>x.n],['Area',x=>x.g,x=>x.g],['Current',x=>esc(fmtv(x.id,x.v)),null,1],['Version',x=>'v'+x.ver,null,1],['Changed by',x=>esc(x.by),null],['When',x=>x.when,null]],{open:1,per:12,filter:{label:'Area',fn:x=>x.g}});
+function cfgDrawer(k){const m=CFG_META.find(x=>x[1]===k),money_=m[3]==='$',cur=S.cfg[k];
+ openDrawer(esc(m[2]),`${kv({'Key':`<code>${k}</code>`,'Area':m[0],'Current value':esc(fmtv(k,cur)),'Status':pill('Active')})}<label class="field"><span>New value</span><input type="number" id="cv" value="${money_?cur/100:cur}" step="${money_?'0.01':'1'}"><span class="hint">${esc(m[3]||'number')}</span></label>`,`<button class="btn pri" id="cvGo">Review change</button>`);
+ $('#cvGo').onclick=()=>{const raw=+$('#cv').value,v=money_?Math.round(raw*100):raw,err=validate(k,v);if(err){toast(err);return}confirmChange('Change '+m[2],v===cur?[]:[[k,fmtv(k,cur),fmtv(k,v)]],()=>{S.cfg[k]=v})}}
+function validate(k,v){const x={...S.cfg,[k]:v};if(typeof v==='number'&&!(v>=0))return 'Enter a number of 0 or more';if(x.floor>=x.cap)return 'The lowest bid must be below Book now';if(x.reviewFrom>=x.maxValue)return 'Review value must be below the maximum value';if(x.renterFee>30||x.ownerFee>30)return 'Fees can be up to 30%';if(x.minFee>x.maxFee)return 'Minimum fee must be below the maximum';if(x.openDays>30||x.openDays<1)return 'Listings stay open 1 to 30 days';if(x.photos<1)return 'At least 1 photo';return ''}
+function pendingSave(title,keys){return ()=>{const ch=[],nv={};$$('[data-cfg]').forEach(i=>{const k=i.dataset.cfg;if(!keys.includes(k))return;const v=i.type==='checkbox'?i.checked:i.tagName==='SELECT'||i.type==='date'?i.value:i.hasAttribute('data-cents')?Math.round(+i.value*100):+i.value;if(v!==S.cfg[k]){ch.push([k,fmtv(k,S.cfg[k]),fmtv(k,v)]);nv[k]=v}});for(const k in nv){const e=validate(k,nv[k]);if(e){toast(e);return}}confirmChange(title,ch,()=>Object.assign(S.cfg,nv))}}
+const num=(k,l,u,o={})=>`<label class="field"><span>${l}</span><input type="number" data-cfg="${k}" ${u==='$'?'data-cents':''} value="${u==='$'?S.cfg[k]/100:S.cfg[k]}" step="${u==='$'?'0.01':o.step||1}"><span class="hint">${o.hint||u}</span></label>`;
+V.fees=()=>{const x=c(),rent=10000,rf=Math.min(Math.max(Math.round(rent*x.renterFee/100),x.minFee),x.maxFee),of=Math.round(rent*x.ownerFee/100);
+ return head('Fees & commission','New fees apply to bookings made after the effective date. Existing bookings keep their fees.')+
+ `<div class="grid2"><div class="card stackc">
+  <div class="field"><span>Who pays the service fee (of a ${x.renterFee+x.ownerFee}% total)</span><input type="range" id="split" min="0" max="${x.renterFee+x.ownerFee}" value="${x.ownerFee}" aria-label="Owner share"><div class="hint" style="display:flex;justify-content:space-between"><span>Renter pays more</span><span>Balanced</span><span>Owner pays more</span></div></div>
+  <div class="row2">${num('renterFee','Renter fee','% of the rental')}${num('ownerFee','Owner fee','% kept from the owner')}${num('minFee','Minimum renter fee','$')}${num('maxFee','Maximum renter fee','$')}</div>
+  <div><button class="btn pri" id="saveFees">Review change</button></div></div>
+ <div class="card" id="feePrev"><h2>On a $100 rental</h2><table><tbody>
+  <tr><td>Rental price</td><td class="n">$100</td></tr><tr><td>Renter fee</td><td class="n">${money(rf)}</td></tr><tr><td><b>Renter pays</b></td><td class="n"><b>${money(rent+rf)}</b></td></tr>
+  <tr><td>Owner fee</td><td class="n">${money(-of)}</td></tr><tr><td><b>Owner gets</b></td><td class="n"><b>${money(rent-of)}</b></td></tr><tr><td>YBuy keeps</td><td class="n">${money(rf+of)}</td></tr>
+ </tbody></table><p class="hint">Tax, protection and delivery are shown separately.</p></div></div>
+ <div class="card" style="margin-top:14px"><h2>Fee history</h2>${histTable(10,'ee')}</div>`};
+V.listingpol=()=>head('Listing policies','Owners never see these numbers, only plain messages when one applies.')+
+ `<div class="card stackc"><div class="row2">${num('reviewFrom','Review listings worth more than','$',{hint:'below this they publish at once'})}${num('maxValue','Refuse listings worth more than','$')}${num('newOwnerReview','Review a new owner\'s first 2 listings over','$')}${num('photos','Photos per listing (max)','',{hint:'at least 1'})}${num('photoMB','Max photo size','MB')}${num('minPx','Smallest photo side','px')}${num('openDays','Listing stays open (max)','days',{hint:'1 to 30'})}${num('advance','Can open up to','days ahead')}</div>
+ <div class="field"><span>Renewal</span><select data-cfg="renew"><option ${c().renew==='One tap'?'selected':''}>One tap</option><option ${c().renew==='Automatic'?'selected':''}>Automatic</option><option>Off</option></select></div>
+ <div><button class="btn pri" id="savePol">Review change</button></div></div>
+ <div class="card" style="margin-top:14px"><h2>Categories</h2><table><thead><tr><th>Category</th><th>Can be listed</th><th>Bidding allowed</th></tr></thead><tbody>${S.cats.map(([n,a,b],i)=>`<tr><td>${n}</td><td><label class="sw"><input type="checkbox" data-cat="${i}:1" ${a?'checked':''} aria-label="${n} can be listed"><i></i></label></td><td><label class="sw"><input type="checkbox" data-cat="${i}:2" ${b?'checked':''} aria-label="${n} bidding"><i></i></label></td></tr>`).join('')}</tbody></table></div>`;
+V.auctionrules=()=>{const x=c(),r=1200,lo=Math.ceil(r*x.floor/100),hi=Math.floor(r*x.cap/100),step=x.incMode==='pct'?Math.max(x.incMin,Math.round(r*x.inc/100)):x.incMin;
+ return head('Bidding rules','Running auctions keep the rules they started with.')+
+ `<div class="grid2"><div class="card stackc"><div class="swrow"><span><b>Bidding on</b><br><span class="hint">Owners can open dates for bids</span></span><label class="sw"><input type="checkbox" data-flagkey="auction_enabled" ${S.flags[0].on?'checked':''} aria-label="Bidding on"><i></i></label></div>
+ <div class="row2">${num('floor','Lowest bid','% of daily price')}${num('cap','Book now price','% of daily price')}
+ <label class="field"><span>Bid step</span><select data-cfg="incMode"><option value="pct" ${x.incMode==='pct'?'selected':''}>% of daily price</option><option value="fixed" ${x.incMode==='fixed'?'selected':''}>Fixed amount</option></select></label>
+ ${num('inc','Step size','% of daily price')}${num('incMin','Smallest step','$')}${num('maxBids','Bids per renter','per auction')}${num('snipe','Late-bid extension','min')}${num('maxExt','Max extension','min')}${num('closeH','Closes before pickup','h')}${num('payMin','Winner pays within','min')}
+ <label class="field"><span>Bid visibility</span><select data-cfg="visibility"><option>Anonymous top 3</option><option>Top bid only</option></select></label>
+ <label class="field"><span>Tie</span><select disabled><option>Earlier bid wins</option></select></label></div>
+ <div class="swrow"><span><b>Auto-bidding</b><br><span class="hint">Renters set a maximum and YBuy bids for them</span></span><label class="sw"><input type="checkbox" data-cfg="autobid" ${x.autobid?'checked':''} aria-label="Auto-bidding"><i></i></label></div>
+ <div><button class="btn pri" id="saveBid">Review change</button></div></div>
+ <div class="card"><h2>A $12/day item</h2><table><tbody><tr><td>Lowest bid</td><td class="n">${money(lo)}/day</td></tr><tr><td>Book now</td><td class="n">${money(hi)}/day</td></tr><tr><td>Bid step</td><td class="n">${money(step)}</td></tr><tr><td>Bid levels</td><td class="n">${Math.floor((hi-lo)/step)+1}</td></tr><tr><td>Each renter can bid</td><td class="n">${x.maxBids} times</td></tr><tr><td>Longest overtime</td><td class="n">${x.maxExt} min</td></tr><tr><td>Bidding closes</td><td class="n">${x.closeH} h before pickup</td></tr></tbody></table>
+ ${lo>=hi?'<p class="flag ba">The lowest bid must be below Book now.</p>':''}</div></div>`};
+V.insurance=()=>head('Protection & insurance','Today YBuy offers its own damage protection. Insurers can be added later without code changes.')+
+ `<div class="card" style="padding:0;margin-bottom:14px"><table class="stack"><thead><tr><th>Provider</th><th>Type</th><th>API key</th><th>Status</th><th></th></tr></thead><tbody>${S.providers.map((p,i)=>`<tr><td><b>${esc(p.n)}</b></td><td>${p.type}</td><td>${p.type==='API'?(p.key?'•••••••• '+esc(p.key.slice(-4)):'Not set'):'—'}</td><td>${pill(p.st)}</td><td>${p.type==='API'?`<button class="btn" data-prov="${i}">Connect</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+ <div class="card" style="padding:0"><table class="stack"><thead><tr><th>Plan</th><th class="n">Renter pays at most</th><th class="n">Covers up to</th><th>Price</th><th>Categories</th></tr></thead><tbody>${S.plans.map(p=>`<tr><td><b>${p.n}</b></td><td class="n">${money(p.ded)}</td><td class="n">${money(p.cov)}</td><td>${p.price}</td><td>${p.cats}</td></tr>`).join('')}</tbody></table></div>`;
+V.delivery=()=>head('Delivery','Delivery is optional for owners. One fee covers drop-off and pick-up.')+
+ `<div class="card stackc"><div class="swrow"><span><b>Delivery on</b></span><label class="sw"><input type="checkbox" data-flagkey="delivery_enabled" ${S.flags[1].on?'checked':''} aria-label="Delivery on"><i></i></label></div>
+ <div class="row2">${num('dlvMax','Max delivery fee, both trips','$')}${num('radDef','Default distance','miles')}${num('radMax','Max distance','miles')}${num('slotMin','Delivery window','min')}</div>
+ <div class="field"><span>Delivery areas (ZIP prefixes)</span><div class="chips" id="zips">${c().zips.map(z=>`<button class="chip" data-zip="${z}" aria-label="Remove ${z}">${z} ×</button>`).join('')}<input type="text" id="zipAdd" placeholder="Add 3 digits" maxlength="3" inputmode="numeric" style="width:120px;min-height:30px"></div></div>
+ <div><button class="btn pri" id="saveDlv">Review change</button></div></div>`;
+V.tax=()=>head('Tax','Rates by place. Each booking saves the tax it was charged.')+
+ `<div class="grid2"><div class="card" style="padding:0"><table class="stack"><thead><tr><th>Jurisdiction</th><th class="n">Rate</th><th>Effective</th><th></th></tr></thead><tbody>${S.tax.map((t,i)=>`<tr><td>${esc(t.j)}</td><td class="n"><input type="number" data-tax="${i}" value="${t.r}" step="0.01" style="width:90px" aria-label="${esc(t.j)} rate"> %</td><td>Now</td><td><button class="btn" data-taxdel="${i}">Remove</button></td></tr>`).join('')}<tr><td><input type="text" id="tj" placeholder="New jurisdiction"></td><td class="n"><input type="number" id="tr" step="0.01" placeholder="%" style="width:90px"></td><td></td><td><button class="btn" id="tAdd">Add</button></td></tr></tbody></table></div>
+ <div class="card stackc"><h2>What is taxed</h2>${Object.entries({rental:'Rental',fee:'Service fee',delivery:'Delivery',setup:'Setup help',protection:'Protection'}).map(([k,l])=>`<label class="swrow"><span>${l}</span><span class="sw"><input type="checkbox" data-taxbase="${k}" ${c().taxBase[k]?'checked':''} aria-label="Tax ${l}"><i></i></span></label>`).join('')}
+ <label class="field"><span>Calculated by</span><select id="taxProv"><option>YBuy rate table</option><option>Stripe Tax</option></select></label>
+ <div class="flag ne">Irving booking total: ${S.tax.filter(t=>/Texas|Irving/.test(t.j)).reduce((a,t)=>a+t.r,0).toFixed(2)}%. Sample rates; confirm with your accountant.</div>
+ <button class="btn pri" id="saveTax">Review change</button></div></div>`;
+V.rewards=()=>{const x=c(),earn=Math.round(50*x.ptsPerDollar*x.multiplier);
+ return head('Rewards & referrals','Every point is a row in the points ledger, so totals can always be traced.')+
+ `<div class="grid2"><div class="card stackc"><div class="swrow"><span><b>Rewards on</b></span><label class="sw"><input type="checkbox" data-flagkey="rewards_enabled" ${S.flags[3].on?'checked':''} aria-label="Rewards on"><i></i></label></div>
+ <div class="row2">${num('ptsPerDollar','Points per $1 spent','')}${num('ptValue','Value of 100 points','$',{hint:'dollars'})}${num('multiplier','Campaign multiplier','×',{step:.5})}${num('signup','Sign-up bonus','points')}${num('referral','Referral bonus (each side)','points')}${num('capPts','Max points per person per month','points')}${num('expiryM','Points expire after','months')}
+ <label class="field"><span>Campaign starts</span><input type="date" data-cfg="campStart" value="${x.campStart}"></label><label class="field"><span>Campaign ends</span><input type="date" data-cfg="campEnd" value="${x.campEnd}"></label></div>
+ <div><button class="btn pri" id="saveRew">Review change</button></div></div>
+ <div class="card"><h2>A $50 rental</h2><table><tbody><tr><td>Points earned</td><td class="n">${earn.toLocaleString()}</td></tr><tr><td>Worth</td><td class="n">${money(Math.round(earn*x.ptValue/100))}</td></tr><tr><td>Sign-up bonus worth</td><td class="n">${money(Math.round(x.signup*x.ptValue/100))}</td></tr><tr><td>Referral worth (each)</td><td class="n">${money(Math.round(x.referral*x.ptValue/100))}</td></tr></tbody></table><p class="hint">Points are paid for by YBuy, never taken from the owner.</p></div></div>`};
+V.flags=()=>head('Feature flags','Checked by the database, not just hidden in the app. A change takes effect within a minute.')+
+ `<div class="card" style="padding:0"><div class="scroll"><table class="stack"><thead><tr><th>Feature</th><th>Key</th><th>Where</th><th class="n">Rollout</th><th>On</th><th></th></tr></thead><tbody>
+ ${S.flags.map((f,i)=>`<tr><td><b>${f.n}</b></td><td><code>${f.k}</code></td><td><select data-env="${i}" aria-label="${f.n} environment">${['All','Production','Staging'].map(e=>`<option ${e===f.env?'selected':''}>${e}</option>`).join('')}</select></td><td class="n"><input type="number" data-pct="${i}" value="${f.pct}" min="0" max="100" style="width:72px" aria-label="${f.n} rollout percent"> %</td><td><label class="sw"><input type="checkbox" data-flag="${i}" ${f.on?'checked':''} aria-label="${f.n} on"><i></i></label></td><td>${f.on?`<button class="btn bad" data-kill="${i}">Emergency off</button>`:''}</td></tr>`).join('')}
+ </tbody></table></div></div>`;
+function histTable(n,filter){const rows=HIST.filter(h=>!filter||h.key.toLowerCase().includes(filter)).slice(0,n);
+ return `<div class="scroll"><table class="stack"><thead><tr><th>Version</th><th>Setting</th><th>Before</th><th>After</th><th>Who</th><th>Why</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(h=>`<tr><td>v${h.v}</td><td><code>${esc(h.key)}</code></td><td>${esc(h.b)}</td><td>${esc(h.a)}</td><td>${esc(h.who)}</td><td>${esc(h.why)}</td><td>${esc(h.when)}</td><td>${pill(h.st)}</td><td>${h.st==='Active'&&role==='super'?`<button class="btn" data-revert="${h.v}">Revert</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9">No changes yet.</td></tr>'}</tbody></table></div>`}
+V.history=()=>head('Configuration history','Every saved change, with who, why and when it took effect.')+`<div class="card" style="padding:0">${histTable(50)}</div>`;
+V.audit=()=>{const base=S.audit.concat([{at:'Yesterday',who:'Operations Admin',module:'Listings',action:'Listing approved',entity:'L-2002',before:'pending_review',after:'published',reason:'Photos and value checked',result:'ok'},{at:'Yesterday',who:'Finance Admin',module:'Refunds',action:'Refund issued',entity:'R-540',before:'',after:'$30',reason:'Renter cancelled 48 h+',result:'ok'},{at:'Nov 27',who:'Support Admin',module:'Refunds',action:'Refund issued',entity:'R-539',before:'',after:'',reason:'',result:'denied'},{at:'Nov 27',who:'Super Admin',module:'Config',action:'Config changed',entity:'renterFee',before:'12%',after:'10%',reason:'Launch pricing',result:'ok'}]).map((a,i)=>({...a,id:'E-'+(9000-i)}));
+ return head('Audit log','Every sensitive action, including refused ones. Records can never be edited or deleted.')+
+ table('audit',base,[['When',a=>esc(a.at),null],['Who',a=>esc(a.who),a=>a.who],['Module',a=>esc(a.module),a=>a.module],['Action',a=>esc(a.action),null],['Item',a=>esc(a.entity),null],['Before',a=>esc(a.before),null],['After',a=>esc(a.after),null],['Reason',a=>esc(a.reason),null],['Result',a=>pill(a.result==='ok'?'OK':a.result==='denied'?'Refused':'Failed'),a=>a.result]],{per:12,filter:{label:'Module',fn:a=>a.module}})};
+V.health=()=>head('System health','Scheduled jobs, payment sync and email. Checked every minute.')+
+ `<div class="kpis">${[['Webhook backlog','0'],['Emails queued','3'],['Errors, last hour','2'],['Stripe reconciliation','Matched'],['Failed payouts','1'],['Database','Healthy']].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+ <div class="card" style="padding:0"><table class="stack"><thead><tr><th>Job</th><th>Every</th><th>Last run</th><th>Result</th><th></th></tr></thead><tbody>${[['close-due-auctions','minute','8:58 PM','Running'],['handoff-states','minute','8:58 PM','Running'],['handoff-holds','minute','8:58 PM','Running'],['reconcile-payments','5 min','8:55 PM','Running'],['owner-payouts','10 min','8:50 PM','1 failed item'],['booking-charges','10 min','8:50 PM','Running'],['listing-windows','hourly','8:00 PM','Running'],['apply-scheduled-config','minute','8:58 PM','Running'],['admin-daily-stats','daily','12:05 AM','Running']].map(([j,e,l,r])=>`<tr><td><code>${j}</code></td><td>${e}</td><td>${l}</td><td>${pill(r)}</td><td><button class="btn" data-run="${j}">Run now</button></td></tr>`).join('')}</tbody></table></div>`;
+V.security=()=>head('Security','Applies to every staff account.')+
+ `<div class="card stackc"><div class="swrow"><span><b>Two-step sign-in required</b><br><span class="hint">Staff can't open the portal without it</span></span><label class="sw"><input type="checkbox" checked disabled aria-label="Two-step sign-in required"><i></i></label></div>
+ <div class="row2">${num('timeout','Sign out after inactivity','min')}${num('reauth','Ask for the code again after','min',{hint:'before refunds, fees, roles and flags'})}${num('loginLimit','Failed sign-ins before a 15-min lock','attempts')}</div>
+ <div class="field"><span>Hidden by default</span><div class="chips">${['Email','Phone','Address','Stripe IDs','Pickup PIN'].map(x=>`<span class="chip" aria-pressed="true">${x}</span>`).join('')}</div><span class="hint">Shown only to staff with the matching "see" permission.</span></div>
+ <div><button class="btn pri" id="saveSec">Review change</button></div></div>
+ <div class="card" style="margin-top:14px"><h2>Recent staff sign-ins</h2><div class="list">${[['Jamie R.','Today 8:58 AM','Irving, TX','OK'],['Chris T.','Today 9:12 AM','Dallas, TX','OK'],['Unknown','Today 3:14 AM','Lagos, NG','Refused: wrong code ×5']].map(([a,b,cc,d])=>`<div class="li"><span><b>${a}</b> · ${b} · <span class="hint">${cc}</span></span>${pill(d)}</div>`).join('')}</div></div>`;
+
+/* ================= CUSTOMER 360 ================= */
+const EXTRA={
+ 'U-1001':{card:'Visa •••• 1881',addr:'Irving, TX 75038',devices:[['iPhone 15 · Safari','Irving, TX','Today 8:40 AM'],['Chrome · Windows','Irving, TX','Nov 26']],links:[],risk:[]},
+ 'U-1002':{card:'Mastercard •••• 5521',addr:'Irving, TX 75039',devices:[['Pixel 8 · Chrome','Irving, TX','Today 7:15 AM']],links:[],risk:['Payouts disabled by Stripe','1 cancellation in 30 days']},
+ 'U-1006':{card:'Visa •••• 9012',addr:'Dallas, TX 75201',devices:[['iPhone 13 · Safari','Dallas, TX','Today 6:02 PM']],links:[],risk:[]},
+ 'U-1007':{card:'Visa •••• 4242',addr:'Dallas, TX 75204',devices:[['Chrome · Mac','Dallas, TX','Today 5:10 PM'],['Android · Chrome','Garland, TX','Nov 21']],links:[['U-1009','Kevin Doyle','Same card (Visa •••• 4242)']],risk:['2 disputes in 60 days','Same card as a suspended account','Restricted from booking']},
+ 'U-1009':{card:'Visa •••• 4242',addr:'Garland, TX 75040',devices:[['Android · Chrome','Garland, TX','Nov 26 3:14 AM']],links:[['U-1007','Alicia Moreno','Same card (Visa •••• 4242)'],['—','6 new accounts','Signed up from his device in 1 hour']],risk:['Referral abuse: 6 accounts from one device','Suspended Nov 26','Email not verified']}};
+const ex=id=>EXTRA[id]||{card:'Visa •••• 0000',addr:'Dallas, TX',devices:[['Chrome · Windows','Dallas, TX','This week']],links:[],risk:[]};
+const NOTES={'U-1007':[['Dana K.','Nov 24','Called about D-210. Calm, sent photos. Second dispute in 2 months; keep an eye on it.']],'U-1009':[['Chris T.','Nov 26','Held 6,000 referral points. Suspended pending review.']]};
+function custTimeline(u){const ev=[];
+ BOOKINGS.filter(b=>b.renter===u.name).forEach(b=>ev.push([b.dates.split(' – ')[0]||'Nov','Booked '+b.item+' ('+b.id+')',b.status,'bookings:'+b.id]));
+ BOOKINGS.filter(b=>b.owner===u.name&&b.renter!==u.name).forEach(b=>ev.push([b.dates.split(' – ')[0]||'Nov','Rented out '+b.item+' to '+b.renter+' ('+b.id+')',b.status,'bookings:'+b.id]));
+ TX.filter(t=>t.renter===u.name).forEach(t=>ev.push([t.date,'Paid '+money(t.rent+t.fee+t.tax+t.prot)+' for '+t.b,t.st,'tx:'+t.id]));
+ REFUNDS.filter(r=>r.who===u.name).forEach(r=>ev.push(['Nov','Refund '+money(r.amt)+': '+r.why,r.st,'refunds:'+r.id]));
+ TICKETS.filter(t=>t.from===u.name).forEach(t=>ev.push(['Nov','Ticket: '+t.s,t.st,'ticket:'+t.id]));
+ DISPUTES.filter(d=>d.r===u.name||d.o===u.name).forEach(d=>ev.push(['Nov','Dispute '+d.id+': '+d.type,d.st,'disputes:'+d.id]));
+ REVIEWS.filter(v=>v.by===u.name).forEach(v=>ev.push(['Nov','Reviewed '+v.about+' ('+v.stars+'★)',v.st,'reviews:'+v.id]));
+ ex(u.id).devices.forEach(d=>ev.push([d[2],'Signed in · '+d[0]+' · '+d[1],'',null]));
+ return ev}
+V.customer=()=>{const u=PEOPLE.find(x=>x.id===S.cust);if(!u)return head('Customer not found','');const e=ex(u.id),r=revealed(u.id),tab=S.ctab||'overview',own=OWNERS.find(o=>o.id===u.id);
+ const tabs=[['overview','Overview'],['timeline','Timeline'],['bookings','Bookings'],['money','Money'],['messages','Messages'],['support','Support'],['devices','Devices & links'],['notes','Notes']];
+ const myB=BOOKINGS.filter(b=>b.renter===u.name||b.owner===u.name),myT=TX.filter(t=>t.renter===u.name||t.owner===u.name),myTk=TICKETS.filter(t=>t.from===u.name),myD=DISPUTES.filter(d=>d.r===u.name||d.o===u.name);
+ let body='';
+ if(tab==='overview')body=`<div class="grid3"><div class="card">${kv({'Email':r?esc(u.email):'••••@example.com','Phone':r?esc(u.phone):'(•••) •••-••'+u.phone.slice(-2),'Address':r?esc(e.addr):'Hidden','Card on file':r?e.card:'•••• '+e.card.slice(-4),'Joined':u.joined,'Verified':pill(u.ver),'Rating':u.rating?u.rating.toFixed(1)+' ★':'No reviews'})}${r?'':`<p style="margin:10px 0 0"><button class="btn" id="cRev">Reveal contact details</button></p>`}</div>
+  <div class="card"><h2>Numbers</h2>${kv({'Bookings':u.bk,'Listings':u.ls,'Spent':money(u.spend),'Earned':money(u.earn),'Disputes':u.disp,'Open tickets':myTk.filter(t=>t.st!=='Resolved').length,'Balance owed':u.id==='U-1009'?money(2400):'None'})}${own?`<p class="hint" style="margin-top:8px">Payouts: ${pill(own.connect)}${own.held?' · '+money(own.held)+' held':''}</p>`:''}</div>
+  <div class="card"><h2>Watch for</h2>${e.risk.length?`<div class="list">${e.risk.map(x=>`<div class="li"><span>${esc(x)}</span><span class="pill wa">Check</span></div>`).join('')}</div>`:'<p class="hint">Nothing unusual.</p>'}${e.links.length?`<h3 style="margin-top:12px">Linked accounts</h3><div class="list">${e.links.map(([id,n,why])=>`<div class="li"><span><b>${esc(n)}</b><br><span class="hint">${esc(why)}</span></span>${id!=='—'?`<button class="btn" data-cust="${id}">Open</button>`:''}</div>`).join('')}</div>`:''}</div></div>
+  <div class="card" style="margin-top:14px"><h2>Latest activity</h2><ul class="tl">${custTimeline(u).slice(0,5).map(([d,t,s])=>`<li>${esc(t)} <span class="hint">· ${esc(d)}</span> ${s?pill(s):''}</li>`).join('')}</ul></div>`;
+ if(tab==='timeline')body=`<div class="card"><p class="hint" style="margin-top:0">Everything this person did, newest first. Click a line to open it.</p><ul class="tl">${custTimeline(u).map(([d,t,s,lnk])=>`<li>${lnk?`<button class="btn" style="border:0;padding:0;min-height:0;font-weight:500;background:none;text-align:left" data-lnk="${lnk}">${esc(t)}</button>`:esc(t)} <span class="hint">· ${esc(d)}</span> ${s?pill(s):''}</li>`).join('')}</ul></div>`;
+ if(tab==='bookings')body=`<div class="card" style="padding:0"><table class="stack"><thead><tr><th>Booking</th><th>As</th><th>Other person</th><th>Dates</th><th>Status</th><th class="n">Total</th><th></th></tr></thead><tbody>${myB.map(b=>`<tr><td><b>${b.id}</b><br><span class="hint">${esc(b.item)}</span></td><td>${b.renter===u.name?'Renter':'Owner'}</td><td>${esc(b.renter===u.name?b.owner:b.renter)}</td><td>${b.dates}</td><td>${pill(b.status)}</td><td class="n">${money(b.total)}</td><td><button class="btn" data-lnk="bookings:${b.id}">Open</button> ${b.total&&b.renter===u.name?`<button class="btn" data-cref="${b.id}">Refund</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7">No bookings yet.</td></tr>'}</tbody></table></div>`;
+ if(tab==='money')body=`<div class="card" style="padding:0"><table class="stack"><thead><tr><th>Transaction</th><th>Booking</th><th class="n">Paid</th><th class="n">Refunded</th><th>Stripe</th><th>Status</th></tr></thead><tbody>${myT.map(t=>`<tr><td>${t.id}<br><span class="hint">${t.date}</span></td><td>${t.b}</td><td class="n">${money(t.rent+t.fee+t.tax+t.prot)}</td><td class="n">${t.refund?money(t.refund):'—'}</td><td><code>${r?t.pi:'pi_•••'}</code></td><td>${pill(t.st)}</td></tr>`).join('')||'<tr><td colspan="6">No payments.</td></tr>'}</tbody></table></div>${own?`<div class="card" style="margin-top:14px"><h2>Payouts</h2>${PAYOUTS.filter(p=>p.o===u.name).map(p=>`<div class="li"><span>${p.id} · ${money(p.amt)} · ${p.date}${p.why?'<br><span class="hint">'+esc(p.why)+'</span>':''}</span>${pill(p.st)}</div>`).join('')||'<p class="hint">None yet.</p>'}</div>`:''}`;
+ if(tab==='messages')body=S.msgOpen===u.id?`<div class="card stackc"><div class="flag wa">You opened these messages for: ${esc(S.msgWhy)}. Logged in the audit trail.</div>${[['Alicia Moreno','Hi! Is the camera still available for Nov 20?'],['Priya Nair','Yes, pickup any time after 9.'],['Alicia Moreno','Can you text me at [phone hidden by YBuy]?'],['Priya Nair','Let\'s keep it in the app. See you at 10.']].map(([w,m])=>`<div class="msg ${w===u.name?'me':''}"><b>${esc(w)}:</b> ${esc(m)}</div>`).join('')}</div>`:`<div class="card stackc"><p style="margin:0">Messages between renters and owners are private. Open them only to investigate a ticket, dispute or safety report.</p><label class="field"><span>Why do you need to read them?</span><select id="mWhy"><option>Dispute investigation</option><option>Safety report</option><option>Support ticket</option><option>Fraud check</option></select></label><div><button class="btn pri" id="mOpen">Open messages</button></div></div>`;
+ if(tab==='support')body=`<div class="grid2"><div class="card"><h2>Tickets</h2>${myTk.map(t=>`<div class="li"><span><b>${esc(t.s)}</b><br><span class="hint">${t.id} · ${t.p}</span></span><span>${pill(t.st)} <button class="btn" data-lnk="ticket:${t.id}">Open</button></span></div>`).join('')||'<p class="hint">No tickets.</p>'}</div><div class="card"><h2>Disputes</h2>${myD.map(d=>`<div class="li"><span><b>${d.id}</b> ${esc(d.type)}<br><span class="hint">${money(d.amt)}</span></span><span>${pill(d.st)} <button class="btn" data-lnk="disputes:${d.id}">Open</button></span></div>`).join('')||'<p class="hint">No disputes.</p>'}</div></div>`;
+ if(tab==='devices')body=`<div class="grid2"><div class="card" style="padding:0"><table class="stack"><thead><tr><th>Device</th><th>Place</th><th>Last seen</th></tr></thead><tbody>${e.devices.map(d=>`<tr><td>${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td></tr>`).join('')}</tbody></table></div><div class="card"><h2>Shared with other accounts</h2>${e.links.length?e.links.map(([id,n,why])=>`<div class="li"><span><b>${esc(n)}</b><br><span class="hint">${esc(why)}</span></span>${id!=='—'?`<button class="btn" data-cust="${id}">Open</button>`:''}</div>`).join(''):'<p class="hint">No shared cards, devices or phone numbers.</p>'}</div></div>`;
+ if(tab==='notes')body=`<div class="card stackc">${(NOTES[u.id]||[]).map(([w,d,t])=>`<div class="msg note"><b>${esc(w)} · ${esc(d)}:</b> ${esc(t)}</div>`).join('')||'<p class="hint" style="margin:0">No notes yet.</p>'}<label class="field"><span>Add a note (staff only)</span><textarea id="cNote" rows="2"></textarea></label><div><button class="btn pri" id="cNoteGo">Save note</button></div></div>`;
+ return `<div class="top"><div><button class="btn menu" id="menu" aria-label="Open menu">☰ Menu</button><button class="btn" data-go="users" style="margin-bottom:8px">← Users</button><h1>${esc(u.name)}</h1><p class="sub">${u.id} · ${u.type} · ${pill(u.status)} ${u.ver==='Verified'?pill('Verified'):pill('Not verified')}</p></div>
+ <div class="tools" style="margin:0"><button class="btn" id="cTk">New ticket</button><button class="btn" id="cMail">Resend email</button>${own?'<button class="btn" id="cPay">Payout reminder</button>':''}<button class="btn" id="cFlag">Flag</button>${/Suspended|Restricted/.test(u.status)?'<button class="btn pri" id="cRe">Reactivate</button>':'<button class="btn" id="cRes">Restrict</button><button class="btn bad" id="cSus">Suspend</button>'}</div></div>
+ <div class="seg" role="tablist" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button role="tab" data-ctab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>${body}`};
+function bindCustomer(){const u=PEOPLE.find(x=>x.id===S.cust);if(!u||S.view!=='customer')return;
+ $$('[data-ctab]').forEach(b=>b.onclick=()=>{S.ctab=b.dataset.ctab;render()});
+ $$('[data-cust]').forEach(b=>b.onclick=()=>openCustomer(b.dataset.cust));
+ $$('[data-lnk]').forEach(b=>b.onclick=()=>openLink(b.dataset.lnk));
+ const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+ on('cRev',()=>reveal(u.id));
+ on('mOpen',()=>{const w=$('#mWhy').value;S.msgOpen=u.id;S.msgWhy=w;log('Privacy','Private messages opened',u.id,'','',w);render()});
+ on('cNoteGo',()=>{const t=$('#cNote').value.trim();if(!t){toast('Write the note first');return}(NOTES[u.id]=NOTES[u.id]||[]).unshift(['You','Today',t]);log('Users','Note added',u.id,'','',t.slice(0,40));render();toast('Note saved')});
+ on('cTk',()=>newTicket(u.name));
+ on('cMail',()=>act('Resend an email to '+u.name,{reasonOptional:true,confirmLabel:'Send',extra:`<label class="field"><span>Which email</span><select id="mailK"><option>Latest booking receipt</option><option>Email verification link</option><option>Sign-in link</option><option>Payout setup link</option></select></label>`,onOk:r=>{const k=$('#mailK').value;log('Users','Email resent',u.id,'',k,r);toast(k+' sent')}}));
+ on('cPay',()=>{log('Owners','Payout reminder sent',u.id,'','email','');toast('Payout setup reminder sent')});
+ const st=(s,label,extra)=>()=>act(label+': '+u.name,{confirmLabel:label,danger:s==='Suspended',extra,onOk:r=>{const b=u.status;if(s!=='Flagged')u.status=s;(NOTES[u.id]=NOTES[u.id]||[]).unshift(['You','Today',label+': '+r]);log('Users',label,u.id,b,s,r);toast(label+' saved')}});
+ on('cSus',st('Suspended','Suspend',`<label class="field"><span>Ends (optional)</span><input type="date"></label><p class="hint">They can't book, list or bid. Open bookings go ahead.</p>`));
+ on('cRes',st('Restricted','Restrict',`<fieldset class="field" style="border:0;padding:0;margin:0"><span>Block</span><label><input type="checkbox" checked> Booking</label><label><input type="checkbox"> Listing</label><label><input type="checkbox"> Bidding</label></fieldset>`));
+ on('cFlag',st('Flagged','Flag'));on('cRe',st('Active','Reactivate'));
+ $$('[data-cref]').forEach(b=>b.onclick=()=>refundFor(b.dataset.cref));}
+function openCustomer(id){S.view='customer';S.cust=id;S.ctab='overview';S.portal='admin';closeAll();render();window.scrollTo(0,0)}
+function openLink(l){const [k,id]=l.split(':');closeAll();if(k==='ticket'){S.view='tickets';S.tsel=id;render();return}const views={bookings:'bookings',tx:'transactions',refunds:'refunds',disputes:'disputes',reviews:'reviews'};S.view=views[k];render();OPEN[k]&&OPEN[k](id)}
+function reveal(id){act('Reveal contact details',{confirmLabel:'Reveal',extra:`<label class="field"><span>Why</span><select id="rvW"><option>Customer asked for help</option><option>Dispute investigation</option><option>Fraud check</option><option>Safety report</option></select></label>`,reasonOptional:true,onOk:r=>{S.revealed.add(id);log('Privacy','Contact details revealed',id,'','',$('#rvW').value+(r?': '+r:''));toast('Shown for this session. Logged.')}})}
+function refundFor(bid){const b=BOOKINGS.find(x=>x.id===bid);const r={id:'R-'+(560+REFUNDS.length),b:bid,who:b.renter,amt:b.total,why:'Support refund',policy:'Staff decision',st:'Ready'};REFUNDS.unshift(r);refundDrawer(r.id)}
+
+/* ================= SUPPORT INBOX ================= */
+const MACROS=[['Pick one…',''],['Change pickup time','Hi {name}, you can change your pickup time from the booking page: open the booking, tap "Change time" and pick a new 1-hour window. If none fit, reply here and I\'ll ask the owner.'],['Refund on the way','Hi {name}, your refund of {amount} is on its way. It usually shows on your card in 5–10 business days.'],['How bidding works','Hi {name}, placing a bid doesn\'t charge you. If you win, you have 1 hour to pay, and the booking is confirmed once the payment goes through.'],['Payout not arrived','Hi {name}, your payout is held until your bank details are confirmed with Stripe. Open Owner dashboard → Payouts → "Finish setup". It goes out automatically after that.'],['Security hold explained','Hi {name}, the $15 security hold is not a charge. It\'s placed about 24 hours before pickup and released after a clean return.']];
+const TAGS=['Booking','Payments','Payouts','Bidding','Handoff','Account','Safety','Bug'];
+const TFILTERS=[['open','All open',t=>!/Resolved|Closed/.test(t.st)],['mine','Mine',t=>t.who==='You'],['unassigned','Unassigned',t=>t.who==='Unassigned'],['overdue','Overdue',t=>/Overdue/.test(t.sla)],['high','High priority',t=>t.p==='High'],['waiting','Waiting on customer',t=>t.st==='Waiting for customer'],['done','Resolved',t=>/Resolved|Closed/.test(t.st)]];
+V.tickets=()=>{const f=TFILTERS.find(x=>x[0]===(S.tf||'open')),list=TICKETS.filter(f[2]),t=TICKETS.find(x=>x.id===S.tsel)||list[0],u=t&&PEOPLE.find(p=>p.name===t.from);if(t)S.tsel=t.id;
+ const kp=[['Open',TICKETS.filter(x=>!/Resolved|Closed/.test(x.st)).length],['Overdue',TICKETS.filter(x=>/Overdue/.test(x.sla)).length],['First reply, avg','42 min'],['Solved first time','81%'],['Satisfaction','94%']];
+ return head('Support','Every ticket shows the customer\'s bookings, payments and history beside it, so you can fix things without leaving the conversation.',`<button class="btn pri" id="newT">New ticket</button>`)+
+ `<div class="kpis">${kp.map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+ <div class="chips" style="margin-bottom:10px">${TFILTERS.map(([k,l,fn])=>`<button class="chip" data-tf="${k}" aria-pressed="${(S.tf||'open')===k}">${l} · ${TICKETS.filter(fn).length}</button>`).join('')}</div>
+ <div class="inbox"><div class="card tlist" style="padding:0">${list.map(x=>`<button class="titem" data-tsel="${x.id}" aria-current="${x.id===S.tsel}"><span style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.s)}</b>${x.p==='High'?pill('High'):''}</span><span class="hint">${esc(x.from)} · ${x.ch} · ${x.id}</span><span style="display:flex;gap:6px;flex-wrap:wrap">${pill(x.st)} ${pill(x.sla)}</span></button>`).join('')||'<p class="hint" style="padding:14px">No tickets here.</p>'}</div>
+ ${t?`<div class="card stackc tconv"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(t.s)}</h2><span class="hint">${t.id} · ${t.ch} · opened ${t.opened}</span></div><div class="tools" style="margin:0"><select id="tSt" aria-label="Status">${['Open','Assigned','In progress','Waiting for customer','Escalated','Resolved','Closed'].map(s=>`<option ${s===t.st?'selected':''}>${s}</option>`).join('')}</select><select id="tPr" aria-label="Priority">${['High','Normal','Low'].map(s=>`<option ${s===t.p?'selected':''}>${s}</option>`).join('')}</select></div></div>
+  <div class="chips">${TAGS.map(g=>`<button class="chip" data-tag="${g}" aria-pressed="${t.tags.includes(g)}">${g}</button>`).join('')}</div>
+  <div class="stackc" style="gap:8px">${t.msgs.map(([w,m,when])=>`<div class="msg ${w==='Note'?'note':/^(You|Chris|Lee|Dana)/.test(w)?'me':''}"><b>${esc(w==='Note'?'Internal note':w)}</b> <span class="hint">${esc(when||'')}</span><br>${esc(m)}</div>`).join('')}</div>
+  ${/Resolved|Closed/.test(t.st)&&t.csat?`<div class="flag ok">Customer rated this ${t.csat}.</div>`:''}
+  <div class="row2"><label class="field"><span>Reply with</span><select id="tMac">${MACROS.map(([n],i)=>`<option value="${i}">${n}</option>`).join('')}</select></label><label class="field"><span>Send by</span><select id="tCh"><option>Email</option><option>In-app message</option></select></label></div>
+  <label class="field"><span>Message</span><textarea id="tMsg" rows="4" placeholder="Write a reply or an internal note"></textarea></label>
+  <div class="tools" style="margin:0"><button class="btn pri" id="tSend">Send reply</button><button class="btn" id="tNote">Add internal note</button><button class="btn" id="tMe">Assign to me</button><button class="btn" id="tEsc">Escalate to Super Admin</button><button class="btn" id="tDone">Resolve</button></div></div>
+ <aside class="card stackc tside" aria-label="Customer"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.name)}</b><br><span class="hint">${u.type} · ${u.rating?u.rating.toFixed(1)+' ★':'new'} · since ${u.joined}</span></div>${pill(u.status)}</div>
+  ${ex(u.id).risk.length?`<div class="flag wa">${ex(u.id).risk.map(esc).join('<br>')}</div>`:''}
+  <div><h3>Bookings</h3>${BOOKINGS.filter(b=>b.renter===u.name||b.owner===u.name).slice(0,3).map(b=>`<div class="li"><span><b>${b.id}</b> ${esc(b.item)}<br><span class="hint">${b.dates} · ${money(b.total)}</span></span><span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${pill(b.status)}<span><button class="btn" data-lnk="bookings:${b.id}">Open</button>${b.total&&b.renter===u.name?` <button class="btn" data-cref="${b.id}">Refund</button>`:''}${/Confirmed/.test(b.status)?` <button class="btn" data-resch="${b.id}">Move pickup</button>`:''}</span></span></div>`).join('')||'<p class="hint">None.</p>'}</div>
+  <div><h3>Money</h3>${kv({'Spent':money(u.spend),'Earned':money(u.earn),'Refunds':REFUNDS.filter(r=>r.who===u.name).length+'','Payout':OWNERS.find(o=>o.id===u.id)?pill(OWNERS.find(o=>o.id===u.id).connect):'—'})}</div>
+  <div><h3>Other tickets</h3>${TICKETS.filter(x=>x.from===u.name&&x.id!==t.id).map(x=>`<div class="li"><span>${esc(x.s)}</span>${pill(x.st)}</div>`).join('')||'<p class="hint">None.</p>'}</div>
+  <button class="btn pri" data-cust="${u.id}">Open full customer profile</button></aside>`:''}</div>`};
+function bindTickets(){if(S.view!=='tickets')return;const t=TICKETS.find(x=>x.id===S.tsel);
+ $$('[data-tf]').forEach(b=>b.onclick=()=>{S.tf=b.dataset.tf;S.tsel=null;render()});
+ $$('[data-tsel]').forEach(b=>b.onclick=()=>{S.tsel=b.dataset.tsel;render()});
+ $$('[data-cust]').forEach(b=>b.onclick=()=>openCustomer(b.dataset.cust));
+ $$('[data-lnk]').forEach(b=>b.onclick=()=>openLink(b.dataset.lnk));
+ $$('[data-cref]').forEach(b=>b.onclick=()=>refundFor(b.dataset.cref));
+ $$('[data-resch]').forEach(b=>b.onclick=()=>act('Move pickup for '+b.dataset.resch,{confirmLabel:'Move pickup',reasonOptional:true,extra:`<div class="row2"><label class="field"><span>Day</span><input type="date" value="2026-12-05"></label><label class="field"><span>Time</span><select><option>9–10 AM</option><option>10–11 AM</option><option>11 AM–12 PM</option><option>5–6 PM</option></select></label></div><p class="hint">Only times the owner has open are offered. Both people get the new time and PIN.</p>`,onOk:r=>{log('Bookings','Pickup moved',b.dataset.resch,'','new time',r||'Customer asked');toast('Pickup moved. Both were notified.')}}));
+ $('#newT')&&($('#newT').onclick=()=>newTicket());
+ if(!t)return;const u=PEOPLE.find(p=>p.name===t.from);
+ $$('[data-tag]').forEach(b=>b.onclick=()=>{const g=b.dataset.tag;t.tags=t.tags.includes(g)?t.tags.filter(x=>x!==g):[...t.tags,g];render()});
+ $('#tMac').onchange=()=>{const m=MACROS[+$('#tMac').value][1];if(m)$('#tMsg').value=m.replace('{name}',t.from.split(' ')[0]).replace('{amount}',money(REFUNDS.find(r=>r.who===t.from)?.amt||0))};
+ const save=()=>{t.st=$('#tSt').value;t.p=$('#tPr').value};
+ $('#tSt').onchange=()=>{save();log('Tickets','Status changed',t.id,'',t.st,'');render()};$('#tPr').onchange=()=>{save();render()};
+ $('#tSend').onclick=()=>{const m=$('#tMsg').value.trim();if(!m){toast('Write a reply first');$('#tMsg').focus();return}save();t.msgs.push(['You',m,'Now · '+$('#tCh').value]);if(t.st==='Open'||t.st==='Assigned')t.st='Waiting for customer';t.sla='Paused';if(t.who==='Unassigned')t.who='You';log('Tickets','Replied',t.id,'',$('#tCh').value,'');render();toast('Sent to '+t.from)};
+ $('#tNote').onclick=()=>{const m=$('#tMsg').value.trim();if(!m){toast('Write the note first');return}save();t.msgs.push(['Note',m,'Now · only staff see this']);render();toast('Note added')};
+ $('#tMe').onclick=()=>{save();t.who='You';if(t.st==='Open')t.st='Assigned';render();toast('Assigned to you')};
+ $('#tEsc').onclick=()=>act('Escalate '+t.id,{confirmLabel:'Escalate',note:'A Super Admin is notified and the ticket moves to the top of their queue.',onOk:r=>{t.st='Escalated';t.msgs.push(['Note','Escalated: '+r,'Now']);log('Tickets','Escalated',t.id,'','super admin',r)}});
+ $('#tDone').onclick=()=>act('Resolve '+t.id,{confirmLabel:'Resolve',reasonOptional:true,extra:`<label class="field"><span>What fixed it</span><select id="tRes"><option>Answered a question</option><option>Changed a booking</option><option>Refunded</option><option>Fixed an account issue</option><option>Passed to engineering</option></select></label><p class="hint">The customer gets a one-tap satisfaction survey.</p>`,onOk:r=>{t.st='Resolved';t.sla='Met';t.res=$('#tRes').value;t.msgs.push(['Note','Resolved: '+t.res+(r?' · '+r:''),'Now']);log('Tickets','Resolved',t.id,'',t.res,r)}});}
+function newTicket(name){$('#sheet').innerHTML=`<div class="dh"><b>New ticket</b><button class="x" aria-label="Close">×</button></div><div class="db"><label class="field"><span>Customer</span><select id="ntC">${PEOPLE.map(p=>`<option ${p.name===name?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label><label class="field"><span>Subject</span><input type="text" id="ntS"></label><div class="row2"><label class="field"><span>Priority</span><select id="ntP"><option>Normal</option><option>High</option><option>Low</option></select></label><label class="field"><span>Came in by</span><select id="ntCh"><option>Phone</option><option>Email</option><option>In-app</option></select></label></div><label class="field"><span>Details</span><textarea id="ntM" rows="3"></textarea></label></div><div class="df"><button class="btn pri" id="ntGo">Create</button><button class="btn" id="ano">Cancel</button></div>`;openSheet();
+ $('#ntGo').onclick=()=>{const s=$('#ntS').value.trim();if(!s){toast('Add a subject');$('#ntS').focus();return}const id='S-'+(4411+TICKETS.length);TICKETS.unshift({id,s,from:$('#ntC').value,p:$('#ntP').value,st:'Open',who:'You',sla:$('#ntP').value==='High'?'1 h left':'8 h left',ch:$('#ntCh').value,opened:'just now',tags:[],msgs:[[$('#ntC').value,$('#ntM').value||s,'Now']]});closeAll();S.view='tickets';S.tf='open';S.tsel=id;render();toast('Ticket created')}}
+
+/* ================= APPROVALS (Super Admin) ================= */
+V.approvals=()=>head('Approvals','Money over an admin\'s limit waits here. Nothing moves until a Super Admin approves.')+
+ `<div class="card" style="padding:0"><table class="stack"><thead><tr><th>Request</th><th>For</th><th class="n">Amount</th><th>Asked by</th><th>Why</th><th>Status</th><th></th></tr></thead><tbody>${APPROVALS.map(a=>`<tr><td><b>${a.type}</b><br><span class="hint">${a.id} · ${esc(a.item)}</span></td><td>${esc(a.who)}</td><td class="n">${money(a.amt)}</td><td>${esc(a.by)}</td><td>${esc(a.why)}</td><td>${pill(a.st)}</td><td>${a.st==='Waiting'?`<button class="btn pri" data-apv="${a.id}:1">Approve</button> <button class="btn" data-apv="${a.id}:0">Deny</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7">Nothing waiting.</td></tr>'}</tbody></table></div>`;
+function bindApprovals(){$$('[data-apv]').forEach(b=>b.onclick=()=>{const [id,ok]=b.dataset.apv.split(':'),a=APPROVALS.find(x=>x.id===id);
+ act((ok==='1'?'Approve ':'Deny ')+money(a.amt)+' '+a.type.toLowerCase(),{confirmLabel:ok==='1'?'Approve and refund':'Deny',danger:ok!=='1',extra:ok==='1'?`<label class="field"><span>Authenticator code</span><input type="text" id="apOtp" inputmode="numeric" maxlength="6" placeholder="6 digits"></label>`:'',reasonOptional:ok==='1',onOk:r=>{if(ok==='1'&&$('#apOtp').value.replace(/\D/g,'').length!==6){toast('Enter the 6-digit code');return false}
+  a.st=ok==='1'?'Approved':'Denied';const ref=REFUNDS.find(x=>a.item.startsWith(x.id));if(ref)ref.st=ok==='1'?'Refunded':'Denied';log('Approvals',a.st,a.id,'waiting',a.st.toLowerCase(),r||'Checked evidence');toast(ok==='1'?'Approved. Refunded through Stripe; both notified.':'Denied. '+a.by.split(' (')[0]+' was told why.')}})})}
+
+/* ================= STAFF (two roles) ================= */
+V.staff=()=>head('Staff','Two roles. Admins run the marketplace; Super Admins also set the rules, approve big refunds and manage staff.',`<button class="btn pri" id="invite">Invite staff</button>`)+
+ table('staff',S.staff.map((s,i)=>({...s,id:String(i)})),[['Name',s=>`<b>${esc(s.n)}</b><br><span class="hint">${esc(s.e)}</span>`,s=>s.n],['Role',s=>ROLE[s.r],s=>s.r],['Refund limit',s=>s.r==='super'?'No limit':money(s.lim)+' each · '+money(s.day)+' a day',s=>s.lim,1],['Two-step sign-in',s=>pill(s.mfa),s=>s.mfa],['Last sign-in',s=>s.last,null],['Status',s=>pill(s.st),s=>s.st]],{open:1})+
+ `<div class="grid2" style="margin-top:14px"><div class="card"><h2>What an Admin can do</h2><p style="margin:0">Everything in the Admin portal: users, owners, listings, bookings, auctions, money, disputes, support, reviews and rewards.</p><ul class="hint" style="margin:8px 0 0;padding-left:18px"><li>Refunds and dispute payouts over their limit go to Approvals</li><li>Contact details stay hidden until they click Reveal and say why</li><li>Private messages open only with a reason</li><li>Suspend, remove, cancel, refund and decide need a reason and the 6-digit code</li></ul></div>
+ <div class="card"><h2>Only Super Admins</h2><ul style="margin:0;padding-left:18px"><li>Control center: fees, rules, flags, tax, rewards</li><li>Approvals over admin limits</li><li>Invite, disable, change roles and limits</li><li>Full audit log, history and system health</li></ul><p class="hint">Nobody can change their own access, and there is always at least one Super Admin.</p></div></div>`;
+function staffDrawer(i){const s=S.staff[+i],me=+i===0;
+ openDrawer(esc(s.n),`${kv({'Email':esc(s.e),'Role':ROLE[s.r],'Two-step sign-in':pill(s.mfa),'Last sign-in':s.last,'Status':pill(s.st)})}
+ ${me?'<div class="denied">You can\'t change your own role or access.</div>':`<label class="field"><span>Role</span><select id="sRole">${Object.keys(ROLE).map(r=>`<option value="${r}" ${r===s.r?'selected':''}>${ROLE[r]}</option>`).join('')}</select></label>
+ <div class="row2"><label class="field"><span>Refund limit, each</span><input type="number" id="sLim" value="${s.lim/100}"><span class="hint">dollars</span></label><label class="field"><span>Refund limit, per day</span><input type="number" id="sDay" value="${s.day/100}"><span class="hint">dollars</span></label></div>`}`,
+ me?'':`<button class="btn pri" id="sSave">Save</button><button class="btn" id="sMfa">Reset two-step sign-in</button><button class="btn bad" id="sDis">${s.st==='Disabled'?'Enable':'Disable'}</button>`);
+ if(me)return;
+ $('#sSave').onclick=()=>{const r=$('#sRole').value,l=Math.round(+$('#sLim').value*100),d=Math.round(+$('#sDay').value*100),ch=[];if(r!==s.r)ch.push([s.e+' role',ROLE[s.r],ROLE[r]]);if(l!==s.lim)ch.push([s.e+' limit',money(s.lim),money(l)]);if(d!==s.day)ch.push([s.e+' daily limit',money(s.day),money(d)]);
+  if(s.r==='super'&&r!=='super'&&S.staff.filter(x=>x.r==='super'&&x.st!=='Disabled').length<2){toast('There must always be at least one Super Admin');return}if(l>d){toast('The per-refund limit can\'t be above the daily limit');return}confirmChange('Change '+s.n,ch,()=>{s.r=r;s.lim=l;s.day=d})};
+ $('#sMfa').onclick=()=>act('Reset two-step sign-in for '+s.n,{confirmLabel:'Reset',note:'They set it up again at their next sign-in.',onOk:r=>{s.mfa='Not set up';log('Staff','Two-step reset',s.e,'on','reset',r);toast('Reset')}});
+ $('#sDis').onclick=()=>act((s.st==='Disabled'?'Enable ':'Disable ')+s.n,{confirmLabel:s.st==='Disabled'?'Enable':'Disable',danger:s.st!=='Disabled',note:'Signs them out everywhere at once.',onOk:r=>{const b=s.st;s.st=s.st==='Disabled'?'Active':'Disabled';log('Staff',s.st==='Disabled'?'Staff disabled':'Staff enabled',s.e,b,s.st,r);toast('Saved')}})}
+
+/* ================= GLOBAL SEARCH ================= */
+function searchAll(q){q=q.trim().toLowerCase();if(q.length<2)return [];const d=q.replace(/\D/g,''),out=[];
+ PEOPLE.forEach(p=>{const e=ex(p.id);if((p.name+' '+p.email+' '+p.id).toLowerCase().includes(q)||(d.length>=4&&(p.phone.replace(/\D/g,'').includes(d)||e.card.endsWith(d))))out.push(['Person',p.name,`${p.id} · ${p.type} · ${p.status}${d.length>=4&&e.card.endsWith(d)?' · card •••• '+d:''}`,'cust:'+p.id])});
+ BOOKINGS.forEach(b=>{if((b.id+' '+b.item+' '+b.renter+' '+b.owner).toLowerCase().includes(q))out.push(['Booking',b.id+' · '+b.item,b.renter+' from '+b.owner+' · '+b.status,'bookings:'+b.id])});
+ LISTINGS.forEach(l=>{if((l.id+' '+l.t).toLowerCase().includes(q))out.push(['Listing',l.t,l.id+' · '+l.o+' · '+l.st,'listings:'+l.id])});
+ TX.forEach(t=>{if((t.id+' '+t.pi+' '+t.b).toLowerCase().includes(q))out.push(['Payment',t.id+' · '+t.b,t.pi+' · '+t.st,'tx:'+t.id])});
+ TICKETS.forEach(t=>{if((t.id+' '+t.s).toLowerCase().includes(q))out.push(['Ticket',t.s,t.id+' · '+t.from,'ticket:'+t.id])});
+ DISPUTES.forEach(x=>{if((x.id+' '+x.type).toLowerCase().includes(q))out.push(['Dispute',x.id+' · '+x.type,x.r+' vs '+x.o,'disputes:'+x.id])});
+ return out.slice(0,10)}
+function searchBar(){const r=searchAll(S.gq||'');return `<div class="gsearch" role="search"><input type="text" id="gq" placeholder="Find anyone or anything: name, email, phone, booking, payment ID, card last 4" value="${esc(S.gq||'')}" aria-label="Search everything" autocomplete="off">${S.gq&&S.gq.length>=2?`<div class="gres" role="listbox">${r.length?r.map(([k,t,s,l],i)=>`<button role="option" class="gopt" data-gl="${l}"><span class="pill ne">${k}</span> <b>${esc(t)}</b><br><span class="hint">${esc(s)}</span></button>`).join(''):'<p class="hint" style="padding:10px 12px;margin:0">No matches. Try an email, phone, booking ID or the last 4 digits of a card.</p>'}</div>`:''}</div>`}
+function bindSearch(){const i=$('#gq');if(!i)return;i.oninput=()=>{const p=i.selectionStart;S.gq=i.value;render();const n=$('#gq');n.focus();n.setSelectionRange(p,p)};
+ i.onkeydown=e=>{if(e.key==='Escape'){S.gq='';render()}if(e.key==='ArrowDown'){const f=$('.gopt');if(f){e.preventDefault();f.focus()}}if(e.key==='Enter'){const f=$('.gopt');if(f)f.click()}};
+ $$('.gopt').forEach(b=>{b.onclick=()=>{const l=b.dataset.gl;S.gq='';if(l.startsWith('cust:'))openCustomer(l.slice(5));else openLink(l)};b.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();b.nextElementSibling?.focus()}if(e.key==='ArrowUp'){e.preventDefault();(b.previousElementSibling||$('#gq')).focus()}}})}
+
+/* ---------- render + bind ---------- */
+const OPEN={users:id=>openCustomer(id),owners:ownerDrawer,listings:listingDrawer,bookings:bookingDrawer,auctions:auctionDrawer,tx:txDrawer,payouts:payoutDrawer,refunds:refundDrawer,disputes:disputeDrawer,tickets:id=>{S.view='tickets';S.tsel=id;render()},reviews:reviewDrawer,cfg:cfgDrawer,staff:staffDrawer};
+function render(){
+ document.body.classList.toggle('control',S.portal==='control');
+ $('#pAdmin').setAttribute('aria-pressed',S.portal==='admin');$('#pControl').setAttribute('aria-pressed',S.portal==='control');
+ $('#pName').textContent=S.portal==='admin'?'YBuy Admin':'YBuy Control';$('#pSub').textContent=S.portal==='admin'?'Operations':'Platform rules and access';
+ nav();
+ if(S.portal==='control'&&role!=='super')$('#main').innerHTML=head('Control center','Super Admin only.')+denied('open the control center');
+ else if(S.portal==='admin'&&!can(S.view))$('#main').innerHTML=head('No access','')+denied('open this page');
+ else $('#main').innerHTML=(S.portal==='admin'?searchBar():'')+V[S.view]();
+ bindAll();
+}
+function bind(){
+ $('#menu')&&($('#menu').onclick=()=>$('#side').classList.add('on'));
+ $$('.nav').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;$('#side').classList.remove('on');render();$('main h1')?.focus?.()});
+ $$('[data-go]').forEach(b=>b.onclick=()=>{S.view=b.dataset.go;render()});
+ $$('[data-r]').forEach(b=>b.onclick=()=>{S.range=b.dataset.r;render()});
+ $$('[data-q]').forEach(i=>i.oninput=()=>{const k=i.dataset.q,p=i.selectionStart;S.q[k]=i.value;S.page[k]=0;render();const n=$(`[data-q="${k}"]`);n.focus();n.setSelectionRange(p,p)});
+ $$('[data-f]').forEach(i=>i.onchange=()=>{S.q[i.dataset.f+'_f']=i.value;S.page[i.dataset.f]=0;render()});
+ $$('[data-sort]').forEach(t=>t.onclick=()=>{const [k,i]=t.dataset.sort.split(':');const cur=S.sort[k];S.sort[k]={i:+i,d:cur&&cur.i===+i?-cur.d:1};render()});
+ $$('[data-pg]').forEach(b=>b.onclick=()=>{const [k,d]=b.dataset.pg.split(':');S.page[k]=(S.page[k]||0)+ +d;render()});
+ $$('[data-csv]').forEach(b=>b.onclick=async()=>{const t=b.closest('.tools').nextElementSibling.querySelector('table');const csv=[...t.rows].map(r=>[...r.cells].map(c=>'"'+c.innerText.replace(/\s+/g,' ').replace(/"/g,'""')+'"').join(',')).join('\n');try{await navigator.clipboard.writeText(csv);toast('Copied '+(t.rows.length-1)+' rows as CSV')}catch{toast('Copy blocked by the browser')}});
+ $$('[data-open]').forEach(r=>{const go=()=>{const [k,id]=r.dataset.open.split(':');OPEN[k]&&OPEN[k](id)};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
+ const s=$('#chart');if(s){const m={'1':.05,'7':.25,'30':1,'90':2.8}[S.range],n=S.range==='1'?24:S.range==='7'?7:S.range==='90'?13:30;const draw=()=>{const W=s.clientWidth,H=s.clientHeight,d=Array.from({length:n},(_,i)=>(180+i*(150/n)+Math.sin(i/2)*22)*(S.range==='1'?.04:S.range==='90'?7:1)),mx=Math.max(...d)*1.15,P=30;
+  const x=i=>P+i*(W-P*2)/(n-1),y=v=>H-P-(v/mx)*(H-P*2);const pts=d.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  s.innerHTML=[0,.33,.66,1].map(f=>`<line x1="${P}" x2="${W-P}" y1="${y(mx*f*.87)}" y2="${y(mx*f*.87)}" stroke="var(--line)"/>${W>520?`<text x="0" y="${y(mx*f*.87)+4}" font-size="11" fill="var(--mute)">$${Math.round(mx*f*.87)}</text>`:''}`).join('')+`<polygon points="${x(0)},${y(0)} ${pts} ${x(n-1)},${y(0)}" fill="var(--accsoft)"/><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.5"/><circle cx="${x(n-1)}" cy="${y(d[n-1])}" r="4" fill="var(--acc)"/>`};
+  draw();S.ro&&S.ro.disconnect();S.ro=new ResizeObserver(draw);S.ro.observe(s)}
+ const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+ on('saveFees',pendingSave('Change fees',['renterFee','ownerFee','minFee','maxFee']));
+ on('savePol',pendingSave('Change listing policies',['reviewFrom','maxValue','newOwnerReview','photos','photoMB','minPx','openDays','advance','renew']));
+ on('saveBid',pendingSave('Change bidding rules',['floor','cap','incMode','inc','incMin','maxBids','snipe','maxExt','closeH','payMin','visibility','autobid']));
+ on('saveDlv',pendingSave('Change delivery',['dlvMax','radDef','radMax','slotMin']));
+ on('saveRew',pendingSave('Change rewards',['ptsPerDollar','ptValue','multiplier','signup','referral','capPts','expiryM','campStart','campEnd']));
+ on('saveLim',pendingSave('Change refund limits',['refundFin','refundFinDay','refundDis']));
+ on('saveSec',pendingSave('Change security',['timeout','reauth','loginLimit']));
+ if($('#split')){const tot=c().renterFee+c().ownerFee;const prev=()=>{const keep={...S.cfg};S.cfg.renterFee=+$('[data-cfg=renterFee]').value;S.cfg.ownerFee=+$('[data-cfg=ownerFee]').value;S.cfg.minFee=Math.round(+$('[data-cfg=minFee]').value*100);const t=document.createElement('div');t.innerHTML=V.fees();$('#feePrev').innerHTML=t.querySelector('#feePrev').innerHTML;Object.assign(S.cfg,keep)};
+  $('#split').oninput=()=>{const o=+$('#split').value;$('[data-cfg=ownerFee]').value=o;$('[data-cfg=renterFee]').value=tot-o;prev()};$$('[data-cfg]').forEach(i=>i.addEventListener('input',prev))}
+ $$('[data-flag]').forEach(cb=>cb.onchange=()=>{const f=S.flags[+cb.dataset.flag],nv=cb.checked;cb.checked=!nv;confirmChange((nv?'Turn on ':'Turn off ')+f.n,[[f.k,f.on?'On':'Off',nv?'On':'Off']],()=>{f.on=nv})});
+ $$('[data-flagkey]').forEach(cb=>cb.onchange=()=>{const f=S.flags.find(x=>x.k===cb.dataset.flagkey),nv=cb.checked;cb.checked=!nv;confirmChange((nv?'Turn on ':'Turn off ')+f.n,[[f.k,f.on?'On':'Off',nv?'On':'Off']],()=>{f.on=nv})});
+ $$('[data-kill]').forEach(b=>b.onclick=()=>{const f=S.flags[+b.dataset.kill];act('Emergency off: '+f.n,{confirmLabel:'Turn off now',danger:true,note:'Takes effect at once for everyone. No scheduled date, no code needed.',onOk:r=>{f.on=false;S.ver++;HIST.unshift({v:S.ver,key:f.k,b:'On',a:'Off',who:ROLE[role],why:r,when:'Today '+now(),eff:'Now',st:'Active'});log('Config','Emergency kill switch',f.k,'on','off',r);toast(f.n+' is off')}})});
+ $$('[data-pct]').forEach(i=>i.onchange=()=>{const f=S.flags[+i.dataset.pct],nv=Math.max(0,Math.min(100,Math.round(+i.value)));i.value=f.pct;confirmChange('Rollout for '+f.n,[[f.k+' rollout',f.pct+'%',nv+'%']],()=>{f.pct=nv})});
+ $$('[data-env]').forEach(i=>i.onchange=()=>{const f=S.flags[+i.dataset.env],nv=i.value;i.value=f.env;confirmChange('Where '+f.n+' runs',[[f.k,f.env,nv]],()=>{f.env=nv})});
+ $$('[data-cat]').forEach(cb=>cb.onchange=()=>{const [i,col]=cb.dataset.cat.split(':').map(Number),cat=S.cats[i],nv=cb.checked;cb.checked=!nv;confirmChange(cat[0]+(col===1?': can be listed':': bidding'),[[cat[0],cat[col]?'Yes':'No',nv?'Yes':'No']],()=>{cat[col]=nv?1:0})});
+ $$('[data-revert]').forEach(b=>b.onclick=()=>{const h=HIST.find(x=>x.v===+b.dataset.revert);confirmChange('Revert v'+h.v,[[h.key,h.a,h.b]],()=>{const m=CFG_META.find(x=>x[1]===h.key);if(m){const raw=h.b.replace(/[^0-9.]/g,'');S.cfg[h.key]=m[3]==='$'?Math.round(+raw*100):+raw}h.st='Superseded'})});
+ $$('[data-zip]').forEach(b=>b.onclick=()=>{const z=b.dataset.zip;confirmChange('Remove delivery area '+z,[['zips',c().zips.join(', '),c().zips.filter(x=>x!==z).join(', ')]],()=>{S.cfg.zips=c().zips.filter(x=>x!==z)})});
+ $('#zipAdd')&&($('#zipAdd').onkeydown=e=>{if(e.key==='Enter'){const z=e.target.value.replace(/\D/g,'');if(z.length!==3){toast('Enter 3 digits');return}confirmChange('Add delivery area '+z,[['zips',c().zips.join(', '),[...c().zips,z].join(', ')]],()=>{S.cfg.zips=[...c().zips,z]})}});
+ $$('[data-tax]').forEach(i=>i.onchange=()=>{const t=S.tax[+i.dataset.tax],nv=+i.value;i.value=t.r;if(!(nv>=0&&nv<=20)){toast('Rate must be 0 to 20%');return}confirmChange('Tax rate: '+t.j,[[t.j,t.r+'%',nv+'%']],()=>{t.r=nv})});
+ $$('[data-taxdel]').forEach(b=>b.onclick=()=>{const t=S.tax[+b.dataset.taxdel];confirmChange('Remove '+t.j,[[t.j,t.r+'%','Removed']],()=>{S.tax=S.tax.filter(x=>x!==t)})});
+ on('tAdd',()=>{const j=$('#tj').value.trim(),r=+$('#tr').value;if(!j||!(r>0)){toast('Enter a name and a rate');return}confirmChange('Add tax: '+j,[[j,'—',r+'%']],()=>{S.tax.push({j,r})})});
+ $$('[data-taxbase]').forEach(cb=>cb.onchange=()=>{const k=cb.dataset.taxbase,nv=cb.checked;cb.checked=!nv;confirmChange('Tax on '+k,[[k,c().taxBase[k]?'Taxed':'Not taxed',nv?'Taxed':'Not taxed']],()=>{S.cfg.taxBase[k]=nv})});
+ on('saveTax',()=>toast('Edit a rate or switch above; each change asks to confirm'));
+ $$('[data-prov]').forEach(b=>b.onclick=()=>{const p=S.providers[+b.dataset.prov];$('#sheet').innerHTML=`<div class="dh"><b>Connect ${esc(p.n)}</b><button class="x" aria-label="Close">×</button></div><div class="db"><label class="field"><span>API endpoint</span><input type="text" id="pe" placeholder="https://api.insurer.example/v1"></label><label class="field"><span>API key</span><input type="password" id="pk" autocomplete="off"><span class="hint">Saved in the secrets vault. Never shown again, only the last 4 characters.</span></label></div><div class="df"><button class="btn pri" id="pGo">Save and test</button><button class="btn" id="ano">Cancel</button></div>`;openSheet();$('#pGo').onclick=()=>{const k=$('#pk').value;if(k.length<8){toast('Enter the full key');return}p.key=k;p.st='Test connection OK';log('Insurance','Provider key saved',p.n,'','•••• '+k.slice(-4),'');closeAll();render();toast('Saved. Test call succeeded.')}});
+ on('invite',()=>{$('#sheet').innerHTML=`<div class="dh"><b>Invite staff</b><button class="x" aria-label="Close">×</button></div><div class="db"><label class="field"><span>Name</span><input type="text" id="inN"></label><label class="field"><span>Work email</span><input type="email" id="inE"></label><label class="field"><span>Role</span><select id="inR">${Object.keys(ROLE).map(r=>`<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label><p class="hint">They must set up two-step sign-in before they can open the portal.</p></div><div class="df"><button class="btn pri" id="inGo">Send invite</button><button class="btn" id="ano">Cancel</button></div>`;openSheet();$('#inGo').onclick=()=>{const n=$('#inN').value.trim(),e=$('#inE').value.trim();if(!n||!/^\S+@\S+\.\S+$/.test(e)){toast('Enter a name and a valid email');return}S.staff.push({n,e,r:$('#inR').value,mfa:'Not set up',last:'Invited',st:'Invited',lim:20000,day:100000});log('Staff','Staff invited',e,'',ROLE[$('#inR').value],'');closeAll();render();toast('Invite sent to '+e)}});
+ on('newT',()=>{$('#sheet').innerHTML=`<div class="dh"><b>New ticket</b><button class="x" aria-label="Close">×</button></div><div class="db"><label class="field"><span>Customer</span><select id="ntC">${PEOPLE.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select></label><label class="field"><span>Subject</span><input type="text" id="ntS"></label><label class="field"><span>Priority</span><select id="ntP"><option>Normal</option><option>High</option><option>Low</option></select></label><label class="field"><span>Details</span><textarea id="ntM" rows="3"></textarea></label></div><div class="df"><button class="btn pri" id="ntGo">Create</button><button class="btn" id="ano">Cancel</button></div>`;openSheet();$('#ntGo').onclick=()=>{const s=$('#ntS').value.trim();if(!s){toast('Add a subject');return}TICKETS.unshift({id:'S-'+(4411+TICKETS.length),s,from:$('#ntC').value,p:$('#ntP').value,st:'Open',who:'Unassigned',sla:$('#ntP').value==='High'?'1 h left':'8 h left',msgs:[[$('#ntC').value,$('#ntM').value||s]]});closeAll();render();toast('Ticket created')}});
+ $$('[data-flagpts]').forEach(b=>b.onclick=()=>act('Flag suspicious referrals',{confirmLabel:'Flag and hold points',note:'Points are held until reviewed. The person isn\'t told yet.',onOk:r=>{POINTS[+b.dataset.flagpts][2]='+6,000 (held)';log('Rewards','Points held',POINTS[+b.dataset.flagpts][0],'+6,000','held',r);toast('Points held')}}));
+ $$('[data-run]').forEach(b=>b.onclick=()=>{log('System','Job run by hand',b.dataset.run,'','queued','');toast(b.dataset.run+' queued')});
+}
+function bindAll(){bind();bindCustomer();bindTickets();bindApprovals();bindSearch()}
+$('#pAdmin').onclick=()=>{S.portal='admin';S.view='dashboard';render()};
+$('#pControl').onclick=()=>{S.portal='control';S.view='overview';render()};
+$('#role').onchange=e=>{role=e.target.value;if(S.portal==='admin'&&!can(S.view))S.view='dashboard';render();toast('Now viewing as '+ROLE[role])};
+render();
+}
+</script>
+</body>
+</html>

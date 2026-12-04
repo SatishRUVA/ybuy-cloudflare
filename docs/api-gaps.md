@@ -13,6 +13,12 @@ business values; it formats whatever these return.
 Implemented directly on Supabase (no gap): `profiles` read/update (RLS), `account_email_conflict()` RPC,
 `avatars` storage (RLS), Supabase Auth.
 
+**Phase 13:** most SQL-editor steps below now have staff-portal equivalents at `/admin` and
+`/control` (see [runbook.md](./runbook.md)). The SQL remains documented as a privileged fallback;
+prefer the portal action because it enforces the role check, guardrail and audit trail in one RPC.
+The portals never execute Stripe themselves — refunds beyond a staff limit become Super Admin
+approvals and Stripe calls stay server-side.
+
 ## Content gaps (not API)
 
 | Id | Where | Note |

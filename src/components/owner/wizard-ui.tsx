@@ -258,3 +258,71 @@ export function More({ summary, children }: { summary: string; children: React.R
 
 /** Range slider (`input[type=range]`). */
 export const rangeInput = "h-8 w-full cursor-pointer accent-primary";
+
+/**
+ * − [ n ] + with a typed value: whole numbers from `min` to `max`, step 1. Used for discounts (%)
+ * and quantity. Typing clamps on blur; the buttons disable at the limits.
+ */
+export function NumberStepper({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  suffix,
+  disabled,
+  invalid,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  min: number;
+  max: number;
+  suffix?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+}) {
+  const btn =
+    "grid h-11 w-10 cursor-pointer place-items-center text-title-md text-muted-foreground hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-35";
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        "inline-flex shrink-0 items-center overflow-hidden rounded-md border border-input/60 bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15",
+        invalid && "border-destructive",
+      )}
+    >
+      <button type="button" className={btn} aria-label={`Lower ${label}`} disabled={disabled || value <= min} onClick={() => onChange(clamp(value - 1))}>
+        −
+      </button>
+      <span className="relative flex items-center">
+        <input
+          inputMode="numeric"
+          aria-label={label}
+          value={String(value)}
+          disabled={disabled}
+          maxLength={String(max).length}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "");
+            onChange(digits === "" ? min : clamp(Number(digits)));
+          }}
+          className={cn(
+            "h-11 w-14 bg-transparent text-center text-label-lg tabular-nums text-foreground outline-none",
+            suffix && "pr-4",
+          )}
+        />
+        {suffix ? (
+          <span aria-hidden="true" className="pointer-events-none absolute right-2 text-label-lg text-muted-foreground">
+            {suffix}
+          </span>
+        ) : null}
+      </span>
+      <button type="button" className={btn} aria-label={`Raise ${label}`} disabled={disabled || value >= max} onClick={() => onChange(clamp(value + 1))}>
+        +
+      </button>
+    </div>
+  );
+}

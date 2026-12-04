@@ -34,15 +34,24 @@ const props = (dailyRateCents: number | null) =>
 describe("StepPricing", () => {
   it("leaves the price empty and offers the config-driven suggestion", async () => {
     render(<StepPricing {...props(null)} />);
-    const field = screen.getByLabelText("Price per day");
+    const field = screen.getByLabelText("Daily price");
     expect(field).toHaveValue("");
-    expect(screen.getByText(/usually rent for about/)).toHaveTextContent("$5/day");
-    await userEvent.click(screen.getByRole("button", { name: "Use $5" }));
+    await userEvent.click(screen.getByRole("button", { name: /Similar items rent for about \$5 · Use it/ }));
     expect(field).toHaveValue("5.00");
   });
 
   it("keeps a price the owner already saved", () => {
     render(<StepPricing {...props(1600)} />);
-    expect(screen.getByLabelText("Price per day")).toHaveValue("16.00");
+    expect(screen.getByLabelText("Daily price")).toHaveValue("16.00");
+  });
+
+  it("steps discounts by 1% and lets the owner type any whole number up to the max", async () => {
+    render(<StepPricing {...props(1600)} />);
+    const weekly = screen.getByRole("textbox", { name: "Weekly discount, percent" });
+    await userEvent.click(screen.getByRole("button", { name: "Raise Weekly discount, percent" }));
+    expect(weekly).toHaveValue("1");
+    await userEvent.clear(weekly);
+    await userEvent.type(weekly, "73");
+    expect(weekly).toHaveValue("50");
   });
 });

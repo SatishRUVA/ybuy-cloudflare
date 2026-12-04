@@ -43,6 +43,9 @@ export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 export const SearchOptionsSchema = z.object({
   categories: z.array(z.object({ slug: z.string(), name: z.string() })),
   defaultCenter: z.object({ lat: z.number(), lng: z.number(), label: z.string() }),
+  /** Default market: the fallback place when there is no saved place and no IP guess. */
+  defaultPlace: z.object({ city: z.string(), zip: z.string() }),
+  recentPlacesMax: z.number().int().positive(),
   defaultRadiusMiles: z.number(),
   maxRadiusMiles: z.number(),
   pageSize: z.number().int().positive(),

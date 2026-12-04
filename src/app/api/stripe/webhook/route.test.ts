@@ -178,7 +178,7 @@ describe("POST /api/stripe/webhook", () => {
     );
     expect(JSON.parse(String(init.body))).toMatchObject({
       to: ["renter@example.com"],
-      subject: "Refund for Cordless drill",
+      subject: "Refund for Cordless drill · 60000000",
     });
     expect(rpc).toHaveBeenCalledWith("mark_notification_email", expect.objectContaining({ p_sent: true }));
   });
@@ -314,6 +314,7 @@ describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
           id: "pi_fee",
           latest_charge: "ch_fee",
           amount_received: 1200,
+          card_last4: null,
           metadata: { booking_id: BOOKING, booking_charge_id: "c1" },
         },
       }),
@@ -337,7 +338,7 @@ describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
       "apply_stripe_money_event",
       expect.objectContaining({
         p_type: "charge.captured",
-        p_object: { id: "ch_cap", payment_intent: "pi_hold", amount: 5000, amount_refunded: 0, fee_cents: 45 },
+        p_object: { id: "ch_cap", payment_intent: "pi_hold", amount: 5000, amount_refunded: 0, card_last4: null, fee_cents: 45 },
       }),
     );
   });
@@ -359,7 +360,7 @@ describe("POST /api/stripe/webhook: money events (Phase 9a)", () => {
     expect(rpc).toHaveBeenCalledWith(
       "apply_stripe_money_event",
       expect.objectContaining({
-        p_object: { id: "ch_1", payment_intent: "pi_1", amount: 1916, amount_refunded: 0, fee_cents: 86 },
+        p_object: { id: "ch_1", payment_intent: "pi_1", amount: 1916, amount_refunded: 0, card_last4: null, fee_cents: 86 },
       }),
     );
   });
@@ -440,7 +441,48 @@ describe("POST /api/stripe/webhook: balances and chargebacks (Phase 9d)", () => 
         payment_status: "paid",
         charge_id: "ch_bal",
         fee_cents: 175,
+        card_last4: null,
       },
+    });
+  });
+
+  it("refunds a duplicate balance payment through the shared idempotent refund path", async () => {
+    const refundId = "70000000-0000-4000-8000-0000000000f1";
+    money({
+      outcome: "refunded_duplicate",
+      bookingId: BOOKING,
+      paymentIntentId: "pi_dup",
+      amountCents: 5000,
+      refundId,
+      refundStripeKey: "balance_dup_refund:pi_dup",
+    });
+    refundsCreate.mockResolvedValue({
+      id: "re_dup",
+      status: "succeeded",
+    } as Stripe.Response<Stripe.Refund>);
+    const res = await deliver(
+      checkoutEvent("evt_bal_dup", "checkout.session.completed", {
+        id: "cs_bal_dup",
+        amount_total: 5000,
+        payment_intent: "pi_dup",
+        metadata: { kind: "balance", balance_id: BAL, booking_id: BOOKING },
+        client_reference_id: BAL,
+      }),
+    );
+    expect(res.json).toEqual({ received: true, outcome: "refunded_duplicate" });
+    expect(refundsCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payment_intent: "pi_dup",
+        amount: 5000,
+        metadata: { booking_id: BOOKING, payment_refund_id: refundId },
+      }),
+      { idempotencyKey: "balance_dup_refund:pi_dup" },
+    );
+    expect(rpc).toHaveBeenCalledWith("record_refund_result_by_id", {
+      p_refund: refundId,
+      p_refund_id: "re_dup",
+      p_ok: true,
+      p_error: null,
     });
   });
 

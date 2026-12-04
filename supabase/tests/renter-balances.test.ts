@@ -38,20 +38,29 @@ async function unpaid() {
   return { id, bal: bal as { id: string; amount_cents: number; status: string } };
 }
 
-const balanceEvent = (eventId: string, balanceId: string, extra: Record<string, unknown> = {}) =>
-  service<{ outcome: string }>(t, "select public.apply_stripe_money_event($1, 'checkout.session.completed', now(), $2) as r", [
-    eventId,
-    {
-      id: "cs_bal_1",
-      metadata: { kind: "balance", balance_id: balanceId },
-      payment_intent: "pi_bal_1",
-      amount_total: 5000,
-      payment_status: "paid",
-      charge_id: "ch_bal_1",
-      fee_cents: 175,
-      ...extra,
-    },
-  ]);
+const balanceEvent = async (eventId: string, balanceId: string, extra: Record<string, unknown> = {}) => {
+  try {
+    return await service<{ outcome: string }>(
+      t,
+      "select public.apply_stripe_money_event($1, 'checkout.session.completed', now(), $2) as r",
+      [
+        eventId,
+        {
+          id: "cs_bal_1",
+          metadata: { kind: "balance", balance_id: balanceId },
+          payment_intent: "pi_bal_1",
+          amount_total: 5000,
+          payment_status: "paid",
+          charge_id: "ch_bal_1",
+          fee_cents: 175,
+          ...extra,
+        },
+      ],
+    );
+  } catch (error) {
+    throw new Error(`Stripe balance event ${eventId} failed: ${String(error)}`);
+  }
+};
 
 const ownerItemFor = async (owner: string, kind: string) => {
   await t.as("superuser");
@@ -98,12 +107,54 @@ describe("balance from a failed charge", () => {
 });
 
 describe("Pay now", () => {
+  it("only one start can create a checkout while the lease is active", async () => {
+    const { bal } = await unpaid();
+    const first = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    const second = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    expect(first).toMatchObject({ checkoutAttempt: 1 });
+    expect(second).toEqual({ outcome: "in_progress" });
+    expect(await t.one("select checkout_attempts as r from public.renter_balances where id = $1", [bal.id])).toBe(1);
+  });
+
+  it("reclaims an expired lease with the same Stripe key and retains the previous session", async () => {
+    const { bal } = await unpaid();
+    const first = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    await service(t, `select public.balance_checkout_opened($1, 'cs_old', 'https://checkout.test/old',
+      now() - interval '1 minute', 1)`, [bal.id]);
+    const replacement = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    expect(replacement).toMatchObject({ checkoutAttempt: 2, previousSessionId: "cs_old" });
+    await t.as("superuser");
+    await t.db.query("update public.renter_balances set creating_until = now() - interval '1 second' where id = $1", [bal.id]);
+    const recovered = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    expect(recovered).toMatchObject({
+      checkoutAttempt: 2, previousSessionId: "cs_old",
+      idempotencyKey: replacement.idempotencyKey, createStartedAt: replacement.createStartedAt,
+    });
+    expect(first.checkoutAttempt).toBe(1);
+    await service(t, "select public.balance_checkout_aborted($1, 'cs_bad', 2)", [bal.id]);
+    const afterAbort = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    expect(afterAbort).toMatchObject({ checkoutAttempt: 3, previousSessionId: "cs_bad" });
+    await t.as("service_role");
+    await t.fails("select public.balance_checkout_opened($1, 'cs_stale', 'https://checkout.test/stale', now(), 2)",
+      /balance_checkout_stale/, [bal.id]);
+  });
+
   it("checkout start: key balance:<id>:<attempt>, renter only", async () => {
     const { bal } = await unpaid();
     const first = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
     expect(first).toMatchObject({ amountCents: 5000, idempotencyKey: `balance:${bal.id}:1`, expiresMinutes: 60, customerId: "cus_test" });
+    await service(t, `select public.balance_checkout_opened($1, 'cs_bal_open', 'https://checkout.test/open',
+      now() + interval '30 minutes', 1)`, [bal.id]);
     const second = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
-    expect(second.idempotencyKey).toBe(`balance:${bal.id}:2`);
+    expect(second).toMatchObject({
+      idempotencyKey: `balance:${bal.id}:1`,
+      openSession: { id: "cs_bal_open", url: "https://checkout.test/open" },
+    });
+    expect(await t.one("select checkout_attempts as r from public.renter_balances where id = $1", [bal.id])).toBe(1);
+    await t.as("superuser");
+    await t.db.query("update public.renter_balances set checkout_session_expires_at = now() - interval '1 minute' where id = $1", [bal.id]);
+    const retry = await service<Record<string, unknown>>(t, "select public.balance_checkout_start($1, $2) as r", [bal.id, RENTER]);
+    expect(retry.idempotencyKey).toBe(`balance:${bal.id}:2`);
     await t.as("service_role");
     await t.fails("select public.balance_checkout_start($1, $2)", /balance_not_found/, [bal.id, OWNER]);
   });
@@ -133,6 +184,37 @@ describe("Pay now", () => {
     expect((await balanceEvent("evt_bal_1", bal.id)).outcome).toBe("duplicate");
     expect((await balanceEvent("evt_bal_2", bal.id)).outcome).toBe("already_applied");
     expect(await t.one("select count(*)::int as r from public.money_ledger where kind = 'balance_payment'")).toBe(1);
+  });
+
+  it("two paid sessions apply once, refund the duplicate once, and ignore its replay", async () => {
+    const { id, bal } = await unpaid();
+    expect((await balanceEvent("evt_bal_primary", bal.id)).outcome).toBe("balance_paid");
+    const duplicate = {
+      id: "cs_bal_2",
+      metadata: { kind: "balance", balance_id: bal.id },
+      payment_intent: "pi_bal_2",
+      amount_total: 5000,
+      payment_status: "paid",
+      charge_id: "ch_bal_2",
+      fee_cents: 175,
+    };
+    expect((await balanceEvent("evt_bal_duplicate", bal.id, duplicate)).outcome).toBe("refunded_duplicate");
+    expect((await balanceEvent("evt_bal_duplicate", bal.id, duplicate)).outcome).toBe("duplicate");
+    await t.as("superuser");
+    const inspect = async <T,>(label: string, sql: string, params: unknown[] = []) => {
+      try {
+        return await t.one<T>(sql, params);
+      } catch (error) {
+        throw new Error(`${label}: ${String(error)}`);
+      }
+    };
+    expect(await inspect("duplicate payment ledger", "select count(*)::int as r from public.money_ledger where idempotency_key like 'balance_dup_payment:%'")).toBe(1);
+    expect(await inspect("refund queue", "select count(*)::int as r from public.payment_refunds where idempotency_key = 'balance_dup_refund:pi_bal_2' and amount_cents = 5000 and status = 'pending'")).toBe(1);
+    expect(await inspect("double payment alert", "select count(*)::int as r from public.ops_alerts where kind = 'double_payment'")).toBe(1);
+    expect(await inspect("balance status", "select status as r from public.renter_balances where id = $1", [bal.id])).toBe("paid");
+    expect(await inspect("balance ledger count", "select count(*)::int as r from public.money_ledger where booking_id = $1 and kind = 'balance_payment'", [id])).toBe(2);
+    expect(await inspect("refund ledger count", "select count(*)::int as r from public.money_ledger where booking_id = $1 and kind = 'refund'", [id])).toBe(0);
+    expect(id).toBeTruthy();
   });
 
   it("fee unknown at checkout: the charge event fills it in", async () => {

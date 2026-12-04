@@ -11,6 +11,9 @@ export const BookingEmailSchema = z.object({
   to: z.string().nullable(),
   firstName: z.string().nullable(),
   bookingId: z.uuid(),
+  bookingCode: z.string().nullable().optional(),
+  termsVersion: z.string().nullable().optional(),
+  cardLast4: z.string().nullable().optional(),
   listingTitle: z.string(),
   startDate: z.string(),
   endDate: z.string(),
@@ -40,6 +43,9 @@ export const NotificationEmailSchema = z.object({
   firstName: z.string().nullable(),
   /** Null for owner-level notices (e.g. listings paused for review). */
   bookingId: z.uuid().nullable(),
+  bookingCode: z.string().nullable().optional(),
+  termsVersion: z.string().nullable().optional(),
+  cardLast4: z.string().nullable().optional(),
   listingTitle: z.string().nullable(),
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
@@ -73,10 +79,11 @@ export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
       hello,
       e.listingTitle ? `${e.title}: ${e.listingTitle}.` : `${e.title}.`,
       e.body,
+      e.bookingCode ? `Booking reference ${e.bookingCode}.` : null,
       `Details: ${site}${e.bookingId ? `/bookings/${e.bookingId}` : "/notifications"}`,
-    ];
+    ].filter((line): line is string => line !== null);
     return {
-      subject: e.title,
+      subject: e.bookingCode ? `${e.title} (${e.bookingCode})` : e.title,
       text: lines.join("\n\n"),
       html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
     };
@@ -118,9 +125,12 @@ export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
     subject = `Booking confirmed: ${e.listingTitle}`;
     lines = [hello, `Your booking for ${e.listingTitle} is confirmed.`, when, `Paid: ${formatCents(e.totalCents)}.`];
   }
-  lines.push(`Booking reference ${e.bookingId.slice(0, 8)}. Details: ${link}`);
+  const reference = e.bookingCode ?? e.bookingId.slice(0, 8);
+  lines.push(`Booking reference ${reference}. Details: ${link}`);
+  if (e.cardLast4) lines.push(`Card used: •••• ${e.cardLast4}.`);
+  if (e.termsVersion) lines.push(`Rental agreement version ${e.termsVersion}.`);
   return {
-    subject,
+    subject: `${subject} · ${reference}`,
     text: lines.join("\n\n"),
     html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(""),
   };

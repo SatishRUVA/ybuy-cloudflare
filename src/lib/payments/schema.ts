@@ -104,12 +104,18 @@ export const ReconcileCandidatesSchema = z.object({
 export const MoneyEventOutcomeSchema = z.object({
   outcome: z.string(),
   bookingId: z.uuid().nullish(),
+  paymentIntentId: z.string().optional(),
+  amountCents: z.number().int().optional(),
+  refundId: z.uuid().optional(),
+  refundStripeKey: z.string().optional(),
 });
 export type MoneyEventOutcome = z.infer<typeof MoneyEventOutcomeSchema>;
 
 /** public.get_booking_payment_status (renter only). Polled by the success and cancel pages. */
 export const BookingPaymentStatusSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
+  cardLast4: z.string().nullable().optional(),
   status: BookingStatusSchema,
   expiresAt: z.string().nullable(),
   paymentStatus: z.enum(["unpaid", "paid", "refund_pending", "refunded"]),
