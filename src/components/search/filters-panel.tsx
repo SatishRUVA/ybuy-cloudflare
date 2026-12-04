@@ -1,110 +1,16 @@
 "use client";
 
 import { LocateFixed, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { toast } from "sonner";
-import { AddressAutocomplete } from "@/components/ui/address-autocomplete";
+import { LocationPicker } from "@/components/location/location-picker";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Select } from "@/components/ui/select";
 import { SwitchField } from "@/components/ui/switch";
-import { zipExists } from "@/lib/api/search";
-import type { SearchFilters } from "@/lib/search/filters";
+import { distanceOptions, type SearchFilters } from "@/lib/search/filters";
 import type { SearchOptions } from "@/lib/search/service";
 import { cn } from "@/lib/utils/cn";
-
-const RADIUS_CHOICES = [1, 5, 10, 25, 50, 100];
-
-/** Search near a ZIP code. The ZIP is checked against zip_centroids before it is applied. */
-function ZipField({
-  zip,
-  onZip,
-  onClear,
-}: {
-  zip: string | undefined;
-  onZip: (zip: string) => void;
-  onClear: () => void;
-}) {
-  const uid = useId();
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
-
-  async function submit() {
-    const candidate = text.trim();
-    if (!/^\d{5}$/.test(candidate)) {
-      setError("Pick a suggestion or enter a 5-digit ZIP code.");
-      return;
-    }
-    setChecking(true);
-    setError(null);
-    try {
-      if (await zipExists(candidate)) {
-        onZip(candidate);
-        setText("");
-      } else {
-        setError("We don't have that ZIP code.");
-      }
-    } catch {
-      setError("Couldn't check that ZIP code. Try again.");
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  if (zip) {
-    return (
-      <Button variant="tonal" size="sm" onClick={onClear}>
-        <X aria-hidden="true" /> Near ZIP {zip} · Clear
-      </Button>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={`${uid}-zip`} className="text-label-md text-muted-foreground">
-        Or search near a city or ZIP code
-      </label>
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <AddressAutocomplete
-            id={`${uid}-zip`}
-            kind="place"
-            maxLength={80}
-            value={text}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${uid}-zip-error` : undefined}
-            placeholder="Omaha or 68132"
-            onValueChange={setText}
-            onSelect={(place) => {
-              setText("");
-              setError(null);
-              if (place.zip) onZip(place.zip);
-              else setError("We couldn't find a ZIP code for that place.");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && e.defaultPrevented === false) {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-          />
-        </div>
-        <Button variant="secondary" size="md" onClick={() => void submit()} loading={checking}>
-          Set
-        </Button>
-      </div>
-      {error ? (
-        <p
-          id={`${uid}-zip-error`}
-          role="alert"
-          className="text-label-md text-destructive-foreground"
-        >
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * The filter controls, shared by the desktop sidebar (applies as you go) and the mobile bottom
@@ -134,15 +40,8 @@ export function FiltersPanel({
   const maxDollars = options ? Math.max(Math.ceil(options.maxDailyRateCents / 100), 1) : 100;
   const priceStep = maxDollars > 100 ? 5 : 1;
   const sliderValue = Math.min(value.max ?? maxDollars, maxDollars);
-  const radii = options
-    ? [
-        ...new Set([
-          ...RADIUS_CHOICES.filter((r) => r <= options.maxRadiusMiles),
-          options.defaultRadiusMiles,
-        ]),
-      ].sort((a, b) => a - b)
-    : RADIUS_CHOICES;
-  const currentRadius = value.dist ?? options?.defaultRadiusMiles ?? 25;
+  const radii = distanceOptions(options?.maxRadiusMiles);
+  const currentRadius = value.dist ?? options?.defaultRadiusMiles ?? 5;
 
   function locateMe() {
     if (!navigator.geolocation) {
@@ -184,6 +83,11 @@ export function FiltersPanel({
         />
       </fieldset>
 
+      <LocationPicker
+        label="Location"
+        onApplied={(place) => set({ zip: place.zip, lat: undefined, lng: undefined })}
+      />
+
       <div className="flex flex-col gap-2">
         <label htmlFor={`${uid}-price`} className="text-label-lg text-foreground">
           Max daily price
@@ -216,15 +120,7 @@ export function FiltersPanel({
           id={`${uid}-dist`}
           value={String(currentRadius)}
           onValueChange={(v) => set({ dist: Number(v) })}
-          options={radii.map((r) => ({
-            value: String(r),
-            label: `Within ${r} ${r === 1 ? "mile" : "miles"}`,
-          }))}
-        />
-        <ZipField
-          zip={value.zip}
-          onZip={(zip) => set({ zip, lat: undefined, lng: undefined })}
-          onClear={() => set({ zip: undefined })}
+          options={radii}
         />
         {value.lat !== undefined ? (
           <Button variant="tonal" size="sm" onClick={() => set({ lat: undefined, lng: undefined })}>

@@ -24,7 +24,7 @@ export const LEGAL: Record<LegalDoc, { title: string; sections: { heading: strin
       { heading: "1. What we collect", body: `${P}Account details (name, email, city and ZIP), listings and photos, messages, booking and payment records, and technical logs.` },
       { heading: "2. How we use it", body: `${P}To run the marketplace, process payments, prevent fraud, support you and meet legal duties.` },
       { heading: "3. Who we share it with", body: `${P}Payment processor (Stripe), email delivery (Resend), hosting (Vercel, Supabase) and the other party in a booking, as needed. Listing photos you upload are sent to an AI provider (OpenRouter and the provider of the model it uses) to draft the listing title and description. Addresses and places you type into address fields are sent to Google (Places) to suggest matches; we keep only the address you confirm and its Google place ID.` },
-      { heading: "4. Location", body: `${P}Listings show an approximate area only. Exact addresses are shared only for a confirmed booking.` },
+      { heading: "4. Location", body: `${P}Listings show an approximate area only. Exact addresses are shared only for a confirmed booking. We remember your search area and the last 3 areas you chose so you can switch back quickly. We keep only the city and ZIP.` },
       { heading: "5. Retention and deletion", body: `${P}You can delete your account in Account settings when nothing is open. We then anonymize your profile and keep financial and dispute records for the period required by law.` },
       { heading: "6. Your rights", body: `${P}How to request access, correction or deletion, by region.` },
       { heading: "7. Contact", body: `${P}Privacy contact details.` },

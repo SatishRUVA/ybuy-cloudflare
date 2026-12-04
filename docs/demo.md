@@ -1,11 +1,18 @@
 # Local demo
 
-`pnpm demo` starts the e2e mock Supabase and mock Stripe (port 55321) and `next dev` (port 3100), seeds demo data, and opens nothing else. Open <http://127.0.0.1:3100>. Ctrl+C stops both. No real keys are needed. Data lives in memory and resets on every start.
+`pnpm demo` starts the e2e mock Supabase and mock Stripe (port 55321) and `next dev` (port 3100), seeds demo data, and opens nothing else. Open <http://localhost:3100>. Ctrl+C stops both. No real keys are needed. Data lives in memory and resets on every start.
 
 Use the **Demo login** panel (bottom left, dev only) to sign in as:
 
 - **Renter**: Riley Renter (`renter@demo.test`)
 - **Owner**: Olivia Owner (`owner@demo.test`)
+
+## Staff
+
+- **Admin**: `admin@demo.test` at <http://localhost:3100/admin/sign-in>
+- **Super Admin**: `superadmin@demo.test` at <http://localhost:3100/control/sign-in>
+
+Each flow prefills its demo email. Read the one-time code from `/__mock/last-email?to=<email>`; in the mock, any six-digit authenticator code completes TOTP. A Super Admin reaches `/admin` from the Control shell with the same session; staff roles are separate from customer accounts.
 
 ## Renter
 1. Sign in as renter. `/activity` shows an upcoming, a pending-payment, an active and two past bookings, plus saved items and an outbid auction.

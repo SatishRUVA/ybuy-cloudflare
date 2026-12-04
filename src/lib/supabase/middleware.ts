@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { middlewareRedirect } from "@/lib/auth/origin";
-import { onboardingUrl, safeNextPath, signInUrl } from "@/lib/auth/redirect";
+import { onboardingUrl, safeNextPath, signInUrl, staffSignInUrl } from "@/lib/auth/redirect";
 import {
   isAuthPage,
   isProtectedPath,
+  isStaffAuthPage,
+  isStaffPath,
   needsSessionCheck,
   requiresOnboarding,
 } from "@/lib/auth/routes";
@@ -27,9 +29,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
   const here = `${pathname}${search}`;
   if (!isSupabaseConfigured) {
-    return isProtectedPath(pathname)
-      ? middlewareRedirect(request, signInUrl(here, "auth_unavailable"), response)
-      : response;
+    if (!isProtectedPath(pathname)) return response;
+    const dest = isStaffPath(pathname)
+      ? staffSignInUrl(here)
+      : signInUrl(here, "auth_unavailable");
+    return middlewareRedirect(request, dest, response);
   }
 
   const supabase = createServerClient(
@@ -54,9 +58,19 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return isProtectedPath(pathname)
-      ? middlewareRedirect(request, signInUrl(here), response)
-      : response;
+    if (!isProtectedPath(pathname)) return response;
+    const dest = isStaffPath(pathname) ? staffSignInUrl(here) : signInUrl(here);
+    return middlewareRedirect(request, dest, response);
+  }
+
+  // A signed-in staff member with a fresh AAL2 session does not need the sign-in screen.
+  if (isStaffAuthPage(pathname)) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.currentLevel === "aal2") {
+      const home = pathname.startsWith("/control") ? "/control" : "/admin";
+      const next = safeNextPath(request.nextUrl.searchParams.get("next"), home);
+      return middlewareRedirect(request, next, response);
+    }
   }
 
   const onboardingPage = pathname === "/onboarding";

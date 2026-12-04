@@ -4,6 +4,7 @@ node_modules
 .tmp
 .git
 .logs
+graphify-out
 test-results
 playwright-report
 coverage

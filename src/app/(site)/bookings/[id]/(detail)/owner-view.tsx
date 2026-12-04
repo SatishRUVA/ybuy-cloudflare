@@ -16,6 +16,8 @@ type Db = NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>;
 
 const Row = z.object({
   id: z.uuid(),
+  public_code: z.string().nullable(),
+  terms_version: z.string().nullable(),
   listing_id: z.uuid(),
   status: z.string(),
   start_date: z.string(),
@@ -31,7 +33,7 @@ const Row = z.object({
 export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
   const { data } = await db
     .from("bookings")
-    .select("id, listing_id, status, start_date, end_date, quantity, listings(title)")
+    .select("id, public_code, terms_version, listing_id, status, start_date, end_date, quantity, listings(title)")
     .eq("id", id)
     .maybeSingle();
   const parsed = Row.safeParse(data);
@@ -57,14 +59,22 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
         <p className="text-body-md text-muted-foreground">
           {formatDateSpan(b.start_date, b.end_date)} · {b.quantity} {b.quantity === 1 ? "unit" : "units"}
         </p>
-        <p className="font-mono text-body-sm text-muted-foreground">Reference {b.id.slice(0, 8)}</p>
+        <p className="font-mono text-body-sm text-muted-foreground">
+          Reference {b.public_code ?? b.id.slice(0, 8)}
+        </p>
+        <a
+          href={`/api/bookings/${b.id}/agreement`}
+          className="inline-flex min-h-11 w-fit items-center text-label-md text-primary hover:underline"
+        >
+          Rental agreement{b.terms_version ? ` · version ${b.terms_version}` : ""}
+        </a>
       </div>
       <Link href={`/bookings/${b.id}/messages`} className="inline-flex min-h-11 items-center self-start text-label-lg text-primary hover:underline">
         Message the renter
       </Link>
       <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
       {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
-      <Link href={`/help?booking=${b.id}#contact`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
+      <Link href={`/help?booking=${b.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
         Report a problem
       </Link>
       {b.status === "confirmed" || b.status === "ready" ? <CancelBookingDialog bookingId={b.id} role="owner" /> : null}

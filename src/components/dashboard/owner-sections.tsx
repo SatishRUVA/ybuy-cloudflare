@@ -100,6 +100,7 @@ export function OwnerListingRow({ l }: { l: OwnerListing }) {
           <StatusPill tone={status.tone} icon={status.icon}>
             {status.label}
           </StatusPill>
+          {l.publicCode ? <span className="font-mono text-body-sm text-muted-foreground">{l.publicCode}</span> : null}
         </div>
         {l.status === "closed" ? (
           <p className="text-body-md text-muted-foreground">
@@ -158,6 +159,7 @@ export function OwnerBookingRow({ b }: { b: OwnerBooking }) {
         <p className="text-body-md text-foreground">Renter: {b.renterName}</p>
         <p className="text-body-md text-muted-foreground">
           {formatDateSpan(b.startDate, b.endDate)} · {units}
+          {b.publicCode ? ` · ${b.publicCode}` : ""}
         </p>
         <p className="text-body-md text-muted-foreground">{handoffSummary(b.handoff, b.windows)}</p>
         {["confirmed", "ready", "in_progress", "return_due", "overdue", "owner_review", "unresolved"].includes(b.status) ? (
@@ -183,6 +185,7 @@ export function OwnerAuctionRow({ a }: { a: OwnerAuction }) {
           <StatusPill tone={phase.tone} icon={phase.icon}>
             {phase.label}
           </StatusPill>
+          {a.publicCode ? <span className="font-mono text-body-sm text-muted-foreground">{a.publicCode}</span> : null}
         </div>
         <p className="text-body-md text-foreground tabular-nums">
           {a.currentBidCents === null

@@ -24,7 +24,7 @@ export function OwnerCard({
       <Avatar name={name} src={ownerAvatarUrl(owner.avatarPath)} size="lg" decorative />
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 id="owner-heading" className="text-title-md text-foreground">
-          Rented by {name}
+          Listed by {name}
         </h2>
         <p className="text-body-md text-muted-foreground">
           {owner.city ? `${owner.city} · ` : ""}Member since {year(owner.memberSince)}

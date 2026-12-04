@@ -44,6 +44,7 @@ import type {
 const BPS_DENOMINATOR = BigInt(10_000);
 const HALF = BigInt(5_000);
 const MS_PER_DAY = 86_400_000;
+const MS_PER_HOUR = 3_600_000;
 
 /**
  * amount × bps / 10 000, rounded half up to a whole cent. BigInt keeps very large rentals exact
@@ -63,6 +64,11 @@ export function rentalDays(startDate: string, endDate: string): number {
 
 export function addDays(iso: string, days: number): string {
   return new Date(toUtcMs(iso) + days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** Calendar date `hours` before pickup, in UTC (config hours are whole numbers). */
+export function subtractHours(iso: string, hours: number): string {
+  return new Date(toUtcMs(iso) - hours * MS_PER_HOUR).toISOString().slice(0, 10);
 }
 
 /** The highest tier whose `minDays` the rental reaches, or null. */
@@ -425,6 +431,10 @@ export function computeQuote(
         label: "Refundable hold",
         // Per unit (hold_bps of the declared item value); the renter sees the total for their units.
         amountCents: config.holdAmountCents * req.quantity,
+      },
+      policy: {
+        freeCancellationBy: subtractHours(req.startDate, config.cancelFullRefundHours),
+        holdLeadHours: config.holdLeadHours,
       },
       unitsAvailable: inputs.unitsAvailable,
       extras: { deliveryType, installation: wantsInstallation, protection: wantsProtection },

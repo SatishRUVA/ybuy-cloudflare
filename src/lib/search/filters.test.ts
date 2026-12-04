@@ -1,8 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, parseFilters, parseFiltersStrict, toSearchString } from "./filters";
+import {
+  activeFilterCount,
+  distanceOptions,
+  parseFilters,
+  parseFiltersStrict,
+  toSearchString,
+} from "./filters";
 import { buildRpcArgs } from "./service";
 
 const p = (qs: string) => new URLSearchParams(qs);
+
+describe("distanceOptions", () => {
+  it("offers the requested radii plus Any distance at the configured maximum", () => {
+    expect(distanceOptions(100)).toEqual([
+      { value: "5", label: "Within 5 miles" },
+      { value: "10", label: "Within 10 miles" },
+      { value: "25", label: "Within 25 miles" },
+      { value: "50", label: "Within 50 miles" },
+      { value: "100", label: "Any distance" },
+    ]);
+  });
+
+  it("never offers a radius above the configured maximum", () => {
+    expect(distanceOptions(25)).toEqual([
+      { value: "5", label: "Within 5 miles" },
+      { value: "10", label: "Within 10 miles" },
+      { value: "25", label: "Any distance" },
+    ]);
+  });
+});
 
 describe("parseFilters (lenient, page URL)", () => {
   it("reads every filter", () => {

@@ -17,13 +17,15 @@ async function pickDates(page: Page, start: string, end: string) {
   await pickRange(page, start, end);
 }
 const total = (page: Page) => page.getByTestId("quote-total");
-const book = (page: Page) => page.getByRole("button", { name: "Book instantly" });
-const bookLink = (page: Page) => page.getByRole("link", { name: "Book instantly" });
+const book = (page: Page) => page.getByRole("button", { name: /Add dates|Book for/ });
+const bookLink = (page: Page) => page.getByRole("link", { name: /^Book for / });
+/** Quote lines live behind a disclosure; the headline total stays visible. */
+const openQuote = (page: Page) => page.getByTestId("quote-details").locator("summary").click();
 
 test("booking card prices from POST /api/quote and updates on every change", async ({ page }) => {
   await gotoHydrated(page, `/listings/${DRILL}`);
   await expect(page.getByRole("heading", { level: 1, name: "Cordless drill" })).toBeVisible();
-  await expect(page.getByText("Add your dates to see the total.")).toBeVisible();
+  await expect(page.getByText("Pick your dates to see the total.")).toBeVisible();
   await expect(book(page)).toBeDisabled();
 
   const first = page.waitForRequest((r) => r.url().endsWith("/api/quote") && r.method() === "POST");
@@ -37,11 +39,13 @@ test("booking card prices from POST /api/quote and updates on every change", asy
   });
   // 1500 + 150 fee + 116 tax (7% of 1650 = 115.5)
   await expect(total(page)).toHaveText("$17.66");
-  await expect(page.getByTestId("rental-span")).toHaveText("Pickup Mar 10 · Return Mar 11 · 1 day");
+  await expect(page.getByTestId("rental-span")).toHaveText("Total for 1 day");
+  await openQuote(page);
   await expect(page.getByText("Rental · 1 unit · 1 day")).toBeVisible();
-  await expect(page.getByText("$15.00 per unit per day")).toBeVisible();
-  await expect(page.getByText("Final price is confirmed on the next page.")).toBeVisible();
-  await expect(page.getByText(/refundable \$15\.00 hold/)).toBeVisible();
+  await expect(page.getByTestId("discount-badge")).toHaveText("10% off 7+ days");
+  await expect(page.getByText("Free cancellation until Mar 8")).toBeVisible();
+  await expect(page.getByText(/A \$15\.00 security hold is placed a day before pickup/)).toBeVisible();
+  await expect(page.getByText(/won't be charged until you confirm/)).toBeVisible();
 
   await page.getByLabel("Quantity").fill("3");
   await expect(page.getByText("Rental · 3 units · 1 day")).toBeVisible();
@@ -49,11 +53,8 @@ test("booking card prices from POST /api/quote and updates on every change", asy
 
   // Mar 10 → Mar 17 = 7 days × 3 units: 31500 − 3150 discount + 2835 fee + 2183 tax
   await pickDates(page, "2027-03-10", "2027-03-17");
-  await expect(page.getByTestId("rental-span")).toHaveText(
-    "Pickup Mar 10 · Return Mar 17 · 7 days",
-  );
+  await expect(page.getByTestId("rental-span")).toHaveText("Total for 7 days");
   await expect(page.getByText("Multi-day discount")).toBeVisible();
-  await expect(page.getByText("10% off for 7+ days")).toBeVisible();
   await expect(total(page)).toHaveText("$333.68");
   await expect(bookLink(page)).toHaveAttribute(
     "href",
@@ -61,33 +62,40 @@ test("booking card prices from POST /api/quote and updates on every change", asy
   );
 
   await page.getByLabel("Quantity").fill("4");
-  await expect(page.getByText("Only 3 units available for these dates.")).toBeVisible();
-  await expect(book(page)).toBeDisabled();
+  await expect(page.getByLabel("Quantity")).toHaveValue("3");
+  await expect(page.getByRole("button", { name: "One more" })).toBeDisabled();
 });
 
 test("delivery adds a from-priced trip fee", async ({ page }) => {
   await gotoHydrated(page, `/listings/${LADDER}`);
-  // One unit: no quantity to choose.
-  await expect(page.getByLabel("Quantity")).toHaveValue("1");
-  await expect(page.getByLabel("Quantity")).not.toBeEditable();
+  // One unit: no quantity control; handoff is a two-option segmented control.
+  await expect(page.getByLabel("Quantity")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Pickup/ })).toBeVisible();
   await pickDates(page, "2027-03-10", "2027-03-11");
   await expect(total(page)).toHaveText("$29.43"); // 2500 + 250 + 193 (7% of 2750 = 192.5)
+  await openQuote(page);
   await page.getByRole("radio", { name: /Delivery/ }).click();
   await expect(page.getByText("from $15.00")).toBeVisible();
   await expect(total(page)).toHaveText("$44.43"); // + 1500 delivery (not taxed)
 });
 
-test("pickup-only listings disable delivery", async ({ page }) => {
+test("pickup-only listings show one handoff line instead of a delivery card", async ({ page }) => {
   await gotoHydrated(page, `/listings/${DRILL}`);
-  await expect(page.getByRole("radio", { name: /Delivery/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Delivery/ })).toHaveCount(0);
+  await expect(page.getByText(/Pickup near .+/)).toBeVisible();
 });
 
 test("unavailable dates and sold out block booking", async ({ page, request }) => {
-  await gotoHydrated(page, `/listings/${WASHER}`);
-  await pickDates(page, "2027-03-11", "2027-03-12");
+  // The calendar only disables days it knows about; a hold can still make a picked range fail.
+  await request.post(`${MOCK}/__mock/quote-blocked`, {
+    data: { startsOn: "2027-03-11", endsOn: "2027-03-12" },
+  });
+  await gotoHydrated(page, `/listings/${DRILL}`);
+  await pickDates(page, "2027-03-10", "2027-03-12");
   await expect(page.getByText("These dates aren't available")).toBeVisible();
   await expect(book(page)).toBeDisabled();
 
+  await request.post(`${MOCK}/__mock/quote-blocked`, { data: {} });
   await request.post(`${MOCK}/__mock/units`, { data: { listingId: DRILL, unitsAvailable: 0 } });
   await gotoHydrated(page, `/listings/${DRILL}`);
   await pickDates(page, "2027-04-01", "2027-04-02");
@@ -136,14 +144,14 @@ test("SEO: title, description, Open Graph and Product structured data", async ({
 
 test("tabs, owner card and mobile sticky bar", async ({ page }) => {
   await gotoHydrated(page, `/listings/${WASHER}`);
-  await expect(page.getByRole("heading", { name: "Rented by Maya L." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Listed by Maya L." })).toBeVisible();
   await page.getByRole("tab", { name: "Availability" }).click();
   await expect(page.getByText(/Mar 10\s–\s12, 2027/)).toBeVisible();
   await page.getByRole("tab", { name: "Similar" }).click();
   await expect(page.getByRole("link", { name: "Cordless drill" })).toBeVisible();
 
   const bar = page.getByRole("region", { name: "Booking actions" });
-  await expect(bar.getByRole("button", { name: "Book instantly" })).toBeInViewport();
+  await expect(bar.getByRole("button", { name: /Add dates/ })).toBeInViewport();
 });
 
 test("listing page has no axe violations (with an estimate showing)", async ({ page }) => {

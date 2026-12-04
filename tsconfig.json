@@ -32,7 +32,8 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-guard/types/**/*.ts"
+    ".next-guard/types/**/*.ts",
+    ".next-e2e/types/**/*.ts"
   ],
   "exclude": ["node_modules", "design"]
 }

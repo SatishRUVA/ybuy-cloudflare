@@ -15,7 +15,15 @@ afterEach(async () => {
   await t.db.close();
 });
 
-type Inputs = { itemValueCents: number; config: { holdAmountCents: number; serviceFeeMinCents: number } };
+type Inputs = {
+  itemValueCents: number;
+  config: {
+    holdAmountCents: number;
+    serviceFeeMinCents: number;
+    cancelFullRefundHours: number;
+    holdLeadHours: number;
+  };
+};
 const inputs = async () => {
   await t.as("authenticated", RENTER);
   const r = await t.one<Inputs>("select public.get_quote_inputs($1, $2::date, $3::date) as r", [
@@ -38,6 +46,13 @@ it("hold: 30% of the item value by default, rounded half up; minimum service fee
   expect((await inputs()).config.holdAmountCents).toBe(1000);
   await value(0);
   expect((await inputs()).config.holdAmountCents).toBe(0);
+});
+
+it("exposes cancellation and hold timing from platform_config", async () => {
+  await t.db.query(
+    "update public.platform_config set cancel_full_refund_hours = 72, hold_lead_hours = 12",
+  );
+  expect((await inputs()).config).toMatchObject({ cancelFullRefundHours: 72, holdLeadHours: 12 });
 });
 
 it("hold follows platform_config.hold_bps", async () => {

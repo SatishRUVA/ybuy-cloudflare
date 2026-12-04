@@ -6,10 +6,11 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LocationProvider } from "@/lib/location/location-context";
 
 export default function NotFound() {
   return (
-    <>
+    <LocationProvider>
       <SiteHeader />
       <main id="main" className="flex-1">
         <PageContainer className="py-10">
@@ -27,6 +28,6 @@ export default function NotFound() {
       </main>
       <SiteFooter />
       <MobileBottomNav />
-    </>
+    </LocationProvider>
   );
 }
