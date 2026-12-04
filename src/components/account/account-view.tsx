@@ -10,6 +10,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { apiCall, ApiError, errorText } from "@/lib/api/call";
 import { updateMyProfile } from "@/lib/api/profile";
+import { useLocation } from "@/lib/location/location-context";
+import { placeName } from "@/lib/location/places";
 import { queryKeys } from "@/lib/queries/keys";
 import { useMyProfile } from "@/lib/queries/use-profile";
 
@@ -108,6 +110,45 @@ function PayoutsSection() {
       ) : null}
       <Button variant="secondary" className="self-start" onClick={() => void open()}>
         Open Stripe dashboard
+      </Button>
+    </section>
+  );
+}
+
+function RecentPlacesSection() {
+  const { recent, clearRecent } = useLocation();
+  const [status, setStatus] = useState<"idle" | "busy" | "done" | "error">("idle");
+  async function clear() {
+    setStatus("busy");
+    try {
+      await clearRecent();
+      setStatus("done");
+    } catch {
+      setStatus("error");
+    }
+  }
+  return (
+    <section aria-labelledby="places-h" className={card}>
+      <h2 id="places-h" className={h2}>
+        Recent places
+      </h2>
+      <p className="text-body-md text-muted-foreground">
+        {recent.length > 0
+          ? `We remember the last areas you searched: ${recent.map(placeName).join(", ")}.`
+          : "You have no recent places."}
+      </p>
+      {status === "error" ? <Banner tone="error" title="Couldn't clear recent places. Try again." /> : null}
+      <p role="status" className="sr-only">
+        {status === "done" ? "Recent places cleared." : ""}
+      </p>
+      <Button
+        variant="secondary"
+        className="self-start"
+        disabled={recent.length === 0}
+        loading={status === "busy"}
+        onClick={() => void clear()}
+      >
+        Clear recent places
       </Button>
     </section>
   );
@@ -220,6 +261,7 @@ export function AccountView({ email, providers }: { email: string | null; provid
         </ul>
         <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
       </section>
+      <RecentPlacesSection />
       <PayoutsSection />
       <DeleteSection />
     </div>

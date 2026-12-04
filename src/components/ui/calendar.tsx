@@ -28,6 +28,8 @@ export type CalendarCell = {
   hint?: string;
 };
 
+type Month = { y: number; m: number };
+
 type CalendarMonthProps = {
   /** Today as YYYY-MM-DD; earlier days can't be focused and the previous arrow stops here. */
   today: string;
@@ -41,6 +43,12 @@ type CalendarMonthProps = {
   cell: (day: string) => CalendarCell;
   /** Called for every activation, including aria-disabled days; the caller decides. */
   onActivate: (day: string) => void;
+  /** Controlled month, used by the two-month range view. */
+  month?: Month;
+  onMonthChange?: (month: Month) => void;
+  /** The range view keeps one arrow per side; standalone months keep both. */
+  showPrevious?: boolean;
+  showNext?: boolean;
   className?: string;
 };
 
@@ -75,14 +83,19 @@ export function CalendarMonth({
   mode,
   cell,
   onActivate,
+  month: monthProp,
+  onMonthChange,
+  showPrevious = true,
+  showNext = true,
   className,
 }: CalendarMonthProps) {
   const titleId = useId();
   const start = initialDay && initialDay >= today ? initialDay : today;
-  const [month, setMonth] = useState(() => monthOf(start));
+  const [ownMonth, setOwnMonth] = useState<Month>(() => monthProp ?? monthOf(start));
   const [focusDay, setFocusDay] = useState(start);
   const grid = useRef<HTMLDivElement>(null);
   const wantFocus = useRef(false);
+  const month = monthProp ?? ownMonth;
 
   const total = daysInMonth(month.y, month.m);
   const lead = firstWeekday(month.y, month.m);
@@ -104,7 +117,12 @@ export function CalendarMonth({
     if (!wantFocus.current) return;
     wantFocus.current = false;
     grid.current?.querySelector<HTMLElement>(`[data-date="${focusDay}"]`)?.focus();
-  }, [focusDay, month]);
+  }, [focusDay, month.y, month.m]);
+
+  function setMonth(next: Month) {
+    if (!monthProp) setOwnMonth(next);
+    onMonthChange?.(next);
+  }
 
   function moveFocus(next: string) {
     const clamped = next < today ? today : next;
@@ -150,7 +168,7 @@ export function CalendarMonth({
   }
 
   function step(by: number) {
-    setMonth((cur) => shiftMonth(cur.y, cur.m, by));
+    setMonth(shiftMonth(month.y, month.m, by));
   }
 
   const cells: (string | null)[] = [
@@ -166,22 +184,30 @@ export function CalendarMonth({
 
   return (
     <div className={cn("flex w-full max-w-sm flex-col gap-2", className)}>
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
-          disabled={atNow}
-          onClick={() => step(-1)}
-          className={navButton}
-        >
-          <ChevronLeft aria-hidden="true" className="size-5" />
-        </button>
+      <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center">
+        {showPrevious ? (
+          <button
+            type="button"
+            aria-label="Previous month"
+            disabled={atNow}
+            onClick={() => step(-1)}
+            className={navButton}
+          >
+            <ChevronLeft aria-hidden="true" className="size-5" />
+          </button>
+        ) : (
+          <span aria-hidden="true" className="size-11" />
+        )}
         <h3 id={titleId} aria-live="polite" className="text-center text-title-md text-foreground">
           {title}
         </h3>
-        <button type="button" aria-label="Next month" onClick={() => step(1)} className={navButton}>
-          <ChevronRight aria-hidden="true" className="size-5" />
-        </button>
+        {showNext ? (
+          <button type="button" aria-label="Next month" onClick={() => step(1)} className={navButton}>
+            <ChevronRight aria-hidden="true" className="size-5" />
+          </button>
+        ) : (
+          <span aria-hidden="true" className="size-11" />
+        )}
       </div>
 
       <div
@@ -232,6 +258,8 @@ export function CalendarMonth({
                   <button
                     type="button"
                     data-date={day}
+                    data-kind={c.kind ?? undefined}
+                    data-disabled={c.disabled ? "true" : undefined}
                     aria-label={c.label}
                     title={c.hint}
                     aria-pressed={isRange ? undefined : c.pressed}
@@ -259,6 +287,57 @@ export function CalendarMonth({
             })}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+export type CalendarRangeProps = {
+  /** Today as YYYY-MM-DD; earlier days can't be picked. */
+  today: string;
+  /** Day to show and focus first; defaults to today. */
+  initialDay?: string;
+  cell: (day: string) => CalendarCell;
+  onActivate: (day: string) => void;
+  className?: string;
+};
+
+/**
+ * Airbnb-style two-month range calendar. The left month owns the previous arrow and the right
+ * month owns the next arrow, so navigation moves both panels together. Stacks below md.
+ */
+export function CalendarRange({ today, initialDay, cell, onActivate, className }: CalendarRangeProps) {
+  const start = initialDay && initialDay >= today ? initialDay : today;
+  const [month, setMonth] = useState<Month>(() => monthOf(start));
+  const nextMonth = shiftMonth(month.y, month.m, 1);
+
+  return (
+    <div className={cn("flex w-full flex-col gap-4", className)} data-testid="calendar-range">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <CalendarMonth
+          today={today}
+          initialDay={start}
+          mode="range"
+          month={month}
+          onMonthChange={setMonth}
+          showPrevious
+          showNext={false}
+          cell={cell}
+          onActivate={onActivate}
+          className="mx-auto max-w-none"
+        />
+        <CalendarMonth
+          today={today}
+          initialDay={start}
+          mode="range"
+          month={nextMonth}
+          onMonthChange={(m) => setMonth(shiftMonth(m.y, m.m, -1))}
+          showPrevious={false}
+          showNext
+          cell={cell}
+          onActivate={onActivate}
+          className="mx-auto max-w-none"
+        />
       </div>
     </div>
   );

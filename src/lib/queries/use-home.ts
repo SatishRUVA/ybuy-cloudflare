@@ -1,8 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
-import { getMyProfile } from "@/lib/api/profile";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchSearch } from "@/lib/api/search";
 import {
   roundCoord,
@@ -10,59 +9,109 @@ import {
   type HomeLocation,
   type HomeSectionId,
 } from "@/lib/home/sections";
+import { hasPromptedCookie, setPromptedCookie, useLocation } from "@/lib/location/location-context";
 import { toSearchString } from "@/lib/search/filters";
 import type { SearchResponse } from "@/lib/search/service";
 import { queryKeys } from "./keys";
 import { useViewer } from "./use-viewer";
 
+const GEO_OPTIONS: PositionOptions = { timeout: 8000, maximumAge: 300_000 };
+
 /**
- * Location for the homepage sections: a location the visitor shared in this session, else the ZIP
- * on their profile, else the configured default city (applied by the server).
+ * Location for the homepage sections: a browser fix from this visit, else the place in
+ * <LocationProvider> (saved, IP guess or default market). Only a denied browser request (code 1)
+ * opens the "Where should we look?" popup, once per browser, for signed-out visitors without a
+ * saved place, after the fallback results have loaded.
  */
 export function useHomeLocation() {
+  const queryClient = useQueryClient();
   const viewer = useViewer();
-  const signedIn = viewer.data?.status === "signed-in";
-  const profile = useQuery({
-    queryKey: queryKeys.myProfile,
-    queryFn: getMyProfile,
-    enabled: signedIn,
-    retry: false,
-  });
+  const ctx = useLocation();
   const [browser, setBrowser] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const [declined, setDeclined] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const { recordGps } = ctx;
 
   const location = useMemo<HomeLocation>(() => {
     if (browser) return { source: "browser", ...browser };
-    const zip = profile.data?.postalCode;
-    if (zip && /^\d{5}$/.test(zip)) return { source: "profile", zip };
+    // The configured default market keeps `default` so the server-rendered results apply.
+    if (ctx.place && ctx.guess !== "default") return { source: "profile", zip: ctx.place.zip };
     return { source: "default" };
-  }, [browser, profile.data?.postalCode]);
+  }, [browser, ctx.place, ctx.guess]);
 
-  /** Asks the browser for permission; only ever called from a button press. */
-  const shareLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setDenied(true);
-      return;
-    }
+  // A place picked after the browser fix replaces it.
+  const lastZip = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ctx.ready) return;
+    const zip = ctx.place?.zip ?? null;
+    if (lastZip.current !== undefined && lastZip.current !== zip) setBrowser(null);
+    lastZip.current = zip;
+  }, [ctx.ready, ctx.place?.zip]);
+
+  const onFix = useCallback(
+    (pos: GeolocationPosition) => {
+      const fix = { lat: roundCoord(pos.coords.latitude), lng: roundCoord(pos.coords.longitude) };
+      setBrowser(fix);
+      setLocating(false);
+      recordGps(fix.lat, fix.lng);
+    },
+    [recordGps],
+  );
+
+  // Ask once on load; only an explicit denial may offer the popup.
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    let active = true;
     setLocating(true);
-    setDenied(false);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setBrowser({ lat: roundCoord(pos.coords.latitude), lng: roundCoord(pos.coords.longitude) });
-        setLocating(false);
+        if (active) onFix(pos);
       },
-      () => {
-        setDenied(true);
+      (err) => {
+        if (!active) return;
         setLocating(false);
+        if (err.code === 1) setDeclined(true);
       },
-      { timeout: 8000, maximumAge: 300_000 },
+      GEO_OPTIONS,
     );
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [onFix]);
 
-  // Wait for a signed-in visitor's profile so the sections don't load twice.
-  const ready = viewer.isFetched && (!signedIn || profile.isFetched);
-  return { location, ready, locating, denied, shareLocation };
+  const signedOut = viewer.isFetched && viewer.data?.status !== "signed-in";
+  const shouldAsk = declined && ctx.ready && !ctx.saved && signedOut;
+  useEffect(() => {
+    if (!shouldAsk || hasPromptedCookie()) return;
+    let active = true;
+    // Load the fallback results first so they are visible behind the popup.
+    const filters = sectionFilters("near", location);
+    void queryClient
+      .prefetchQuery({
+        queryKey: queryKeys.search(toSearchString(filters)),
+        queryFn: ({ signal }) => fetchSearch(filters, signal),
+        staleTime: 30_000,
+      })
+      .finally(() => {
+        if (!active || hasPromptedCookie()) return;
+        setPromptedCookie();
+        setAskOpen(true);
+      });
+    return () => {
+      active = false;
+    };
+    // `location` is the fallback while `shouldAsk` holds; re-running on it would re-prefetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldAsk, queryClient]);
+
+  return {
+    location,
+    ready: ctx.ready,
+    locating,
+    askOpen,
+    setAskOpen,
+  };
 }
 
 /**

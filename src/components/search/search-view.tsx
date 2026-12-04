@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveAuctionMap } from "@/lib/queries/use-auction";
 import { useSearchOptions, useSearchResults } from "@/lib/queries/use-search";
 import { useWishlist } from "@/lib/queries/use-wishlist";
+import { rememberDistance } from "@/lib/search/distance-storage";
 import {
   activeFilterCount,
   parseFilters,
@@ -206,6 +207,11 @@ export function SearchView() {
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef({ filters, apply });
   latest.current = { filters, apply };
+
+  // The results filter is the other place a distance can be chosen; keep the home badge in step.
+  useEffect(() => {
+    if (filters.dist !== undefined) rememberDistance(filters.dist);
+  }, [filters.dist]);
 
   // Keep the text box in step when the URL changes elsewhere (reset, Back button), but never
   // overwrite what the person is typing with an older URL value.

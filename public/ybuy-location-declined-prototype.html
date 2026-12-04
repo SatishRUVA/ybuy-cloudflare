@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YBuy — Location declined</title>
+<style>
+  :root{
+    --bg:#faf8f4; --fg:#14201b; --card:#ffffff; --muted:#5b6a62;
+    --surface-low:#f3f1ec; --surface-high:#eae7e0; --border:#dce2dd; --input:#8a978f;
+    --primary:#0f5a43; --primary-strong:#003828; --mint:#e3f1ea; --mint-fg:#0f5a43;
+    --scrim:rgb(20 32 27 / .48); --radius-card:22px;
+    --shadow:0 24px 60px -20px rgb(20 32 27 / .35), 0 2px 8px rgb(20 32 27 / .08);
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--fg);font-family:var(--font);
+    font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  a{color:inherit}
+
+  /* ---- results behind the dim ---- */
+  .page{max-width:1120px;margin:0 auto;padding:24px 20px 80px}
+  .page-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:18px}
+  .page-head h1{font-size:26px;letter-spacing:-.02em;font-weight:650}
+  .page-head p{color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+  .thumb{aspect-ratio:4/3;background:linear-gradient(135deg,#eae7e0,#dce2dd)}
+  .thumb.a{background:linear-gradient(135deg,#dfe9e3,#c9ded3)}
+  .thumb.b{background:linear-gradient(135deg,#efe8db,#e2d6c1)}
+  .thumb.c{background:linear-gradient(135deg,#e3e6ec,#ccd4de)}
+  .card-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+  .card-title{font-weight:600;font-size:15px}
+  .card-meta{color:var(--muted);font-size:13px}
+  .price{font-weight:650;font-size:14px;margin-top:2px}
+
+  /* ---- dim ---- */
+  .scrim{position:fixed;inset:0;background:var(--scrim);z-index:40}
+
+  /* ---- sheet / card ---- */
+  .sheet{
+    position:fixed;z-index:50;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(440px,calc(100vw - 32px));max-height:min(720px,calc(100vh - 48px));
+    background:var(--card);border-radius:var(--radius-card);box-shadow:var(--shadow);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .sheet-scroll{overflow-y:auto;padding:26px 24px 24px}
+
+  .close{
+    position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:999px;
+    display:grid;place-items:center;color:var(--muted);
+  }
+  .close:hover{background:var(--surface-low);color:var(--fg)}
+  .close svg{width:20px;height:20px}
+
+  .pin-tile{
+    width:48px;height:48px;border-radius:14px;background:var(--mint);color:var(--mint-fg);
+    display:grid;place-items:center;margin-bottom:16px;
+  }
+  .pin-tile svg{width:24px;height:24px}
+
+  h2.title{font-size:21px;line-height:1.2;letter-spacing:-.02em;font-weight:650;margin-bottom:8px}
+  .lede{color:var(--muted);font-size:15px;margin-bottom:20px}
+  .lede strong{color:var(--fg);font-weight:600}
+
+  .primary{
+    width:100%;height:52px;border-radius:12px;background:var(--primary);color:#fff;
+    font-weight:600;font-size:15px;display:grid;place-items:center;
+  }
+  .primary:hover{background:var(--primary-strong)}
+  .primary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+  .divider{display:flex;align-items:center;gap:12px;margin:20px 0 16px;color:var(--muted);font-size:13px}
+  .divider::before,.divider::after{content:"";height:1px;background:var(--border);flex:1}
+
+  .label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .field{position:relative}
+  .field .pin{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted)}
+  .field input{
+    width:100%;height:52px;border:1px solid var(--input);border-radius:12px;
+    padding:0 14px 0 42px;font:inherit;font-size:15px;color:var(--fg);background:var(--card);
+  }
+  .field input::placeholder{color:#8a978f}
+  .field input:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:var(--primary)}
+  .field.invalid input{border-color:#ba1a1a}
+  .error{color:#93000a;font-size:13px;margin-top:6px}
+
+  .suggestions{
+    margin-top:6px;border:1px solid var(--border);border-radius:12px;background:var(--card);
+    box-shadow:0 12px 32px -12px rgb(20 32 27 / .25);overflow:hidden;
+  }
+  .suggestions li{list-style:none;padding:10px 14px;display:flex;flex-direction:column;cursor:pointer}
+  .suggestions li:hover,.suggestions li[aria-selected="true"]{background:var(--surface-low)}
+  .suggestions .main{font-size:15px}
+  .suggestions .secondary{font-size:13px;color:var(--muted)}
+  .powered{
+    border-top:1px solid var(--border);padding:6px 14px;text-align:right;
+    font-size:12px;color:var(--muted);
+  }
+
+  .recent{margin-top:16px}
+  .recent-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .recent-head span{font-size:13px;font-weight:600;color:var(--muted)}
+  .clear-link{font-size:13px;color:var(--primary);text-decoration:underline;text-underline-offset:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border);
+    background:var(--surface-low);font-size:14px;display:inline-flex;align-items:center;gap:6px;
+  }
+  .chip:hover{border-color:var(--input);background:var(--surface-high)}
+
+  details.help{margin-top:20px;border-top:1px solid var(--border);padding-top:14px}
+  details.help summary{
+    cursor:pointer;font-size:14px;font-weight:600;color:var(--fg);
+    list-style:none;display:flex;align-items:center;gap:8px;
+  }
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+  details.help[open] summary::after{transform:rotate(-135deg)}
+  .help-body{display:flex;flex-direction:column;gap:10px;padding-top:12px;color:var(--muted);font-size:14px}
+  .help-body b{color:var(--fg);font-weight:600}
+
+  .announce{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ---- phones: bottom sheet ---- */
+  @media (max-width:600px){
+    .sheet{
+      left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-width:none;
+      border-radius:var(--radius-card) var(--radius-card) 0 0;max-height:92vh;
+    }
+    .sheet-scroll{padding:8px 20px calc(20px + env(safe-area-inset-bottom))}
+    .grab{width:40px;height:4px;border-radius:999px;background:var(--border);margin:10px auto 6px}
+    .close{top:8px;right:8px}
+    h2.title{font-size:20px}
+  }
+  @media (min-width:601px){ .grab{display:none} }
+</style>
+</head>
+<body>
+
+<!-- Results the visitor already sees behind the dim (loaded for the fallback place). -->
+<div class="page" aria-hidden="true">
+  <div class="page-head">
+    <h1 id="pageTitle">Rentals near Dallas</h1>
+    <p>24 rentals within 25 mi</p>
+  </div>
+  <div class="grid">
+    <article class="card"><div class="thumb a"></div><div class="card-body"><span class="card-title">Cordless drill kit</span><span class="card-meta">0.8 mi · Pickup</span><span class="price">$14 / day</span></div></article>
+    <article class="card"><div class="thumb b"></div><div class="card-body"><span class="card-title">6-ft folding table</span><span class="card-meta">1.2 mi · Pickup</span><span class="price">$9 / day</span></div></article>
+    <article class="card"><div class="thumb c"></div><div class="card-body"><span class="card-title">Pressure washer</span><span class="card-meta">2.1 mi · Delivery</span><span class="price">$22 / day</span></div></article>
+    <article class="card"><div class="thumb"></div><div class="card-body"><span class="card-title">4-person tent</span><span class="card-meta">3.4 mi · Pickup</span><span class="price">$18 / day</span></div></article>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgDesc">
+  <div class="grab" aria-hidden="true"></div>
+  <button class="close" id="closeBtn" aria-label="Close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+
+  <div class="sheet-scroll">
+    <div class="pin-tile" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+      </svg>
+    </div>
+
+    <h2 class="title" id="dlgTitle">Where should we look?</h2>
+    <p class="lede" id="dlgDesc">Location is off, so we&rsquo;re showing rentals near <strong id="fallbackPlace">Dallas 75201</strong>. Is that right?</p>
+
+    <button class="primary" id="yesBtn">Yes, looks right</button>
+
+    <div class="divider">or pick another place</div>
+
+    <form id="placeForm" novalidate>
+      <label class="label" for="placeInput">City or ZIP code</label>
+      <div class="field" id="placeField">
+        <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+        </svg>
+        <input id="placeInput" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-controls="placeList" autocomplete="off" placeholder="e.g. Dallas or 75201" maxlength="80" />
+      </div>
+      <p class="error" id="placeError" role="alert" hidden></p>
+      <ul class="suggestions" id="placeList" role="listbox" aria-label="Suggestions" hidden>
+        <li role="option" data-city="Dallas" data-zip="75201"><span class="main">Dallas</span><span class="secondary">Texas, United States</span></li>
+        <li role="option" data-city="Dallas" data-zip="75204"><span class="main">Dallas</span><span class="secondary">Texas 75204, United States</span></li>
+        <li role="option" data-city="Fort Worth" data-zip="76102"><span class="main">Fort Worth</span><span class="secondary">Texas, United States</span></li>
+        <li class="powered" role="presentation">Powered by Google</li>
+      </ul>
+    </form>
+
+    <div class="recent" id="recent">
+      <div class="recent-head"><span>Recent:</span><button class="clear-link" id="clearRecent" type="button">Clear</button></div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <details class="help">
+      <summary>How to turn location back on</summary>
+      <div class="help-body">
+        <p><b>Chrome / Edge:</b> click the padlock by the address bar, set Location to Allow, then reload.</p>
+        <p><b>Safari (Mac):</b> Safari &rarr; Settings &rarr; Websites &rarr; Location, then allow this site.</p>
+        <p><b>iPhone:</b> Settings &rarr; Privacy &amp; Security &rarr; Location Services &rarr; Safari, then allow this site.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<p class="announce" id="announce" role="status" aria-live="polite"></p>
+
+<script>
+  const state = {
+    place: { city: "Dallas", zip: "75201" },
+    recent: [
+      { city: "Austin", zip: "78701" },
+      { city: "Plano", zip: "75024" },
+    ],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const input = $("placeInput");
+  const list = $("placeList");
+  const error = $("placeError");
+  const field = $("placeField");
+
+  function renderRecent() {
+    const chips = $("chips");
+    const items = state.recent.filter((p) => p.zip !== state.place.zip).slice(0, 3);
+    chips.innerHTML = "";
+    $("recent").hidden = items.length === 0;
+    for (const p of items) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = p.city;
+      b.addEventListener("click", () => apply(p));
+      chips.appendChild(b);
+    }
+  }
+
+  function announce(text) {
+    $("announce").textContent = text;
+  }
+
+  function apply(p) {
+    state.place = p;
+    state.recent = [p, ...state.recent.filter((r) => r.zip !== p.zip)].slice(0, 3);
+    $("pageTitle").textContent = "Rentals near " + p.city;
+    $("fallbackPlace").textContent = p.city + " " + p.zip;
+    renderRecent();
+    close();
+    announce("Showing rentals near " + p.city + " " + p.zip);
+  }
+
+  function close() {
+    $("scrim").style.display = "none";
+    document.querySelector(".sheet").style.display = "none";
+  }
+
+  $("yesBtn").addEventListener("click", () => { close(); announce("Showing rentals near " + state.place.city + " " + state.place.zip); });
+  $("closeBtn").addEventListener("click", close);
+  $("scrim").addEventListener("click", close);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+
+  $("clearRecent").addEventListener("click", () => { state.recent = []; renderRecent(); });
+
+  input.addEventListener("input", () => {
+    const v = input.value.trim();
+    field.classList.remove("invalid");
+    error.hidden = true;
+    list.hidden = v.length < 3;
+    input.setAttribute("aria-expanded", String(!list.hidden));
+  });
+
+  list.addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-zip]");
+    if (!li) return;
+    input.value = li.dataset.city;
+    list.hidden = true;
+    apply({ city: li.dataset.city, zip: li.dataset.zip });
+  });
+
+  $("placeForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    const known = { "75201": "Dallas", "75204": "Dallas", "78701": "Austin", "75024": "Plano" };
+    if (/^\d{5}$/.test(v) && known[v]) return apply({ city: known[v], zip: v });
+    field.classList.add("invalid");
+    error.textContent = "We don't have that ZIP yet. Try a nearby one.";
+    error.hidden = false;
+    input.focus();
+  });
+
+  renderRecent();
+  input.focus();
+</script>
+</body>
+</html>

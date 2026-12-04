@@ -64,6 +64,24 @@ async function rpc(db: SupabaseClient, fn: string, args: Record<string, unknown>
 }
 
 /** Creates an empty draft owned by the caller. */
+/**
+ * Returns the owner's newest untouched draft (no title, no photos), if any. Opening
+ * /owner/listings/new reuses it instead of creating another empty draft, so link prefetches,
+ * reloads and the back button don't pile up "Untitled listing" rows.
+ */
+export async function findEmptyDraft(db: SupabaseClient, ownerId: string): Promise<string | null> {
+  const { data } = await db
+    .from("listings")
+    .select("id, title, listing_photos(count)")
+    .eq("owner_id", ownerId)
+    .eq("status", "draft")
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const rows = (data ?? []) as { id: string; title: string | null; listing_photos: { count: number }[] }[];
+  const empty = rows.find((r) => !r.title?.trim() && (r.listing_photos?.[0]?.count ?? 0) === 0);
+  return empty?.id ?? null;
+}
+
 export async function createDraft(db: SupabaseClient): Promise<{ id: string }> {
   const data = await rpc(db, "listing_draft_create", {});
   const id = data?.id;

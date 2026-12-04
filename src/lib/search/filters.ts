@@ -9,6 +9,22 @@ import { z } from "zod";
 export const SORTS = ["relevance", "price_asc", "price_desc", "distance", "newest", "popular"] as const;
 export type SearchSort = (typeof SORTS)[number];
 
+/** Radii offered in the UI. The server still enforces its configured maximum. */
+export const DISTANCE_CHOICES = [5, 10, 25, 50] as const;
+
+/**
+ * Distance selector options. "Any distance" is the configured maximum radius, so the UI never
+ * hard-codes a business limit that the server might disagree with.
+ */
+export function distanceOptions(maxRadiusMiles?: number) {
+  const options = DISTANCE_CHOICES.filter(
+    (m) => maxRadiusMiles === undefined || m < maxRadiusMiles,
+  ).map((m) => ({ value: String(m), label: `Within ${m} miles` }));
+  if (maxRadiusMiles !== undefined)
+    options.push({ value: String(maxRadiusMiles), label: "Any distance" });
+  return options;
+}
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const intParam = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 

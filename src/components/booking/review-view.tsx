@@ -356,7 +356,7 @@ export function ReviewBookingView({
         </p>
         <p className="text-body-md text-muted-foreground">
           Total {formatCents(booking.data.quote.total.amountCents)} · reference{" "}
-          <span className="font-mono">{bookingId.slice(0, 8)}</span>
+          <span className="font-mono">{booking.data.booking.publicCode ?? bookingId.slice(0, 8)}</span>
         </p>
         {failed ? (
           <>

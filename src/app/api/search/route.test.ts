@@ -79,6 +79,8 @@ describe("GET /api/search/options", () => {
       data: {
         categories: [{ slug: "tools", name: "Tools" }],
         defaultCenter: { lat: 41.2, lng: -95.9, label: "Omaha, NE" },
+        defaultPlace: { city: "Omaha", zip: "68102" },
+        recentPlacesMax: 3,
         defaultRadiusMiles: 25,
         maxRadiusMiles: 100,
         pageSize: 12,

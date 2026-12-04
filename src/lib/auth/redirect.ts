@@ -23,8 +23,15 @@ export function safeNextPath(input: string | null | undefined, fallback = "/"): 
     return fallback;
   }
   if (url.origin !== BASE) return fallback;
-  // Never bounce back into the auth flow itself.
-  if (url.pathname.startsWith("/auth/") || url.pathname === "/sign-in") return fallback;
+  // Never bounce back into either auth flow.
+  if (
+    url.pathname.startsWith("/auth/") ||
+    url.pathname === "/sign-in" ||
+    url.pathname === "/admin/sign-in" ||
+    url.pathname === "/control/sign-in"
+  ) {
+    return fallback;
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -36,6 +43,15 @@ export function signInUrl(nextPath: string, error?: string): string {
   if (error) params.set("error", error);
   const qs = params.toString();
   return qs ? `/sign-in?${qs}` : "/sign-in";
+}
+
+/** Staff sign-in for the requested portal, with a safe `next` (never loops back into sign-in). */
+export function staffSignInUrl(nextPath: string): string {
+  const next = safeNextPath(nextPath, "/admin");
+  const signIn = next === "/control" || next.startsWith("/control/")
+    ? "/control/sign-in"
+    : "/admin/sign-in";
+  return `${signIn}?next=${encodeURIComponent(next)}`;
 }
 
 export function onboardingUrl(nextPath: string): string {

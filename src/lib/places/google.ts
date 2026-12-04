@@ -53,26 +53,34 @@ export async function fetchSuggestions(
   auth: Auth,
   args: { input: string; sessionToken: string; kind: PlaceKind; countries: string[] },
 ): Promise<PlaceSuggestion[]> {
-  const data = (await call(`${auth.apiBase}/v1/places:autocomplete`, {
-    method: "POST",
-    // Only the fields we show: keeps the response small.
-    fieldMask:
-      "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat",
-    body: JSON.stringify({
-      input: args.input,
-      sessionToken: args.sessionToken,
-      includedRegionCodes: args.countries,
-      includedPrimaryTypes: PRIMARY_TYPES[args.kind],
-      languageCode: "en",
-    }),
-  }, auth)) as { suggestions?: Prediction[] };
+  const data = (await call(
+    `${auth.apiBase}/v1/places:autocomplete`,
+    {
+      method: "POST",
+      // Only the fields we show: keeps the response small.
+      fieldMask:
+        "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat",
+      body: JSON.stringify({
+        input: args.input,
+        sessionToken: args.sessionToken,
+        includedRegionCodes: args.countries,
+        includedPrimaryTypes: PRIMARY_TYPES[args.kind],
+        languageCode: "en",
+      }),
+    },
+    auth,
+  )) as { suggestions?: Prediction[] };
   const out: PlaceSuggestion[] = [];
   for (const s of data.suggestions ?? []) {
     const p = s.placePrediction;
     if (!p?.placeId) continue;
     const main = p.structuredFormat?.mainText?.text ?? p.text?.text ?? "";
     if (!main) continue;
-    out.push({ placeId: p.placeId, main, secondary: p.structuredFormat?.secondaryText?.text ?? "" });
+    out.push({
+      placeId: p.placeId,
+      main,
+      secondary: p.structuredFormat?.secondaryText?.text ?? "",
+    });
   }
   return out.slice(0, 5);
 }
@@ -115,7 +123,35 @@ export function parsePlace(raw: {
   };
 }
 
-export async function fetchPlace(auth: Auth, args: { placeId: string; sessionToken: string }): Promise<ParsedPlace> {
+/** The city Google files a US ZIP under ("75201" → "Dallas"), or null. One Text Search call. */
+export async function fetchZipCity(
+  auth: Auth,
+  args: { zip: string; country: string },
+): Promise<string | null> {
+  const data = (await call(
+    `${auth.apiBase}/v1/places:searchText`,
+    {
+      method: "POST",
+      fieldMask: "places.addressComponents",
+      body: JSON.stringify({
+        textQuery: args.zip,
+        includedType: "postal_code",
+        regionCode: args.country,
+        languageCode: "en",
+      }),
+    },
+    auth,
+  )) as { places?: Parameters<typeof parsePlace>[0][] };
+  const first = data.places?.[0];
+  if (!first) return null;
+  const parsed = parsePlace(first);
+  return parsed.zip.startsWith(args.zip) && parsed.city ? parsed.city.slice(0, 60) : null;
+}
+
+export async function fetchPlace(
+  auth: Auth,
+  args: { placeId: string; sessionToken: string },
+): Promise<ParsedPlace> {
   const url = `${auth.apiBase}/v1/places/${encodeURIComponent(args.placeId)}?sessionToken=${encodeURIComponent(args.sessionToken)}`;
   // Essentials fields only: id, addressComponents, location.
   const data = await call(url, { method: "GET", fieldMask: "id,addressComponents,location" }, auth);

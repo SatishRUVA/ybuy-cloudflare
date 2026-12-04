@@ -7,8 +7,8 @@ import { seed } from "./demo/seed.mjs";
 
 const PORT = 3100;
 const MOCK_PORT = 55321;
-const APP = `http://127.0.0.1:${PORT}`;
-const MOCK = `http://127.0.0.1:${MOCK_PORT}`;
+const APP = `http://localhost:${PORT}`;
+const MOCK = `http://localhost:${MOCK_PORT}`;
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const children = [];
 

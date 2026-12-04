@@ -87,14 +87,20 @@ export async function requestListingDraft(opts: {
     });
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
-    throw new AiDraftError(name === "TimeoutError" || name === "AbortError" ? "timeout" : "failed");
+    const reason = name === "TimeoutError" || name === "AbortError" ? "timeout" : "network";
+    console.warn("[ai-draft] provider transport failed", { reason });
+    throw new AiDraftError(reason === "timeout" ? "timeout" : "failed");
   }
-  if (!res.ok) throw new AiDraftError("failed");
+  if (!res.ok) {
+    console.warn("[ai-draft] provider returned non-2xx", { status: res.status });
+    throw new AiDraftError("failed");
+  }
   let content: unknown;
   try {
     const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
     content = body.choices?.[0]?.message?.content;
   } catch {
+    console.warn("[ai-draft] provider returned invalid JSON");
     throw new AiDraftError("failed");
   }
   return parseDraft(content);

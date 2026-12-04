@@ -1,24 +1,30 @@
 "use client";
 
-import { MapPin, Truck } from "lucide-react";
+import { CircleCheck, LockKeyhole, MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import type { DateRange, Handoff, Quote, QuoteErrorBody, QuoteRequest } from "@/lib/quote/schema";
+import type {
+  DateRange,
+  DiscountTier,
+  Handoff,
+  Quote,
+  QuoteErrorBody,
+  QuoteRequest,
+} from "@/lib/quote/schema";
 import { useAvailability } from "@/lib/queries/use-availability";
 import { useQuote } from "@/lib/queries/use-quote";
-import { formatCents, formatDailyRate, formatMoney } from "@/lib/search/format";
-import { formatRange, formatRentalSpan } from "./format-range";
+import { formatBps, formatCents, formatMoney } from "@/lib/search/format";
+import { cn } from "@/lib/utils/cn";
+import { formatRange } from "./format-range";
 
 export type BookingCardProps = {
   listingId: string;
@@ -27,7 +33,11 @@ export type BookingCardProps = {
   pickupArea: string;
   deliveryEnabled: boolean;
   tripFeeCents: number | null;
-  holdAmountCents: number;
+  /** Owner's published tiers, used only for the top badge (never to compute money). */
+  discountTiers: DiscountTier[];
+  ratingAverage?: number | null;
+  ratingCount?: number;
+  ownerName?: string;
   /** Booked or owner-blocked days (server). */
   blockedRanges: DateRange[];
   /** Longest rental in days (config). */
@@ -51,48 +61,74 @@ function parseQuantity(text: string): number | null {
   return n >= 1 ? n : null;
 }
 
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const ticketDate = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+/** "Wed, Mar 10" / "Add date". */
+const dateLabel = (iso: string) => (iso ? ticketDate.format(asDate(iso)) : "Add date");
+
+const daysLabel = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
+
+/** Best published tier, used only as a badge; the quote decides the applied discount. */
+function bestDiscount(tiers: DiscountTier[]): DiscountTier | null {
+  return tiers.reduce<DiscountTier | null>(
+    (best, tier) => (!best || tier.percentOffBps > best.percentOffBps ? tier : best),
+    null,
+  );
+}
+
+/** Hours are config; only the wording is local. */
+function holdTiming(hours: number): string {
+  if (hours % 24 === 0) {
+    const days = hours / 24;
+    return days === 1 ? "a day" : `${days} days`;
+  }
+  return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+}
+
 function signedAmount(line: Quote["lines"][number]): string {
   if (line.amountCents < 0) return `−${formatCents(-line.amountCents)}`;
   return line.isFromPrice ? `from ${formatCents(line.amountCents)}` : formatCents(line.amountCents);
 }
 
-function QuoteBreakdown({ quote }: { quote: Quote }) {
+/** Collapsed by default: the total is the headline, line items are one tap away. */
+function QuoteDetails({ quote }: { quote: Quote }) {
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-label-md text-foreground" data-testid="rental-span">
-        {formatRentalSpan(quote.startDate, quote.endDate, quote.days)}
-      </p>
-      <dl className="flex flex-col gap-2">
+    <details className="border-t border-border pt-2" data-testid="quote-details">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3">
+        <span className="text-title-md text-foreground" data-testid="rental-span">
+          Total for {daysLabel(quote.days)}
+        </span>
+        <span className="text-price-lg text-foreground tabular-nums" data-testid="quote-total">
+          {formatCents(quote.total.amountCents)}
+        </span>
+      </summary>
+      <dl className="mt-2 flex flex-col gap-1">
         {quote.lines.map((line) => (
-          <div key={line.kind} className="flex items-start justify-between gap-3">
-            <dt className="flex flex-col">
-              <span className="text-body-md text-foreground">{line.label}</span>
-              {line.detail ? (
-                <span className="text-label-sm text-muted-foreground">{line.detail}</span>
-              ) : null}
-            </dt>
+          <div key={line.kind} className="flex items-baseline justify-between gap-3">
+            <dt className="text-body-md text-muted-foreground">{line.label}</dt>
             <dd
-              className={
-                line.amountCents < 0
-                  ? "text-body-md text-success tabular-nums"
-                  : "text-body-md text-foreground tabular-nums"
-              }
+              className={cn(
+                "text-body-md tabular-nums",
+                line.amountCents < 0 ? "text-success" : "text-foreground",
+              )}
             >
               {signedAmount(line)}
             </dd>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-          <dt className="text-title-md text-foreground">{quote.total.label}</dt>
-          <dd className="text-price-lg text-foreground tabular-nums" data-testid="quote-total">
-            {formatCents(quote.total.amountCents)}
-          </dd>
-        </div>
       </dl>
-      <p className="text-label-md text-muted-foreground">
-        Final price is confirmed on the next page.
-      </p>
-    </div>
+    </details>
   );
 }
 
@@ -113,9 +149,7 @@ function Rejection({ error }: { error: QuoteErrorBody }) {
     );
   }
   if (error.error === "sold_out") {
-    return (
-      <Banner tone="warning" title="Sold out for these dates" description="Try other dates." />
-    );
+    return <Banner tone="warning" title="Sold out for these dates" description="Try other dates." />;
   }
   if (error.error === "listing_not_found") {
     return <Banner tone="error" title="This listing is no longer available" />;
@@ -123,11 +157,13 @@ function Rejection({ error }: { error: QuoteErrorBody }) {
   return null;
 }
 
-/** Booking card (screen 03). All prices come from POST /api/quote; this component only formats. */
+/** Booking ticket (screen 03). Every amount and policy fact comes from POST /api/quote. */
 export function BookingCard(props: BookingCardProps) {
   const { listingId, dailyRateCents, totalUnits, pickupArea, deliveryEnabled, tripFeeCents } =
     props;
   const headingId = useId();
+  const pickupRef = useRef<HTMLButtonElement>(null);
+  const deliveryRef = useRef<HTMLButtonElement>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [quantityText, setQuantityText] = useState("1");
@@ -135,7 +171,6 @@ export function BookingCard(props: BookingCardProps) {
 
   const quantity = parseQuantity(useDebounced(quantityText, 300));
   const availability = useAvailability(listingId, quantity);
-  const quantityInvalid = parseQuantity(quantityText) === null;
   const request: QuoteRequest | null =
     startDate && endDate && quantity !== null
       ? { listingId, startDate, endDate, quantity, handoff }
@@ -150,14 +185,25 @@ export function BookingCard(props: BookingCardProps) {
   const canBook = settled && quote !== null;
 
   const dateError = rejection?.error === "invalid_dates" ? rejection.message : undefined;
-  const quantityError = quantityInvalid
-    ? "Enter a whole number of at least 1."
-    : rejection?.error === "insufficient_quantity" || rejection?.error === "invalid_request"
+  const quantityError =
+    rejection?.error === "insufficient_quantity" || rejection?.error === "invalid_request"
       ? rejection.message
       : undefined;
-  // The quote holds for the units booked; before dates are picked we know one unit's hold.
-  const holdCents = quote?.hold.amountCents ?? props.holdAmountCents;
-  const holdSuffix = quote || totalUnits === 1 ? "" : " per unit";
+  const maxUnits = Math.max(
+    1,
+    Math.min(totalUnits, quote?.unitsAvailable ?? rejection?.unitsAvailable ?? totalUnits),
+  );
+  const enteredUnits = parseQuantity(quantityText) ?? 1;
+
+  function changeQuantity(text: string) {
+    if (text === "") {
+      setQuantityText("");
+      return;
+    }
+    const n = parseQuantity(text);
+    if (n === null) return;
+    setQuantityText(String(Math.min(n, maxUnits)));
+  }
 
   const bookHref = request
     ? `/book/${listingId}/review?${new URLSearchParams({
@@ -168,11 +214,15 @@ export function BookingCard(props: BookingCardProps) {
       })}`
     : "";
 
+  const discount = bestDiscount(props.discountTiers);
+  const ratingLine =
+    props.ratingCount && props.ratingAverage != null
+      ? `★ ${props.ratingAverage.toFixed(1)} · ${props.ratingCount} ${props.ratingCount === 1 ? "rental" : "rentals"}${props.ownerName ? ` · ${props.ownerName}` : ""}`
+      : (props.ownerName ?? "New listing");
+
   let estimate: React.ReactNode;
   if (request === null) {
-    estimate = (
-      <p className="text-body-md text-muted-foreground">Add your dates to see the total.</p>
-    );
+    estimate = <p className="text-body-md text-muted-foreground">Pick your dates to see the total.</p>;
   } else if (q.isError) {
     estimate = (
       <ErrorState
@@ -193,25 +243,63 @@ export function BookingCard(props: BookingCardProps) {
       </div>
     );
   } else if (quote) {
-    estimate = <QuoteBreakdown quote={quote} />;
+    estimate = <QuoteDetails quote={quote} />;
   } else if (rejection) {
     estimate = <Rejection error={rejection} />;
   }
 
+  const dateTrigger = (
+    <button
+      type="button"
+      className="grid min-h-12 w-full grid-cols-2 overflow-hidden rounded-md border border-border text-left hover:bg-surface-low"
+    >
+      <span className="flex flex-col gap-0.5 px-3 py-1.5">
+        <span className="text-label-sm text-muted-foreground">Pickup</span>
+        <span className="text-title-md text-foreground tabular-nums" data-testid="date-range-value">
+          {dateLabel(startDate)}
+        </span>
+      </span>
+      <span className="flex flex-col gap-0.5 border-l border-border px-3 py-1.5">
+        <span className="text-label-sm text-muted-foreground">Return</span>
+        <span className="text-title-md text-foreground tabular-nums">{dateLabel(endDate)}</span>
+      </span>
+    </button>
+  );
+
+  const ctaLabel =
+    quote && canBook ? `Book for ${formatCents(quote.total.amountCents)}` : "Add dates to see total";
+
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 shadow-raised"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-raised"
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="text-title-lg text-foreground">
-          Book this item
-        </h2>
-        <p className="text-price-md text-foreground">{formatDailyRate(dailyRateCents)}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 id={headingId} className="sr-only">
+            Book this item
+          </h2>
+          <p className="flex items-baseline gap-1 text-price-lg text-foreground">
+            {formatMoney(dailyRateCents)}
+            <span className="text-label-md text-muted-foreground">/ day</span>
+          </p>
+          <p className="text-label-sm text-muted-foreground">{ratingLine}</p>
+        </div>
+        {discount ? (
+          <span
+            className="shrink-0 rounded-full bg-success-container px-2 py-0.5 text-label-sm text-success"
+            data-testid="discount-badge"
+          >
+            {formatBps(discount.percentOffBps)} off {discount.minDays}+ days
+          </span>
+        ) : null}
       </div>
 
       {props.availableFrom ? (
-        <p className="rounded-md bg-surface-low px-3 py-2 text-body-md text-foreground" data-testid="available-from">
+        <p
+          className="rounded-md bg-surface-low px-2 py-1.5 text-label-md text-foreground"
+          data-testid="available-from"
+        >
           Available from{" "}
           {new Date(`${props.availableFrom}T00:00:00Z`).toLocaleDateString("en-US", {
             month: "short",
@@ -222,10 +310,12 @@ export function BookingCard(props: BookingCardProps) {
         </p>
       ) : null}
 
-      <FormField label="Dates" required error={dateError}>
+      {/* A button trigger can't take aria-required; the disabled CTA conveys the requirement. */}
+      <FormField label="Rental dates" error={dateError}>
         {(control) => (
           <DateRangePicker
             {...control}
+            trigger={dateTrigger}
             start={startDate}
             end={endDate}
             blockedRanges={availability.data ?? props.blockedRanges}
@@ -241,99 +331,144 @@ export function BookingCard(props: BookingCardProps) {
         )}
       </FormField>
 
-      <FormField
-        label="Quantity"
-        hint={totalUnits === 1 ? "This listing has one unit." : `${totalUnits} units listed`}
-        error={quantityError}
-      >
-        {(control) =>
-          totalUnits === 1 ? (
-            <Input
-              {...control}
-              value="1"
-              readOnly
-              aria-readonly="true"
-              className="bg-surface-low text-muted-foreground"
-            />
-          ) : (
-            <NumberInput
-              {...control}
-              maxLength={3}
-              value={quantityText}
-              onValueChange={setQuantityText}
-            />
-          )
-        }
-      </FormField>
-
-      <div className="flex flex-col gap-2">
-        <p id={`${headingId}-handoff`} className="text-label-md text-foreground">
-          Handoff
-        </p>
-        <RadioCardGroup
-          value={handoff}
-          onValueChange={(v) => setHandoff(v as Handoff)}
-          aria-labelledby={`${headingId}-handoff`}
-          className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+      {totalUnits > 1 ? (
+        <FormField
+          label="Quantity"
+          hint={
+            quote || rejection
+              ? `${maxUnits} available on these dates`
+              : `${totalUnits} units listed`
+          }
+          error={quantityError}
         >
-          <RadioCard
-            value="pickup"
-            icon={<MapPin />}
-            title="Pickup"
-            description={`Free · ${pickupArea}`}
-          />
-          <RadioCard
-            value="delivery"
-            icon={<Truck />}
-            title="Delivery"
-            description={
-              deliveryEnabled && tripFeeCents !== null
-                ? `From ${formatMoney(tripFeeCents)}`
-                : undefined
-            }
-            disabled={!deliveryEnabled}
-            unavailableLabel="Not offered by this owner"
-          />
-        </RadioCardGroup>
-      </div>
+          {(control) => (
+            <div className="inline-flex items-center rounded-full border border-border">
+              <button
+                type="button"
+                aria-label="One fewer"
+                disabled={enteredUnits <= 1}
+                onClick={() => setQuantityText(String(Math.max(1, enteredUnits - 1)))}
+                className="flex size-8 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
+              >
+                −
+              </button>
+              <NumberInput
+                {...control}
+                maxLength={3}
+                value={quantityText}
+                onValueChange={changeQuantity}
+                className="min-h-8 w-10 border-0 bg-transparent text-center shadow-none"
+              />
+              <button
+                type="button"
+                aria-label="One more"
+                disabled={enteredUnits >= maxUnits}
+                onClick={() => setQuantityText(String(Math.min(maxUnits, enteredUnits + 1)))}
+                className="flex size-8 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </FormField>
+      ) : null}
 
-      <div aria-live="polite" aria-busy={updating} className="flex flex-col gap-2">
+      {deliveryEnabled ? (
+        <div className="flex flex-col gap-1">
+          <p id={`${headingId}-handoff`} className="text-label-md text-foreground">
+            How you get it
+          </p>
+          <div
+            role="radiogroup"
+            aria-labelledby={`${headingId}-handoff`}
+            className="grid grid-cols-2 gap-1 rounded-md bg-surface-low p-1"
+          >
+            {(
+              [
+                { value: "pickup", title: "Pickup", detail: `Free · ${pickupArea}` },
+                {
+                  value: "delivery",
+                  title: "Delivery",
+                  detail:
+                    tripFeeCents !== null
+                      ? `From ${formatMoney(tripFeeCents)} · drop-off and pickup`
+                      : "Drop-off and pickup",
+                },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                ref={option.value === "pickup" ? pickupRef : deliveryRef}
+                type="button"
+                role="radio"
+                aria-checked={handoff === option.value}
+                tabIndex={handoff === option.value ? 0 : -1}
+                onClick={() => setHandoff(option.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                  event.preventDefault();
+                  const next: Handoff = option.value === "pickup" ? "delivery" : "pickup";
+                  setHandoff(next);
+                  (next === "pickup" ? pickupRef : deliveryRef).current?.focus();
+                }}
+                className={cn(
+                  "rounded-md px-2 py-1 text-left",
+                  handoff === option.value && "bg-card shadow-segment",
+                )}
+              >
+                <span className="block text-title-md text-foreground">{option.title}</span>
+                <span className="block text-label-sm text-muted-foreground">{option.detail}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="flex items-start gap-2 text-label-md text-muted-foreground">
+          <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>
+            <span className="text-title-md text-foreground">Pickup {/^near\b/i.test(pickupArea ?? "") ? `n${String(pickupArea).slice(1)}` : `near ${pickupArea}`}</span> · free ·
+            you choose a time next
+          </span>
+        </p>
+      )}
+
+      <div aria-live="polite" aria-busy={updating} className="flex flex-col gap-1">
         <h3 className="sr-only">Estimate</h3>
         {estimate}
         {updating && outcome ? <Spinner label="Updating estimate" className="self-end" /> : null}
       </div>
 
-      <p className="text-label-md text-muted-foreground">
-        A refundable {formatCents(holdCents)}
-        {holdSuffix} hold is placed on your card and released after return.
-      </p>
+      {quote ? (
+        <ul className="flex flex-col gap-1 text-label-sm text-muted-foreground">
+          <li className="flex items-start gap-2">
+            <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>Free cancellation until {shortDate.format(asDate(quote.policy.freeCancellationBy))}</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>
+              A {formatCents(quote.hold.amountCents)} security hold is placed{" "}
+              {holdTiming(quote.policy.holdLeadHours)} before pickup and released after return. It
+              isn&apos;t a charge.
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>You won&apos;t be charged until you confirm on the secure checkout page.</span>
+          </li>
+        </ul>
+      ) : null}
 
       <StickyActionBar label="Booking actions">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col lg:hidden">
-            {quote && canBook ? (
-              <>
-                <span className="text-price-lg text-foreground tabular-nums">
-                  {formatCents(quote.total.amountCents)}
-                </span>
-                <span className="text-label-sm text-muted-foreground">Estimated total</span>
-              </>
-            ) : (
-              <span className="text-price-lg text-foreground">
-                {formatDailyRate(dailyRateCents)}
-              </span>
-            )}
-          </div>
-          {canBook ? (
-            <Button asChild size="lg" className="lg:w-full">
-              <Link href={bookHref}>Book instantly</Link>
-            </Button>
-          ) : (
-            <Button size="lg" disabled className="lg:w-full">
-              Book instantly
-            </Button>
-          )}
-        </div>
+        {canBook ? (
+          <Button asChild size="md" className="w-full">
+            <Link href={bookHref}>{ctaLabel}</Link>
+          </Button>
+        ) : (
+          <Button size="md" disabled className="w-full">
+            {ctaLabel}
+          </Button>
+        )}
       </StickyActionBar>
     </section>
   );

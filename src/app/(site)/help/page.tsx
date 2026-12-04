@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm } from "@/components/help/contact-form";
+import { DisputeFlow } from "@/components/help/dispute-flow";
 import { PageContainer } from "@/components/layout/page-container";
 import { FAQ } from "@/lib/help/faq";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -18,6 +19,10 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const user = db ? (await db.auth.getUser()).data.user : null;
   const { data: supportEmail } = db ? await db.rpc("get_support_email") : { data: null };
   const bookingId = sp.booking && /^[0-9a-f-]{36}$/i.test(sp.booking) ? sp.booking : undefined;
+  const { data: booking } = user && bookingId && db
+    ? await db.from("bookings").select("public_code").eq("id", bookingId).maybeSingle()
+    : { data: null };
+  const bookingCode = typeof booking?.public_code === "string" ? booking.public_code : null;
   return (
     <PageContainer className="flex flex-col gap-10 py-8">
       <header>
@@ -30,6 +35,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             {s.title}
           </Link>
         ))}
+        <Link href="#dispute" className="rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
+          My cases
+        </Link>
         <Link href="#contact" className="rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
           Contact us
         </Link>
@@ -49,6 +57,12 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           </div>
         </section>
       ))}
+      <section id="dispute" aria-labelledby="dispute-h" className="flex scroll-mt-24 flex-col gap-4">
+        <h2 id="dispute-h" className="text-title-lg text-foreground">
+          Booking problems and disputes
+        </h2>
+        <DisputeFlow bookingId={bookingId} bookingCode={bookingCode} signedIn={Boolean(user)} />
+      </section>
       <section id="contact" aria-labelledby="contact-h" className="flex scroll-mt-24 flex-col gap-3">
         <h2 id="contact-h" className="text-title-lg text-foreground">
           {bookingId ? "Report a problem" : "Contact us"}

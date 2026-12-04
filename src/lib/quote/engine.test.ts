@@ -39,6 +39,8 @@ function inputs(overrides: Partial<QuoteInputs> = {}, config: Partial<QuoteInput
       damageWaiverDeductibleCents: 5000,
       protectionCoverageCents: 15000,
       bookingHoldMinutes: 15,
+      cancelFullRefundHours: 48,
+      holdLeadHours: 24,
       ...config,
     },
   } satisfies QuoteInputs;
@@ -170,6 +172,7 @@ describe("extras: every combination", () => {
       roundTripDiscountBps: 1000,
     });
     expect(q.holdMinutes).toBe(15);
+    expect(q.policy).toEqual({ freeCancellationBy: "2027-03-08", holdLeadHours: 24 });
   });
 
   it("protection is priced on the rental after the multi-day discount", () => {

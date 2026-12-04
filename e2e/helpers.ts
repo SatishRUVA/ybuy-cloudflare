@@ -89,6 +89,28 @@ export async function signInWithEmailCode(
   await page.waitForURL((u) => !u.pathname.startsWith("/sign-in") && !u.pathname.startsWith("/auth"));
 }
 
+/** Full staff sign-in: seeded email code, then TOTP enrolment or reuse. */
+export async function signInStaff(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  portal: "admin" | "control" = "admin",
+) {
+  const label = portal === "control" ? "Super Admin" : "Admin";
+  await page.goto(portal === "control" ? "/control/sign-in" : "/admin/sign-in");
+  await page.getByLabel(`${label} email`).fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  const mail = await lastEmail(request, email);
+  await page.getByLabel("Email code").fill(mail.token);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const otp = page.getByLabel("Authenticator code");
+  await expect(otp).toBeVisible();
+  // The mock accepts any six digits, including during first-time enrolment.
+  await otp.fill("123456");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL((u) => u.pathname.startsWith(portal === "control" ? "/control" : "/admin"));
+}
+
 /** A solid-colour PNG of the given size (for upload tests), built without extra dependencies. */
 export function solidPng(width: number, height: number): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => {

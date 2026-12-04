@@ -5,6 +5,12 @@ import { pathToFileURL } from "node:url";
 const MOCK = `http://127.0.0.1:${process.env.MOCK_SUPABASE_PORT ?? 55321}`;
 export const DEMO_RENTER = { email: "renter@demo.test", name: "Riley Renter" };
 export const DEMO_OWNER = { email: "owner@demo.test", name: "Olivia Owner" };
+export const DEMO_ADMIN = { email: "admin@demo.test", name: "Avery Admin", staffRole: "admin" };
+export const DEMO_SUPER_ADMIN = {
+  email: "superadmin@demo.test",
+  name: "Sam Super Admin",
+  staffRole: "super_admin",
+};
 
 const lid = (n) => `5eed0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const uid = (n) => `70000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -27,6 +33,17 @@ export async function seed() {
     ...DEMO_OWNER,
     onboarded: true,
     owner: true,
+  });
+  // Staff are separate from customer accounts and skip customer onboarding.
+  const { id: adminId } = await post("/__mock/seed-user", {
+    ...DEMO_ADMIN,
+    refundLimitCents: 5000,
+    refundDailyLimitCents: 20000,
+  });
+  const { id: superId } = await post("/__mock/seed-user", {
+    ...DEMO_SUPER_ADMIN,
+    refundLimitCents: 100000,
+    refundDailyLimitCents: 500000,
   });
 
   // Owner: listings in several states (the search catalog's listings stay bookable by the renter).
@@ -225,7 +242,44 @@ export async function seed() {
       { type: "auction_outbid", label: "Auction updates", description: "Outbid and won.", critical: false, inApp: true, email: false },
     ],
   });
-  return { renterId, ownerId, auctionId };
+  // Phase 13: staff portals. One support ticket, one open dispute and one approval make every
+  // module show real work instead of empty states. Codes are snapshot data, never renumbered.
+  await post("/__mock/portal", {
+    tickets: [
+      {
+        id: "ticket-1", publicCode: "SP-7K4Q2M", subject: "Where is my pickup address?",
+        customer: "Riley R.", customerId: renterId, emailMasked: "r***@demo.test",
+        status: "open", priority: "normal", tags: ["Handoff"], assignee: null,
+        message: "I cannot see the pickup address on my booking.", waitingSince: at(-90),
+      },
+      {
+        id: "ticket-2", publicCode: "SP-8N5T1P", subject: "Refund still pending",
+        customer: "Olivia O.", customerId: ownerId, emailMasked: "o***@demo.test",
+        status: "overdue", priority: "high", tags: ["Money"], assignee: adminId,
+        message: "The refund has not arrived after five business days.", waitingSince: at(-3000),
+      },
+    ],
+    disputes: [
+      {
+        id: "dispute-1", publicCode: "DP-3M9X2A", bookingId: uid(1), bookingCode: "BK-7K4Q2M",
+        listingTitle: "Folding tables", subject: "Item not as described", stage: "open",
+        openedBy: renterId, openedByName: "Riley R.", requestedCents: 5000,
+        message: "One of the tables was missing a leg when I picked it up.",
+      },
+    ],
+    rewards: [
+      { userId: renterId, name: "Riley R.", emailMasked: "r***@demo.test", points: 750, referrals: 2 },
+      { userId: ownerId, name: "Olivia O.", emailMasked: "o***@demo.test", points: 1250, referrals: 3 },
+    ],
+    approvals: [
+      {
+        id: "approval-1", kind: "refund", status: "pending", amountCents: 15000,
+        entityId: uid(1), reason: "Refund above the admin limit.", createdAt: at(-45),
+      },
+    ],
+    config: { pointsPerDollar: 1, centPerPoint: 1, serviceFeeBps: 1200 },
+  });
+  return { renterId, ownerId, auctionId, adminId, superId };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

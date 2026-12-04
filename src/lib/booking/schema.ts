@@ -44,6 +44,7 @@ export type BookingStatus = z.infer<typeof BookingStatusSchema>;
 
 export const CreatedBookingSchema = z.object({
   id: z.uuid(),
+  publicCode: z.string().nullable().optional(),
   status: BookingStatusSchema,
   expiresAt: z.string(),
 });

@@ -50,6 +50,8 @@ const inputs = (o: Partial<QuoteInputs> = {}): QuoteInputs => ({
     damageWaiverDeductibleCents: 5000,
     protectionCoverageCents: 15000,
     bookingHoldMinutes: 15,
+    cancelFullRefundHours: 48,
+    holdLeadHours: 24,
   },
   ...o,
 });

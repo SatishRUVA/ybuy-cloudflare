@@ -62,6 +62,8 @@ const quoteInputs = {
     damageWaiverDeductibleCents: 5000,
     protectionCoverageCents: 15000,
     bookingHoldMinutes: 35,
+    cancelFullRefundHours: 48,
+    holdLeadHours: 24,
   },
 };
 
