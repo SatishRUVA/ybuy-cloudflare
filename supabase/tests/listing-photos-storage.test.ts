@@ -115,6 +115,19 @@ describe("listing-photos bucket policies", () => {
     await insert(`${DRAFT}/p2/w640.webp`);
   });
 
+  it("accepts JPEG MIME uploads in the bucket and the owner's .webp variant folder", async () => {
+    // MIME validation lives in Storage's API, not in storage.objects' RLS.
+    const { rows } = await db.query<{ accepted: boolean }>(
+      `select 'image/jpeg' = any(allowed_mime_types) as accepted
+       from storage.buckets where id = 'listing-photos'`,
+    );
+    expect(rows[0]?.accepted).toBe(true);
+    await as("authenticated", OWNER);
+    const name = `${OWNER}/${DRAFT}/jpeg/w640.webp`;
+    await insert(name);
+    expect(await visible()).toContain(name);
+  });
+
   it("refuses uploads into someone else's listing, unknown folders and anonymous uploads", async () => {
     await as("authenticated", OWNER);
     await expect(insert(`${THEIRS}/p2/w640.webp`)).rejects.toThrow(/row-level security/);

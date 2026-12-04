@@ -76,8 +76,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     for (const path of parsed.data.paths) {
       const { data: blob, error } = await db.storage.from("listing-photos").download(`${path}/w${VARIANT}.webp`);
       if (error || !blob) throw new AiDraftError("failed");
+      if (blob.type !== "image/webp" && blob.type !== "image/jpeg") throw new AiDraftError("failed");
       const bytes = Buffer.from(await blob.arrayBuffer()).toString("base64");
-      images.push(`data:image/webp;base64,${bytes}`);
+      images.push(`data:${blob.type};base64,${bytes}`);
     }
     stage = "provider";
     const { data: cats } = await db.from("categories").select("id, name").eq("is_active", true);

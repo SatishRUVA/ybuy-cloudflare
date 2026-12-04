@@ -9,19 +9,12 @@ import { StepShell, type StepProps } from "@/components/owner/step-shell";
 import { Card, CardTitle, ErrorText, Field, Hint, ghostButton } from "@/components/owner/wizard-ui";
 import { carryText, requestAiDraft, takeCarriedText } from "@/components/owner/wizard-client";
 import { IMAGE_VARIANT_WIDTHS } from "@/lib/images/variants";
-import { ImagePrepError, prepareListingPhoto, type ImageProblem } from "@/lib/images/compress";
+import { ImagePrepError, prepareListingPhoto } from "@/lib/images/compress";
+import { listingUploadErrorMessage } from "@/lib/images/listing-upload-error";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
 import { cn } from "@/lib/utils/cn";
 
 type Item = { path: string; url: string | null };
-
-const PROBLEMS: Record<ImageProblem | "upload", string> = {
-  type: "Use a JPG, PNG or WebP photo.",
-  too_large: "That photo is too big even after compressing. Try a smaller one.",
-  too_small: "That photo is too small.",
-  unreadable: "We couldn't read that photo. Try another one.",
-  upload: "The upload didn't finish. Check your connection and try again.",
-};
 
 const TITLE_MAX = 100;
 const DESCRIPTION_MAX = 4000;
@@ -42,7 +35,7 @@ function typesText(types: string[]): string {
 }
 
 /**
- * Step 1: photos are compressed to WebP variants in the browser, uploaded, then committed. Once a
+ * Step 1: photos are compressed to WebP variants (JPEG fallback) in the browser, uploaded, then committed. Once a
  * photo is up, the server drafts a title and description from them (AI); the owner edits freely,
  * can ask for another draft, or type everything themselves if the draft fails.
  */
@@ -111,7 +104,7 @@ export function StepPhotos({ data, config, error, saving, save }: StepProps) {
               cacheControl: "31536000",
               upsert: false,
             });
-          if (upErr) throw new Error("upload");
+          if (upErr) throw upErr;
         }
         added.push({ path: key, url: preview });
       }
@@ -120,7 +113,7 @@ export function StepPhotos({ data, config, error, saving, save }: StepProps) {
       if (added.length > 0 && !edited.current) void draft([...items, ...added].map((i) => i.path));
       if (files.length > room) setProblem(`You can add up to ${limits.max} photos.`);
     } catch (err) {
-      setProblem(PROBLEMS[err instanceof ImagePrepError ? err.problem : "upload"]);
+      setProblem(listingUploadErrorMessage(err));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
