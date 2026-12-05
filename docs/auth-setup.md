@@ -125,6 +125,10 @@ Locally put it in `.env.local` (git-ignored).
    <p>Or enter this code: <strong>{{ .Token }}</strong></p>
    <p>This link and code work once and expire in 1 hour. If you didn't ask for this, ignore this email.</p>
    ```
+   Staff can use Google (when enabled), the emailed code, or the link, then must complete
+   authenticator verification. The Google account must belong to an active staff member. The
+   default Supabase link uses PKCE and must be opened in the browser that requested it; the
+   token-hash template above also supports links opened in another browser.
    **Change Email Address**:
    ```html
    <h2>Confirm your email for YBuy</h2>

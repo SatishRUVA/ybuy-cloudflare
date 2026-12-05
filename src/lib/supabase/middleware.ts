@@ -64,7 +64,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   }
 
   // A signed-in staff member with a fresh AAL2 session does not need the sign-in screen.
-  if (isStaffAuthPage(pathname)) {
+  if (isStaffAuthPage(pathname) && request.nextUrl.searchParams.get("flow") !== "staff") {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (aal?.currentLevel === "aal2") {
       const home = pathname.startsWith("/control") ? "/control" : "/admin";
