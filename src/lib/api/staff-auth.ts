@@ -22,6 +22,14 @@ export type StaffSessionResult =
 
 type StaffMe = Omit<StaffSession, "email">;
 
+function staffRedirectUrl(portal: "admin" | "control", next: string | null | undefined): string {
+  const redirectTo = new URL(`/${portal}/sign-in`, window.location.origin);
+  redirectTo.searchParams.set("flow", "staff");
+  const safe = safeNextPath(next, "");
+  if (safe) redirectTo.searchParams.set("next", safe);
+  return redirectTo.toString();
+}
+
 function message(err: unknown): string {
   return err instanceof Error ? err.message : "The staff action could not be completed.";
 }
@@ -60,15 +68,24 @@ export async function readStaffSession(supabase: SupabaseClient): Promise<StaffS
 export async function sendStaffEmailCode(
   supabase: SupabaseClient,
   email: string,
-  next?: string | null,
+  next: string | null | undefined,
+  portal: "admin" | "control",
 ) {
-  const redirectTo = new URL("/admin/sign-in", window.location.origin);
-  redirectTo.searchParams.set("flow", "staff");
-  const safe = safeNextPath(next, "");
-  if (safe) redirectTo.searchParams.set("next", safe);
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: false, emailRedirectTo: redirectTo.toString() },
+    options: { shouldCreateUser: false, emailRedirectTo: staffRedirectUrl(portal, next) },
+  });
+  if (error) throw error;
+}
+
+export async function signInStaffWithGoogle(
+  supabase: SupabaseClient,
+  portal: "admin" | "control",
+  next: string | null | undefined,
+) {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: staffRedirectUrl(portal, next) },
   });
   if (error) throw error;
 }
