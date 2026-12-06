@@ -10,7 +10,17 @@ beforeEach(() => {
   mocks.verify.mockReset().mockResolvedValue(undefined);
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+it("shows test instructions only on the allowlisted dev phone step", () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://pchowdsutookdorsprec.supabase.co");
+  const { unmount } = render(<PhoneVerification rewards={rewards} />);
+  expect(screen.getByText(/Test mode: use 555-555-0100, code 000000/)).toBeInTheDocument();
+  unmount();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xwmnfnhnnxxaarbfkqrp.supabase.co");
+  render(<PhoneVerification rewards={rewards} />);
+  expect(screen.queryByText(/Test mode:/)).not.toBeInTheDocument();
+});
 
 it("gets skip confirmation amounts from configuration and keeps Add phone available", () => {
   const skip = vi.fn();

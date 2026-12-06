@@ -18,6 +18,25 @@ async function ledgerCount(user = RENTER) {
   return t.one<number>("select count(*)::int as r from public.reward_ledger where user_id = $1 and reason = 'signup_verified'", [user]);
 }
 
+it("accepts dev test phones only with the dev Vault marker, never awarding or reserving credit", async () => {
+  await t.fails("update auth.users set phone_change = '15555550100' where id = $1", /valid US/, [RENTER]);
+  await t.db.exec("insert into vault.decrypted_secrets values ('sms_test_otp_project_ref', 'xwmnfnhnnxxaarbfkqrp')");
+  await t.fails("update auth.users set phone_change = '15555550100' where id = $1", /valid US/, [RENTER]);
+  await t.db.exec("update vault.decrypted_secrets set decrypted_secret = 'pchowdsutookdorsprec' where name = 'sms_test_otp_project_ref'");
+  for (const phone of ["15555550100", "15555550101", "15555550102"]) {
+    await confirm(RENTER, phone);
+    expect(await t.one("select phone as r from public.profiles where id = $1", [RENTER])).toBe(`+${phone}`);
+    await t.db.query("select public.grant_verified_signup($1)", [RENTER]);
+    expect(await ledgerCount()).toBe(0);
+  }
+  expect(await t.one("select count(*)::int as r from public.reward_phone_claims")).toBe(0);
+  await t.fails("update auth.users set phone_change = '+15555550102' where id = $1", /This number is already on another account/, [OTHER]);
+  await t.fails("update auth.users set phone_change = '15555550103' where id = $1", /valid US/, [OTHER]);
+  await t.db.exec("update public.feature_flags set enabled = false where key = 'rewards_enabled'");
+  await t.db.exec("update public.feature_flags set enabled = true where key = 'rewards_enabled'");
+  expect(await ledgerCount()).toBe(0);
+});
+
 it("awards configured rental-credit points once, atomically, only after both confirmations", async () => {
   await t.db.exec("update public.platform_config set reward_signup_points = 725, value_of_100_points_cents = 200");
   await t.db.query("update auth.users set email_confirmed_at = null where id = $1", [RENTER]);
