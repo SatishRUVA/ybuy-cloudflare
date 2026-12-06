@@ -912,7 +912,7 @@ function deliverySlots({ target, start_date, end_date }) {
       if (!state.slotIds.has(key)) state.slotIds.set(key, randomUUID());
       const id = state.slotIds.get(key);
       const taken = state.bookings.some((b) => b.slots.includes(id));
-      return { id, date, windowStart, windowEnd, full: w === d || taken };
+      return { id, date, windowStart, windowEnd, timezone: l.timezone ?? "America/Chicago", full: w === d || taken };
     }),
   );
 }

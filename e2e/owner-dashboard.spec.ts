@@ -74,7 +74,7 @@ test("bookings show the renter as first name and last initial", async ({ page, r
     ownerBookings: [
       ownerBooking({
         handoff: "delivery",
-        windows: [{ leg: "drop_off", date: "2099-03-10", start: "09:00", end: "12:00" }],
+        windows: [{ leg: "drop_off", date: "2099-03-10", start: "09:00", end: "12:00", timezone: "America/Chicago" }],
       }),
     ],
   });
