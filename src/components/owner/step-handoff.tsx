@@ -14,7 +14,6 @@ import {
   Group,
   Hint,
   More,
-  Slots,
   SwitchRow,
   linkButton,
   rangeInput,
@@ -78,7 +77,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
       ? [{ open: from, close: to }]
       : []
     : presetRanges(rules.presets, chosen);
-  const pickupWindows = slotWindows(ranges, rules.pickupSlotMinutes);
   const deliveryWindows = slotWindows(ranges, rules.deliverySlotMinutes);
   const slotHours = rules.deliverySlotMinutes / 60;
   const pickupMinutes = rules.pickupSlotMinutes;
@@ -264,10 +262,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
         {e("hours") ?? fieldError(error, ["invalid_hours", "invalid_preset"]) ? (
           <ErrorText>{e("hours") ?? error?.message}.</ErrorText>
         ) : null}
-        <Hint className="mt-3.5">
-          Renters choose a {pickupMinutes >= 60 ? `${pickupMinutes / 60}-hour` : `${pickupMinutes}-minute`} pickup time:
-        </Hint>
-        <Slots label="Pickup windows" items={pickupWindows} empty="Set your hours to see times." />
         <More summary="More options">
           <Group label="Handoffs at the same time">
             <Choice label="Handoffs at the same time" value={capacity} onChange={setCapacity} options={capOptions} />
@@ -327,12 +321,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 </div>
               )}
             </Field>
-            <Hint className="mt-2.5">Renters choose a {slotHours}-hour delivery window:</Hint>
-            <Slots
-              label="Delivery windows"
-              items={deliveryWindows}
-              empty={`Your hours are too short for a ${slotHours}-hour window.`}
-            />
           </div>
         ) : null}
         <div className="mt-4 border-t border-border pt-4">

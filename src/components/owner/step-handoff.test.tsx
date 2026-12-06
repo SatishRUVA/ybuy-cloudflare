@@ -42,6 +42,14 @@ const props = () => ({
 }) as unknown as StepProps;
 
 describe("StepHandoff address", () => {
+  it("does not display generated pickup or delivery windows", () => {
+    render(<StepHandoff {...props()} />);
+    expect(screen.queryByRole("list", { name: "Pickup windows" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Delivery" }));
+    expect(screen.queryByRole("list", { name: "Delivery windows" })).not.toBeInTheDocument();
+    expect(screen.getByText("Mornings")).toBeInTheDocument();
+  });
+
   it("fills read-only public fields from the selected address without showing ZIP or edit controls", () => {
     const p = props();
     render(<StepHandoff {...p} />);
