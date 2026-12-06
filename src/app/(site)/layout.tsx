@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { DevSwitcherSlot } from "@/components/dev/dev-switcher-slot";
+import { HelpAssistant } from "@/components/help/help-assistant";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -15,6 +17,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       </main>
       <SiteFooter />
       <MobileBottomNav />
+      <Suspense><HelpAssistant /></Suspense>
     </LocationProvider>
   );
 }

@@ -111,6 +111,7 @@ beforeEach(() => {
     if (fn === "staff_ticket_detail") return { data: detail, error: null };
     if (fn === "staff_saved_replies") return { data: { items: [savedReply] }, error: null };
     if (fn === "staff_ticket_action") return { data: { ok: true }, error: null };
+    if (fn === "staff_callback_queue") return { data: { items: [] }, error: null };
     if (fn === "staff_saved_reply_upsert") return { data: { ok: true, id: "sr2" }, error: null };
     if (fn === "staff_reviews") return { data: { items: [review] }, error: null };
     if (fn === "staff_review_action") return { data: { ok: true }, error: null };
@@ -153,6 +154,31 @@ it("loads metrics, filters server-side and replies with a saved reply", async ()
       p_payload: { body: savedReply.body, channel: "email" },
     }),
   );
+});
+
+it("shows overdue callbacks and audits a reveal before recording no answer", async () => {
+  const previous = rpc.getMockImplementation();
+  rpc.mockImplementation(async (fn: string, args: unknown) => {
+    if (fn === "staff_callback_queue") return { data: { items: [{
+      id: "cb1", publicCode: "SP-234567", topic: "Booking", customerName: "Maya",
+      start: "2026-12-01T20:00:00Z", end: "2026-12-01T22:00:00Z", overdue: true,
+    }] }, error: null };
+    if (fn === "staff_callback_reveal") return { data: { ok: true, phone: "+14025554821" }, error: null };
+    if (fn === "staff_callback_action") return { data: { ok: true }, error: null };
+    return previous?.(fn, args);
+  });
+  render(<SupportInboxView />);
+  fireEvent.click(await screen.findByRole("button", { name: "Reveal number" }));
+  expect(screen.getAllByText("Overdue").length).toBeGreaterThan(1);
+  const dialog = screen.getByRole("dialog", { name: "Reveal callback number" });
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Reason code" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Calling the customer" }));
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Note" }), { target: { value: "Calling as requested" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  expect(await screen.findByRole("link", { name: "+14025554821" })).toBeTruthy();
+  expect(rpc).toHaveBeenCalledWith("staff_callback_reveal", { p_ticket: "cb1", p_reason: "Calling as requested", p_code: "callback" });
+  fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("staff_callback_action", { p_ticket: "cb1", p_action: "no_answer" }));
 });
 
 it("assigns, resolves with a cause and shows the customer panel", async () => {

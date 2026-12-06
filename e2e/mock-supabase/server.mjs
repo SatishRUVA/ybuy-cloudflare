@@ -2270,6 +2270,11 @@ const server = createServer(async (req, res) => {
         features: { bidMaxCap: false, bidStartFloor: false, aiListingDraft: false },
         featureFlags: {},
         rewards: { enabled: true, signupPoints: 500, valueOf100PointsCents: 100 },
+        support: {
+          phone: null, timezone: "America/Chicago", holidays: [], callbackEnabled: true,
+          slotsPerWindow: 4, windowMinutes: 120, businessDays: 2,
+          hours: Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday"].map((day) => [day, { open: "09:00", close: "17:00" }])),
+        },
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {

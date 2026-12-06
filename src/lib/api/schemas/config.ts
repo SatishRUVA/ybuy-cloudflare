@@ -44,6 +44,16 @@ export const AppConfigSchema = z.looseObject({
     debounceMs: z.number().int().positive(),
     countries: z.array(z.string()).min(1),
   }),
+  support: z.looseObject({
+    phone: z.string().nullable(),
+    timezone: z.unknown(),
+    hours: z.unknown(),
+    holidays: z.unknown(),
+    callbackEnabled: z.boolean(),
+    slotsPerWindow: z.number().int().positive(),
+    windowMinutes: z.number().int().positive(),
+    businessDays: z.number().int().positive(),
+  }),
   listing: z.looseObject({
     photos: z.looseObject({
       min: z.number().int().positive(),

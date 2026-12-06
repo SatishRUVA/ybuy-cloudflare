@@ -62,3 +62,12 @@ it("a notification without a booking links to the notifications page", () => {
   expect(r.text).toContain("Listings paused for review.");
   expect(r.text).toContain("https://ybuy.test/notifications");
 });
+
+it("links a missed callback notification to the callback step", () => {
+  const email = renderEmail({
+    id: ALERT, kind: "notification", recipientRole: "renter", to: "r@example.com",
+    firstName: null, bookingId: null, listingTitle: null, startDate: null, endDate: null,
+    title: "We missed you", body: "Choose another window.", notificationType: "callback_no_answer",
+  }, "https://ybuy.test");
+  expect(email.text).toContain("https://ybuy.test/help?help=callback");
+});

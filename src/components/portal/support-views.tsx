@@ -185,6 +185,72 @@ function channelLabel(channel: TicketMessage["channel"]) {
   return channel === "internal" ? "Internal note" : channel === "email" ? "Email" : "In app";
 }
 
+type CallbackTicket = {
+  id: string;
+  publicCode: string;
+  topic: string;
+  customerName: string | null;
+  start: string;
+  end: string;
+  overdue: boolean;
+};
+
+function CallbackQueue({ onSelect }: { onSelect: (id: string) => void }) {
+  const queue = useStaffData<{ items: CallbackTicket[] }>("staff_callback_queue");
+  const reveal = useStaffAction<{ phone: string }>("staff_callback_reveal");
+  const action = useStaffAction("staff_callback_action");
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const [phone, setPhone] = useState<{ id: string; value: string } | null>(null);
+
+  async function mark(id: string, outcome: "called" | "no_answer" | "cancelled") {
+    const result = await action.run({ p_ticket: id, p_action: outcome });
+    if (!result) return;
+    setPhone(null);
+    toast.success("Callback updated.");
+    await queue.refresh();
+  }
+
+  return (
+    <section aria-labelledby="callback-queue-heading" className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <h2 id="callback-queue-heading" className="text-title-lg">Callbacks</h2>
+      {queue.error || reveal.error || action.error ? <Banner tone="error" title={queue.error ?? reveal.error ?? action.error ?? ""} /> : null}
+      {queue.loading ? <p>Loading callbacks…</p> : null}
+      {!queue.loading && !queue.data?.items.length ? <p>No open callbacks.</p> : null}
+      {queue.data?.items.map((item) => (
+        <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="link" onClick={() => onSelect(item.id)}>{item.publicCode} · {item.topic}</Button>
+            {item.overdue ? <Badge className="bg-destructive text-white">Overdue</Badge> : null}
+          </div>
+          <p>{item.customerName ?? "Customer"} · {formatWhen(item.start)} – {formatWhen(item.end)} UTC</p>
+          {phone?.id === item.id ? <p>Phone: <a className="text-primary underline" href={`tel:${phone.value}`}>{phone.value}</a></p> : (
+            <Button variant="secondary" size="sm" onClick={() => setRevealId(item.id)}>Reveal number</Button>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" disabled={action.pending} onClick={() => void mark(item.id, "called")}>Called</Button>
+            <Button variant="secondary" size="sm" disabled={action.pending} onClick={() => void mark(item.id, "no_answer")}>No answer</Button>
+            <Button variant="secondary" size="sm" disabled={action.pending} onClick={() => void mark(item.id, "cancelled")}>Cancel</Button>
+          </div>
+        </div>
+      ))}
+      <ReasonCodeDialog
+        open={Boolean(revealId)}
+        title="Reveal callback number"
+        options={[{ value: "callback", label: "Calling the customer" }]}
+        onCancel={() => setRevealId(null)}
+        onConfirm={({ code, note }) => {
+          if (!revealId) return;
+          const id = revealId;
+          setRevealId(null);
+          void reveal.run({ p_ticket: id, p_reason: note, p_code: code }).then((result) => {
+            if (result) setPhone({ id, value: result.phone });
+          });
+        }}
+      />
+    </section>
+  );
+}
+
 /** Admin support inbox: server-filtered queue, conversation and customer context. */
 export function SupportInboxView() {
   const [filter, setFilter] = useState<string>("all_open");
@@ -215,6 +281,7 @@ export function SupportInboxView() {
   return (
     <div className="space-y-4">
       {error ? <Banner tone="error" title={error} /> : null}
+      <CallbackQueue onSelect={setSelectedId} />
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {metricCards.map((card) => (
           <div key={card.label} className="rounded-lg border border-border bg-card px-4 py-3">

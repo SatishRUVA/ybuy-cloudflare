@@ -33,3 +33,13 @@ it("preserves existing public configuration fields", async () => {
   expect(parsed.security).toEqual({ staffMfaRequired: true });
   expect(parsed.listing.pricing.ownerFeeBps).toBe(800);
 });
+
+it("logs an invalid support schedule only once and fails closed", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(config))));
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { getAppConfig } = await import("./config");
+  const parsed = await getAppConfig();
+  await getAppConfig();
+  expect(parsed.support.schedule).toBeNull();
+  expect(log).toHaveBeenCalledTimes(1);
+});
