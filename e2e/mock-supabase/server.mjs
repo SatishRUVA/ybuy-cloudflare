@@ -1516,6 +1516,8 @@ function userJson(u) {
     role: "authenticated",
     email: u.email,
     email_confirmed_at: u.email_confirmed_at,
+    phone: u.phone ?? "",
+    phone_confirmed_at: u.phone_confirmed_at ?? null,
     new_email: u.new_email ?? undefined,
     app_metadata: { provider: u.provider, providers: [u.provider] },
     user_metadata: u.user_metadata,
@@ -1561,6 +1563,7 @@ function createUser({ email, provider, name, confirmed = true }) {
     avatar_path: null,
     city: null,
     postal_code: null,
+    phone: null,
     recent_places: [],
     intended_use: null,
     active_mode: "renting",
@@ -2009,6 +2012,20 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/verify") {
       const b = body();
+      if (b.type === "phone_change") {
+        const u = [...state.users.values()].find((user) => user.phone_change === b.phone);
+        if (!u || u.phone_change !== b.phone || b.token !== "654321") {
+          return json(res, 403, { code: "otp_expired", msg: "SMS code is invalid or expired" });
+        }
+        if ([...state.users.values()].some((other) => other.id !== u.id && other.phone === b.phone && other.phone_confirmed_at)) {
+          return json(res, 422, { code: "phone_exists", msg: "This number is already on another account" });
+        }
+        u.phone = b.phone;
+        u.phone_confirmed_at = now();
+        u.phone_change = null;
+        state.profiles.get(u.id).phone = b.phone;
+        return json(res, 200, session(u));
+      }
       const mail = [...state.emails]
         .reverse()
         .find((m) =>
@@ -2090,6 +2107,12 @@ const server = createServer(async (req, res) => {
       if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
       if (req.method === "PUT") {
         const b = body();
+        if (b.phone) {
+          if ([...state.users.values()].some((other) => other.id !== user.id && other.phone === b.phone && other.phone_confirmed_at)) {
+            return json(res, 422, { code: "phone_exists", msg: "This number is already on another account" });
+          }
+          user.phone_change = b.phone;
+        }
         if (b.email) {
           const other = findByEmail(b.email);
           if (other && other.id !== user.id)
@@ -2246,6 +2269,7 @@ const server = createServer(async (req, res) => {
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
         features: { bidMaxCap: false, bidStartFloor: false, aiListingDraft: false },
         featureFlags: {},
+        rewards: { enabled: true, signupPoints: 500, valueOf100PointsCents: 100 },
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {

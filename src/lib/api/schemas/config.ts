@@ -27,6 +27,11 @@ export const AppConfigSchema = z.looseObject({
     aiListingDraft: z.boolean(),
   }),
   featureFlags: z.record(z.string(), z.boolean()),
+  rewards: z.object({
+    enabled: z.boolean(),
+    signupPoints: z.number().int().nonnegative(),
+    valueOf100PointsCents: z.number().int().positive(),
+  }),
   avatar: z.looseObject({
     maxInputBytes: z.number().int().positive(),
     minEdgePx: z.number().int().positive(),

@@ -26,6 +26,7 @@ Everything you need to configure outside the codebase for Phase 2. Replace the p
 | Google (active); Facebook (disabled) | OAuth with PKCE via Supabase | browser → provider → Supabase → `/auth/callback?code=…` → session cookie → onboarding or `next` |
 | Email | Passwordless. One email with a **link** and a **6-digit code** | link → `/auth/confirm?token_hash=…&type=email`; or the user types the code on the sign-in page |
 | Email change (onboarding) | Supabase "secure email change" confirmation link | `/auth/confirm?…&type=email_change` → back to `/onboarding?email_verified=1` |
+| Phone (optional, after profile setup) | `auth.updateUser({ phone })`, then six-digit SMS code with `verifyOtp({ type: "phone_change" })` | Onboarding / account; never phone sign-in |
 | Apple (disabled) | Config flag `auth.providers` → `apple`, `enabled: false`; see §7 | n/a |
 
 Sessions use `@supabase/ssr` cookies. `src/middleware.ts` refreshes the session and protects
@@ -36,7 +37,7 @@ are sent to `/onboarding?next=<path>`. `next` is sanitised (same-origin paths on
 ### Why passwordless
 I recommend **magic link + 6-digit code** over email + password:
 - Every email sign-in proves control of the inbox, so "verified email" is guaranteed without a
-  separate verification step. This replaces the SMS checks from the designs.
+  separate email verification step. Optional phone verification is separate and enables signup rental credit and support call-backs.
 - No password storage, reset flow, or credential-stuffing exposure.
 - The code fallback fixes the two classic magic-link problems: the link opening in a different
   browser/app, and corporate email scanners "clicking" (consuming) the link first.
@@ -108,7 +109,7 @@ Locally put it in `.env.local` (git-ignored).
    - **Google**: enabled, with the Client ID/Secret from §4.
    - **Facebook**: leave disabled until §5 is done.
    - **Apple**: leave disabled (§7).
-   - **Phone**: leave disabled (no SMS: decision 7).
+   - **Phone**: enable phone confirmations with **Twilio Verify** for real SMS; keep phone sign-up/sign-in disabled.
 5. **Authentication → Emails → SMTP settings** (the default sender is ~2 emails/hour and only to team
    members, so it can't be used for real users):
    - Host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key
@@ -139,6 +140,16 @@ Locally put it in `.env.local` (git-ignored).
 8. **Testing the database rules** (optional, needs Docker): `pnpm dlx supabase test db` runs
    `supabase/tests/database/*.test.sql`. Without Docker, `pnpm test:db` runs the same RLS rules on
    PGlite.
+
+### Phone verification and signup credit
+
+- Hosted Auth must use the **Twilio Verify** SMS provider, its Account SID, Auth Token, and Verify Service SID configured as secrets in Supabase. Set six-digit codes and a 60-second send frequency. Never configure hosted test numbers or OTPs.
+- `supabase/config.jsonc` is **local only**. Its SMS test numbers/OTPs and the e2e mock do not configure hosted Auth. Startup and `instrumentation.ts` reject `GOTRUE_SMS_TEST_OTP`, `SUPABASE_AUTH_SMS_TEST_OTP`, or `SUPABASE_SMS_TEST_OTP_ENABLED` with a non-loopback target. Real-SMS hosted app startup does not load the checked-in local Auth config. Run `node scripts/auth/check-sms-config.mjs --config supabase/config.jsonc` to check an explicit config against the target before local use; never push this local Auth config to a hosted project.
+- Before applying the new verified-phone migration locally, provision a random **32+ character** Vault secret named `reward_phone_hmac_key` using `vault.create_secret`. Keep it stable: rotating/removing it breaks lifetime phone deduplication. Never put it in client env or source control. Existing verified accounts are backfilled; migration and verification fail explicitly without the key when an eligible verified phone exists.
+- US geographic numbers only; browser validation uses libphonenumber-js and the database mirrors its US geographic numbering pattern (including NANP exchange checks). Auth's digits-only phone storage is normalized to E.164 for HMAC and display.
+- Bonus claims survive account deletion. The database grants configured `reward_signup_points` once for a confirmed email and phone, ledger reason `signup_verified`, in the confirmation transaction. Points are **rental credit only**, never owner payout or cash.
+- When `rewards_enabled` is off, eligibility reserves that phone without awarding points. Enabling the flag processes pending claims; a five-minute database cron also handles scheduled enablement. Deleted users never receive pending awards. A re-registered account cannot reuse a reserved/awarded phone for another bonus. Pending credit requires the claimant still to have that same verified phone; switching numbers does not transfer the reservation.
+- The UI allows three code attempts per send and resend after 60 seconds; Supabase/Twilio remain the authoritative SMS rate/verification controls. Messages stay available without a phone; call-backs require `auth.users.phone_confirmed_at`.
 
 ### CAPTCHA and disposable-address policy
 

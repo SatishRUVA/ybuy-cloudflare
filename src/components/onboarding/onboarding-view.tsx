@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, LogIn, Sparkles, UserCog } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { LegalLink } from "@/components/legal/legal-link";
@@ -36,6 +36,7 @@ import { OnboardingSchema, type OnboardingValues } from "@/lib/validation/onboar
 import { CompletenessList, percentDone, type Check } from "./completeness";
 import { EmailCard } from "./email-card";
 import { PhotoCard } from "./photo-card";
+import { PhoneVerification } from "./phone-verification";
 
 const FORM_ID = "onboarding-form";
 
@@ -114,6 +115,7 @@ function OnboardingForm({
   const next = safeNextPath(params.get("next"), "/");
   const emailError = params.get("email_error");
   const summaryRef = useRef<HTMLDivElement>(null);
+  const [phoneStep, setPhoneStep] = useState(false);
 
   const form = useForm<OnboardingValues>({
     resolver: zodResolver(OnboardingSchema),
@@ -144,8 +146,7 @@ function OnboardingForm({
       queryClient.setQueryData(queryKeys.myProfile, updated);
       await queryClient.invalidateQueries({ queryKey: queryKeys.viewer });
       if (updated.onboardingCompleted) {
-        toast.success("Welcome to YBuy!");
-        window.location.assign(next); // full navigation so middleware sees the finished profile
+        setPhoneStep(true);
       }
     },
     onError: () => summaryRef.current?.focus(),
@@ -199,11 +200,24 @@ function OnboardingForm({
   );
 
   const hasErrors = Object.keys(errors).length > 0;
+  if (phoneStep) {
+    const enter = () => {
+      toast.success("Welcome to YBuy!");
+      window.location.assign(next);
+    };
+    return (
+      <PageContainer className="max-w-xl py-10">
+        <p className="mb-4 text-label-md text-primary">Step 3 of 3</p>
+        <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} onDone={enter} onSkip={enter} />
+        {user.phoneConfirmed ? <Button onClick={enter}>Enter YBuy</Button> : null}
+      </PageContainer>
+    );
+  }
   return (
     <PageContainer className="flex flex-col gap-6 py-6 md:py-10">
       <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 md:border-0 md:bg-transparent md:p-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-label-md text-primary">Step 2 of 2 · Profile setup</p>
+          <p className="text-label-md text-primary">Step 2 of 3 · Profile setup</p>
           <StatusPill tone="info" icon={UserCog}>
             {percent}% complete
           </StatusPill>

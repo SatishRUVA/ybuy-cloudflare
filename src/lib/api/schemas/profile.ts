@@ -13,6 +13,7 @@ export const ProfileRowSchema = z.object({
   avatar_path: z.string().nullable(),
   city: z.string().nullable(),
   postal_code: z.string().nullable(),
+  phone: z.string().nullable(),
   intended_use: IntendedUseSchema.nullable(),
   active_mode: AccountModeSchema,
   owner_enabled_at: z.string().nullable(),
@@ -28,6 +29,7 @@ export const ProfileSchema = ProfileRowSchema.transform((r) => ({
   avatarPath: r.avatar_path,
   city: r.city,
   postalCode: r.postal_code,
+  phone: r.phone,
   intendedUse: r.intended_use,
   activeMode: r.active_mode,
   ownerEnabled: r.owner_enabled_at !== null,
@@ -38,4 +40,4 @@ export const ProfileSchema = ProfileRowSchema.transform((r) => ({
 export type Profile = z.output<typeof ProfileSchema>;
 
 export const PROFILE_COLUMNS =
-  "id, first_name, last_name, avatar_path, city, postal_code, intended_use, active_mode, owner_enabled_at, accepted_terms_version, terms_accepted_at, onboarding_completed_at";
+  "id, first_name, last_name, avatar_path, city, postal_code, phone, intended_use, active_mode, owner_enabled_at, accepted_terms_version, terms_accepted_at, onboarding_completed_at";
