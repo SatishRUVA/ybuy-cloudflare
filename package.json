@@ -7,6 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/auth/check-sms-config.mjs",
+    "prebuild": "node scripts/auth/check-sms-config.mjs",
+    "prestart": "node scripts/auth/check-sms-config.mjs",
     "dev": "next dev",
     "postinstall": "node scripts/copy-maplibre-worker.mjs",
     "build": "node scripts/copy-maplibre-worker.mjs && next build",
@@ -47,6 +50,7 @@
     "@tanstack/react-query": "5.108.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "1.81.0",
     "maplibre-gl": "6.19.0",
     "next": "15.5.29",

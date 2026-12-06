@@ -1,0 +1,59 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { PhoneVerification } from "./phone-verification";
+
+const mocks = vi.hoisted(() => ({ send: vi.fn(), verify: vi.fn(), invalidate: vi.fn() }));
+vi.mock("@/lib/api/phone", () => ({ requestPhoneCode: mocks.send, verifyPhoneCode: mocks.verify }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: mocks.invalidate }) }));
+const rewards = { enabled: true, signupPoints: 725, valueOf100PointsCents: 200 };
+beforeEach(() => {
+  mocks.send.mockReset().mockResolvedValue("+14025554821");
+  mocks.verify.mockReset().mockResolvedValue(undefined);
+  mocks.invalidate.mockReset().mockResolvedValue(undefined);
+});
+afterEach(() => vi.useRealTimers());
+
+it("gets skip confirmation amounts from configuration and keeps Add phone available", () => {
+  const skip = vi.fn();
+  render(<PhoneVerification rewards={rewards} onSkip={skip} />);
+  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  expect(screen.getByText("You'll miss 725 points ($14.50), and support is limited to messages (no call-backs).")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add phone" })).toBeInTheDocument();
+  expect(skip).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Skip anyway" }));
+  expect(skip).toHaveBeenCalledOnce();
+});
+
+it("verifies SMS, refreshes authoritative state and completes", async () => {
+  const done = vi.fn();
+  render(<PhoneVerification rewards={rewards} onDone={done} />);
+  fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "4025554821" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+  await screen.findByLabelText("6-digit SMS code");
+  fireEvent.change(screen.getByLabelText("6-digit SMS code"), { target: { value: "654321" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify phone" }));
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  expect(mocks.verify).toHaveBeenCalledWith("+14025554821", "654321");
+});
+
+it("limits verification to three attempts and enables resend at 60 seconds", async () => {
+  vi.useFakeTimers();
+  mocks.verify.mockRejectedValue(new Error("Invalid code"));
+  render(<PhoneVerification rewards={rewards} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send code" })); });
+  expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("6-digit SMS code"), { target: { value: "000000" } });
+  for (let i = 0; i < 3; i++) {
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Verify phone" })); });
+    expect(mocks.verify).toHaveBeenCalledTimes(i + 1);
+    expect(screen.getByText("Invalid code")).toBeInTheDocument();
+  }
+  expect(screen.getByRole("button", { name: "Verify phone" })).toBeDisabled();
+  act(() => { vi.advanceTimersByTime(59_000); });
+  expect(screen.getByRole("button", { name: "Resend in 1s" })).toBeDisabled();
+  act(() => { vi.advanceTimersByTime(1_000); });
+  expect(screen.getByRole("button", { name: "Resend code" })).toBeEnabled();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Resend code" })); });
+  expect(screen.queryByText("Invalid code")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("6-digit SMS code"), { target: { value: "654321" } });
+  expect(screen.getByRole("button", { name: "Verify phone" })).toBeEnabled();
+});

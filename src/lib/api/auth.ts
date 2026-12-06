@@ -101,6 +101,7 @@ export type AuthUserSummary = {
   emailConfirmed: boolean;
   pendingEmail: string | null;
   provider: string | null;
+  phoneConfirmed: boolean;
 };
 
 export async function getAuthUser(): Promise<AuthUserSummary | null> {
@@ -110,12 +111,13 @@ export async function getAuthUser(): Promise<AuthUserSummary | null> {
   return {
     email: u.email ?? null,
     emailConfirmed: Boolean(u.email_confirmed_at),
+    phoneConfirmed: Boolean(u.phone && u.phone_confirmed_at),
     pendingEmail: u.new_email ?? null,
     provider: (u.app_metadata?.provider as string | undefined) ?? null,
   };
 }
 
-/** Adds/changes the account email; Supabase sends a confirmation link (replaces SMS checks). */
+/** Adds/changes the account email; Supabase sends a confirmation link. */
 export async function requestEmailVerification(email: string) {
   try {
     const { error } = await (

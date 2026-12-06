@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -14,13 +15,19 @@ import { useLocation } from "@/lib/location/location-context";
 import { placeName } from "@/lib/location/places";
 import { queryKeys } from "@/lib/queries/keys";
 import { useMyProfile } from "@/lib/queries/use-profile";
+import { useAuthUser } from "@/lib/queries/use-profile";
+import { useAppConfig } from "@/lib/queries/use-app-config";
+import { PhoneVerification } from "@/components/onboarding/phone-verification";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
 const h2 = "text-title-lg text-foreground";
 
-function ProfileSection() {
+function ProfileSection({ returnTo }: { returnTo: string }) {
   const profile = useMyProfile();
+  const auth = useAuthUser();
+  const config = useAppConfig();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [v, setV] = useState({ firstName: "", lastName: "", city: "", postalCode: "" });
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
@@ -43,6 +50,7 @@ function ProfileSection() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.myProfile });
       await queryClient.invalidateQueries({ queryKey: queryKeys.viewer });
       setMsg({ tone: "success", text: "Saved." });
+      if (returnTo) router.push(returnTo);
     } catch {
       setMsg({ tone: "error", text: "We couldn't save that. Check the fields and try again." });
     } finally {
@@ -73,6 +81,9 @@ function ProfileSection() {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>
+      {config.data && auth.data ? (
+        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} onDone={() => { if (returnTo) router.push(returnTo); }} />
+      ) : <p role="status">{config.isError || auth.isError ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );
 }
@@ -234,10 +245,10 @@ function DeleteSection() {
   );
 }
 
-export function AccountView({ email, providers }: { email: string | null; providers: string[] }) {
+export function AccountView({ email, providers, returnTo = "" }: { email: string | null; providers: string[]; returnTo?: string }) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <ProfileSection />
+      <ProfileSection returnTo={returnTo} />
       <section aria-labelledby="notif-h" className={card}>
         <h2 id="notif-h" className={h2}>
           Notifications

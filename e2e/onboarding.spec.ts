@@ -108,6 +108,10 @@ test("completes onboarding, returns to the destination and wires the mode switch
   await page.getByRole("option", { name: "Both renting and listing" }).click();
   await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
   await saveButton(page).click();
+  await expect(page.getByRole("heading", { name: "Add your phone" })).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByText("You'll miss 500 points ($5), and support is limited to messages (no call-backs).")).toBeVisible();
+  await page.getByRole("button", { name: "Skip anyway" }).click();
   await expect(page).toHaveURL(/\/activity$/);
 
   // Renting → Owning persists on the profile and moves to the owner dashboard.
@@ -132,7 +136,20 @@ test("completes onboarding, returns to the destination and wires the mode switch
   ).toHaveAttribute("aria-current", "page");
   // Finished users don't see onboarding again.
   await page.goto("/onboarding");
-  await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+  await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
+});
+
+test("verifies the onboarding phone using a phone-change SMS code", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "phone@example.com");
+  await fillProfile(page);
+  await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
+  await saveButton(page).click();
+  await page.getByLabel("Phone number").fill("(402) 555-4821");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
+  await page.getByLabel("6-digit SMS code").fill("654321");
+  await page.getByRole("button", { name: "Verify phone" }).click();
+  await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
 });
 
 test("unverified provider email must be confirmed by email link before finishing", async ({
