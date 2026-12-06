@@ -1,6 +1,6 @@
 "use client";
 
-import { Gavel, Star, Store, Truck } from "lucide-react";
+import { Gavel, Star, Truck } from "lucide-react";
 import Link from "next/link";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -22,7 +22,7 @@ function LiveBid({ auction, offsetMs }: { auction: ListingAuction; offsetMs: num
   if (!live && !scheduled) return null;
   const bid = auction.highestBidCents;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-label-md text-foreground" data-testid="live-bid">
+    <p className="flex items-center gap-x-2 truncate whitespace-nowrap text-label-md text-foreground" data-testid="live-bid">
       <span>
         {bid !== null ? "Current bid " : "Starting bid "}
         <span className="text-price-md">{formatDailyRate(bid ?? auction.startingPriceCents)}</span>
@@ -54,10 +54,17 @@ export function ListingCard({
   auction?: ListingAuction | undefined;
   clockOffsetMs?: number;
 }) {
-  const bidding = auction && (auction.phase === "live" || auction.phase === "scheduled");
+  const bidding = Boolean(auction && (auction.phase === "live" || auction.phase === "scheduled"));
   const href = bidding ? `/listings/${listing.id}/bid` : `/listings/${listing.id}`;
+  // One handoff line for every card: auctions are pickup only for now, even if the listing
+  // offers delivery for bookings.
+  const handoff = bidding
+    ? "Pickup only"
+    : listing.deliveryEnabled && listing.tripFeeCents !== null
+      ? `Pickup or delivery from ${formatMoney(listing.tripFeeCents)}`
+      : "Free pickup";
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card">
       <div className="relative aspect-4/3 w-full bg-surface-high">
         <ImageWithFallback
           src={listing.photoPath}
@@ -67,23 +74,16 @@ export function ListingCard({
           priority={priority}
           className="object-cover"
         />
-        <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-          {bidding ? (
-            // Auctions are pickup only for now, even if the listing offers delivery for bookings.
-            <StatusPill tone="neutral" icon={Store}>
-              Pickup only
-            </StatusPill>
-          ) : listing.deliveryEnabled ? (
-            <StatusPill tone="info" icon={Truck}>
-              Delivery
-            </StatusPill>
-          ) : null}
-          {listing.biddingEnabled ? (
-            <StatusPill tone="warning" icon={Gavel}>
-              Bidding
-            </StatusPill>
-          ) : null}
-        </div>
+        {/* At most one badge: bidding wins over delivery. */}
+        {bidding || listing.biddingEnabled ? (
+          <StatusPill tone="warning" icon={Gavel} className="absolute top-3 left-3">
+            Bidding
+          </StatusPill>
+        ) : listing.deliveryEnabled ? (
+          <StatusPill tone="info" icon={Truck} className="absolute top-3 left-3">
+            Delivery
+          </StatusPill>
+        ) : null}
         <HeartButton
           title={listing.title}
           saved={saved}
@@ -92,38 +92,42 @@ export function ListingCard({
         />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="text-title-md text-foreground">
+        {/* Two lines are always reserved for the title so every card lines up. */}
+        <h3 className="line-clamp-2 min-h-[2lh] text-title-md text-foreground">
           <Link href={href} className="after:absolute after:inset-0">
             {listing.title}
           </Link>
         </h3>
-        {listing.availableFrom ? (
-          <p className="text-label-md text-foreground" data-testid="available-from">
-            Available from {formatOpenDate(listing.availableFrom)}
-          </p>
-        ) : null}
-        {auction ? <LiveBid auction={auction} offsetMs={clockOffsetMs} /> : null}
-        <p className="text-body-md text-muted-foreground">
-          {bidding ? "Pickup only" : "Free pickup"}
+        <p className="truncate text-body-md text-muted-foreground">
+          {handoff}
           {listing.area ? ` · ${listing.area}` : ""}
-          {!bidding && listing.deliveryEnabled && listing.tripFeeCents !== null
-            ? ` · Delivery from ${formatMoney(listing.tripFeeCents)}`
-            : ""}
         </p>
+        {/* Status slot: the live bid or the opening date, with the same height when empty. */}
+        <div className="min-h-6">
+          {bidding && auction ? (
+            <LiveBid auction={auction} offsetMs={clockOffsetMs} />
+          ) : listing.availableFrom ? (
+            <p className="truncate text-label-md text-foreground" data-testid="available-from">
+              Available from {formatOpenDate(listing.availableFrom)}
+            </p>
+          ) : null}
+        </div>
         <div className="mt-auto flex items-end justify-between gap-2 border-t border-border pt-3">
-          <p className="flex items-center gap-1 text-label-md text-muted-foreground">
+          <p className="flex min-w-0 items-center gap-1 truncate text-label-md text-muted-foreground">
             {listing.distanceMeters !== null ? (
-              <span>{formatDistance(listing.distanceMeters)}</span>
+              <>
+                <span>{formatDistance(listing.distanceMeters)}</span>
+                <span aria-hidden="true">·</span>
+              </>
             ) : null}
-            <span aria-hidden="true">·</span>
-            <Star aria-hidden="true" className="size-4" />
-            <span>
+            <Star aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">
               {listing.ratingAvg != null && listing.ratingCount
                 ? `${listing.ratingAvg.toFixed(1)} (${listing.ratingCount})`
                 : "No reviews yet"}
             </span>
           </p>
-          <p className="text-price-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
+          <p className="shrink-0 text-price-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
         </div>
       </div>
     </article>

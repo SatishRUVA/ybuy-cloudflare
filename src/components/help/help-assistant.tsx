@@ -57,6 +57,7 @@ export function HelpAssistant() {
   const config = useAppConfig();
   const viewerTz = useViewerTimeZone();
   const [open, setOpen] = useState(false);
+  const otherOverlayOpen = useOtherOverlayOpen(open);
   const [step, setStep] = useState<"start" | "answer" | "contact" | "callback">("start");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [search, setSearch] = useState("");
@@ -186,11 +187,11 @@ export function HelpAssistant() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className={`fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-[60] rounded-full shadow-raised lg:bottom-5 ${open ? "invisible" : ""}`}>
+        <Button className={`fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-40 rounded-full shadow-raised lg:bottom-5 ${open || otherOverlayOpen ? "invisible" : ""}`}>
           Help
         </Button>
       </DialogTrigger>
-      <DialogContent title="Help" className="md:top-auto md:right-5 md:bottom-20 md:left-auto md:w-[26rem] md:translate-x-0 md:translate-y-0">
+      <DialogContent data-help-panel="" title="Help" className="md:top-auto md:right-5 md:bottom-20 md:left-auto md:w-[26rem] md:translate-x-0 md:translate-y-0">
         <div className="space-y-4">
           {error ? <Banner tone="error" title={error} /> : null}
           {config.isError ? <Banner tone="error" title="Support hours are unavailable. You can still send a message." /> : null}
@@ -296,4 +297,36 @@ export function HelpAssistant() {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Selectors for dialogs, popovers and menus that other components open over the page. */
+const OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[aria-modal="true"]',
+  "[data-radix-popper-content-wrapper]",
+  '[role="listbox"]',
+  '[role="menu"]',
+  "[data-overlay-open]",
+].join(",");
+
+/**
+ * True while any other overlay (date picker, location popup, menus, dialogs) is open, so the
+ * Help launcher hides instead of covering its buttons. The help panel itself is excluded.
+ */
+function useOtherOverlayOpen(helpOpen: boolean): boolean {
+  const [other, setOther] = useState(false);
+  useEffect(() => {
+    if (helpOpen) return;
+    const check = () => {
+      const found = Array.from(document.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)).some(
+        (el) => !el.closest("[data-help-panel]") && el.getClientRects().length > 0,
+      );
+      setOther(found);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state", "hidden", "aria-modal", "data-overlay-open"] });
+    return () => observer.disconnect();
+  }, [helpOpen]);
+  return other;
 }
