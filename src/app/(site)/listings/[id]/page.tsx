@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, Gavel, MapPin } from "lucide-react";
+import { CalendarClock, CalendarX2, Gavel, Hand, MapPin, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -175,6 +175,11 @@ export default async function ListingPage({ params }: Props) {
                   Open for bids
                 </StatusPill>
               ) : null}
+              {!closed ? (
+                <StatusPill tone="info" icon={listing.bookingMode === "request" ? Hand : Zap}>
+                  {listing.bookingMode === "request" ? "Request to book" : "Instant book"}
+                </StatusPill>
+              ) : null}
             </p>
             {closed ? (
               <Banner
@@ -199,6 +204,7 @@ export default async function ListingPage({ params }: Props) {
         <aside aria-label="Booking" className="lg:sticky lg:top-24 lg:self-start">
           <BookingCard
             listingId={listing.id}
+            bookingMode={listing.bookingMode}
             dailyRateCents={listing.dailyRateCents}
             totalUnits={listing.totalUnits}
             pickupArea={listing.handoff.pickupArea}

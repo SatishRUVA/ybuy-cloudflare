@@ -133,6 +133,45 @@ async function book(target: string, start: string, end: string, o: Record<string
   );
 }
 
+async function requestListing() {
+  await sql("update public.platform_config set pickup_window_minutes = 15");
+  const id = await published();
+  await rpc(OWNER, "listing_save_pickup_hours", {
+    target: id,
+    p_timezone: "America/Chicago",
+    p_hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+      weekday,
+      open: "00:00",
+      close: "23:45",
+    })),
+  });
+  await rpc(OWNER, "listing_save_booking_mode", { target: id, p_booking_mode: "request" });
+  return id;
+}
+
+async function requestBooking(target: string, dateOffset = 3, slotOffset = 0) {
+  const start = await day(target, dateOffset);
+  const end = await day(target, dateOffset + 1);
+  const slots = await sql<{ slot_start: string }>(
+    "select slot_start::text from public.listing_pickup_grid($1, $2::date) where slot_start > now() order by slot_start",
+    [target, start],
+  );
+  const result = await book(target, start, end, { pickup_window: slots[slotOffset]!.slot_start });
+  return {
+    id: (result.rows[0]!.r as { id: string }).id,
+    start,
+    end,
+  };
+}
+
+async function placeRequest(bookingId: string, paymentIntentId: string) {
+  return rpc("service", "booking_request_place", {
+    p_booking: bookingId,
+    p_payment_intent: paymentIntentId,
+    p_capture_before: null,
+  });
+}
+
 it("allows a manual pickup address with a known ZIP but no city or state", async () => {
   const { id } = await rpc<{ id: string }>(OWNER, "listing_draft_create");
   await rpc(OWNER, "listing_save_pickup_address", {
@@ -150,6 +189,15 @@ it("allows a manual pickup address with a known ZIP but no city or state", async
 });
 
 describe("config", () => {
+  it("returns the configured request window without dropping existing config fields", async () => {
+    const cfg = await rpc("service", "get_app_config");
+    expect(cfg.listing.pricing.bookingRequestHours).toBe(12);
+    await sql("update public.platform_config set booking_request_hours = 8");
+    const changed = await rpc("service", "get_app_config");
+    expect(changed.listing.pricing.bookingRequestHours).toBe(8);
+    expect(() => AppConfigSchema.parse(changed)).not.toThrow();
+  });
+
   it("returns every app config field, including environment and current feature flags", async () => {
     const cfg = await rpc("service", "get_app_config");
     expect(() => AppConfigSchema.parse(cfg)).not.toThrow();
@@ -210,6 +258,25 @@ describe("listing window", () => {
 });
 
 describe("booking rules", () => {
+  it("exposes the listing's booking mode in detail and quote inputs", async () => {
+    const id = await published();
+    const start = await day(id, 3);
+    const end = await day(id, 4);
+    const read = async () => (await sql<{ detail: Record<string, unknown>; quote: Record<string, unknown> }>(
+      "select public.get_listing_detail($1) as detail, public.get_quote_inputs($1, $2::date, $3::date) as quote",
+      [id, start, end],
+    ))[0]!;
+    let result = await read();
+    expect(result.detail.bookingMode).toBe("instant");
+    expect(result.quote.bookingMode).toBe("instant");
+    expect(() => QuoteInputsSchema.parse(result.quote)).not.toThrow();
+    await sql("update public.listings set booking_mode = 'request' where id = $1", [id]);
+    result = await read();
+    expect(result.detail.bookingMode).toBe("request");
+    expect(result.quote.bookingMode).toBe("request");
+    expect(() => QuoteInputsSchema.parse(result.quote)).not.toThrow();
+  });
+
   it("create_booking refuses dates outside the window, closed weekdays and short notice", async () => {
     const id = await published(); // window: today .. today + 29
     expect(await code(book(id, await day(id, 30), await day(id, 31)))).toBe("outside_window");
@@ -297,6 +364,99 @@ describe("booking rules", () => {
       bookingRuleError: null,
       deliveryRoundTrip: true,
     });
+  });
+});
+
+describe("booking requests", () => {
+  it("places a request and holds its dates and units through the reply deadline", async () => {
+    const listingId = await requestListing();
+    const booking = await requestBooking(listingId);
+    expect(await placeRequest(booking.id, "pi_request_hold")).toMatchObject({ outcome: "request_placed" });
+    expect(await sql<{ status: string; future: boolean }>(
+      "select status::text, expires_at > now() as future from public.bookings where id = $1",
+      [booking.id],
+    )).toEqual([{ status: "requested", future: true }]);
+    expect(await sql<{ held: boolean; units: number }>(
+      `select public.booking_holds_stock(b.status, b.expires_at) as held,
+              public.listing_units_available(b.listing_id, b.start_date, b.end_date) as units
+         from public.bookings b where b.id = $1`,
+      [booking.id],
+    )).toEqual([{ held: true, units: 2 }]);
+  });
+
+  it("accepts once, records payment and confirms; repeated accepts are idempotent", async () => {
+    const listingId = await requestListing();
+    const { id } = await requestBooking(listingId);
+    await placeRequest(id, "pi_request_accept");
+    const first = await rpc(OWNER, "booking_request_accept_start", { p_booking: id });
+    const concurrent = await rpc(OWNER, "booking_request_accept_start", { p_booking: id });
+    expect(first).toMatchObject({ outcome: "capture", paymentIntentId: "pi_request_accept" });
+    expect(concurrent).toMatchObject({ outcome: "capture", paymentIntentId: "pi_request_accept" });
+    const args = { p_booking: id, p_payment_intent: "pi_request_accept", p_amount_cents: 550 };
+    expect(await rpc("service", "booking_request_accept_complete", args)).toMatchObject({ outcome: "confirmed" });
+    expect(await rpc("service", "booking_request_accept_complete", args)).toMatchObject({ outcome: "already_applied" });
+    expect(await sql("select status::text from public.bookings where id = $1", [id])).toEqual([
+      { status: "confirmed" },
+    ]);
+    expect(await sql("select status, payment_intent_id from public.booking_payments where booking_id = $1", [id]))
+      .toEqual([{ status: "paid", payment_intent_id: "pi_request_accept" }]);
+    expect(await sql("select count(*)::int as n from public.money_ledger where booking_id = $1 and kind = 'charge'", [id]))
+      .toEqual([{ n: 1 }]);
+    expect(await rpc(OWNER, "booking_request_accept_start", { p_booking: id }))
+      .toMatchObject({ outcome: "already_accepted" });
+  });
+
+  it("decline and expiry release dates, while only the owner may reply", async () => {
+    const listingId = await requestListing();
+    const first = await requestBooking(listingId);
+    await placeRequest(first.id, "pi_request_decline");
+    expect(await code(rpc(OTHER, "booking_request_decline", { p_booking: first.id, p_reason: null })))
+      .toContain("booking_not_found");
+    expect(await rpc(OWNER, "booking_request_decline", { p_booking: first.id, p_reason: "Dates changed" }))
+      .toMatchObject({ outcome: "declined" });
+    expect(await sql("select status::text from public.bookings where id = $1", [first.id]))
+      .toEqual([{ status: "declined" }]);
+
+    const second = await requestBooking(listingId);
+    await placeRequest(second.id, "pi_request_expire");
+    await sql("update public.booking_requests set reply_by = now() - interval '1 second' where booking_id = $1", [
+      second.id,
+    ]);
+    expect(await rpc("service", "expire_booking_requests", { p_booking: second.id, p_limit: 1 })).toBe(1);
+    expect(await sql("select status::text from public.bookings where id = $1", [second.id]))
+      .toEqual([{ status: "expired" }]);
+    expect(await sql("select public.listing_units_available($1, $2::date, $3::date) as units", [
+      listingId, second.start, second.end,
+    ])).toEqual([{ units: 3 }]);
+  });
+
+  it("refuses a second pending request from the same renter for the same listing", async () => {
+    const listingId = await requestListing();
+    const first = await requestBooking(listingId);
+    await placeRequest(first.id, "pi_request_unique");
+    expect(await code(requestBooking(listingId, 3, 1))).toContain("request_already_pending");
+  });
+
+  it("rejects request dates whose configured reply deadline would be under an hour", async () => {
+    const listingId = await requestListing();
+    let soon: { date: string; end: string; slot: string } | null = null;
+    for (let offset = 0; offset < 3 && !soon; offset += 1) {
+      const date = await day(listingId, offset);
+      const slots = await sql<{ slot_start: string }>(
+        "select slot_start::text from public.listing_pickup_grid($1, $2::date) order by slot_start",
+        [listingId, date],
+      );
+      const lower = Date.now() + 130 * 60_000;
+      const upper = Date.now() + 175 * 60_000;
+      const slot = slots.find(({ slot_start }) => {
+        const time = Date.parse(slot_start);
+        return time > lower && time < upper;
+      });
+      if (slot) soon = { date, end: await day(listingId, offset + 1), slot: slot.slot_start };
+    }
+    if (!soon) throw new Error("No 15-minute pickup slot found inside the too-soon test window.");
+    expect(await code(book(listingId, soon.date, soon.end, { pickup_window: soon.slot })))
+      .toContain("request_too_soon");
   });
 });
 

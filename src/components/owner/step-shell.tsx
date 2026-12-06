@@ -167,6 +167,7 @@ export type StepProps = {
   error: StepError | null;
   saving: boolean;
   save: (step: SaveStepId, input: object) => Promise<boolean>;
+  saveBookingMode?: (mode: "instant" | "request") => Promise<boolean>;
   back: () => void;
   /** Feeds the live preview card with values that aren't saved yet. */
   preview: (patch: PreviewPatch) => void;
@@ -180,6 +181,7 @@ export type PreviewPatch = Partial<{
   dailyRateCents: number;
   weeklyBps: number;
   monthlyBps: number;
+  bookingMode: "instant" | "request";
   windowDays: number;
   opensOn: string | null;
   delivery: boolean;

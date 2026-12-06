@@ -16,6 +16,7 @@
 - `pnpm q:types` passed.
 - Feature-only ESLint passed.
 - `pnpm q:e2e:file auth.spec.ts -g bounces` failed twice waiting for Turnstile; the isolated dev run still showed loading sign-in options. The existing production E2E build predates the key.
+- After removing stale E2E builds, `pnpm build:e2e` failed on an unrelated lint error in `src/components/onboarding/reward-celebration.tsx`. No E2E test ran against the incomplete build.
 
 ## Open questions
-- Signed-in E2E remains unverified; investigate sign-in configuration loading before retrying.
+- Signed-in E2E remains unverified; resolve the build blocker, rebuild, and rerun through Playwright.

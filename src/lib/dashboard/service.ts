@@ -5,6 +5,7 @@ import {
   BadgesSchema,
   BookingDetailSchema,
   OwnerAuctionsSchema,
+  OwnerBookingRequestsSchema,
   OwnerBookingsSchema,
   OwnerListingsSchema,
   OwnerSummarySchema,
@@ -87,4 +88,6 @@ export const getOwnerBookings = (db: SupabaseClient, page: number) =>
   rpc(db, "dashboard_owner_bookings", pageArgs(page), OwnerBookingsSchema);
 export const getOwnerAuctions = (db: SupabaseClient, page: number) =>
   rpc(db, "dashboard_owner_auctions", pageArgs(page), OwnerAuctionsSchema);
+export const getOwnerBookingRequests = (db: SupabaseClient) =>
+  rpc(db, "dashboard_owner_booking_requests", { p_limit: 50 }, OwnerBookingRequestsSchema);
 export const getBadges = (db: SupabaseClient) => rpc(db, "dashboard_badges", {}, BadgesSchema);

@@ -23,6 +23,7 @@ export const MONEY_FLAG: Record<MoneyFlag, { renter: string; owner: string; tone
 
 export const BOOKING_STATUS: Record<DashboardBookingStatus, Pill> = {
   pending_payment: { label: "Payment pending", tone: "warning", icon: Clock },
+  requested: { label: "Request sent", tone: "info", icon: Clock },
   confirmed: { label: "Confirmed", tone: "success", icon: CircleCheck },
   ready: { label: "Ready for pickup", tone: "success", icon: PackageCheck },
   in_progress: { label: "In progress", tone: "info", icon: PackageOpen },
@@ -33,6 +34,7 @@ export const BOOKING_STATUS: Record<DashboardBookingStatus, Pill> = {
   no_show: { label: "No-show", tone: "neutral", icon: CircleX },
   unresolved: { label: "Needs resolution", tone: "warning", icon: CircleAlert },
   cancelled: { label: "Cancelled", tone: "neutral", icon: CircleX },
+  declined: { label: "Request declined", tone: "neutral", icon: CircleX },
   expired: { label: "Expired", tone: "neutral", icon: CircleX },
 };
 

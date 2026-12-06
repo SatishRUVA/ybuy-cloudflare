@@ -124,7 +124,7 @@ export async function savePhotos(db: SupabaseClient, id: string, i: PhotosInput)
 }
 
 export async function savePricing(db: SupabaseClient, id: string, i: PricingInput) {
-  return stamp(
+  const saved = stamp(
     await rpc(db, "listing_save_pricing", {
       target: id,
       p_daily_rate_cents: i.dailyRateCents,
@@ -132,6 +132,13 @@ export async function savePricing(db: SupabaseClient, id: string, i: PricingInpu
       p_weekly_discount_bps: i.weeklyDiscountBps,
       p_monthly_discount_bps: i.monthlyDiscountBps,
       p_expected_updated_at: i.expectedUpdatedAt ?? null,
+    }),
+  );
+  return stamp(
+    await rpc(db, "listing_save_booking_mode", {
+      target: id,
+      p_booking_mode: i.bookingMode,
+      p_expected_updated_at: saved.updatedAt || i.expectedUpdatedAt || null,
     }),
   );
 }
@@ -272,7 +279,7 @@ export async function getWizardConfig(db: SupabaseClient, ownerId: string): Prom
   ]);
   const appParsed = AppConfigSchema.safeParse(appRes.data);
   if (appRes.error || !appParsed.success) throw new OwnerListingError("failed");
-  const { photos, pricing, window, handoff, bidding } = appParsed.data.listing;
+  const { photos, pricing, window, handoff, bidding, bookingRequestHours } = appParsed.data.listing;
   return {
     ownerId,
     photos,
@@ -283,6 +290,7 @@ export async function getWizardConfig(db: SupabaseClient, ownerId: string): Prom
       maxDiscountBps: pricing.maxDiscountBps,
       suggestedRateBps: pricing.suggestedRateBps,
       suggestedRateMinCents: pricing.suggestedRateMinCents,
+      bookingRequestHours,
     },
     window,
     handoff: {
@@ -318,7 +326,7 @@ export async function loadWizard(
   const { data: l } = await db
     .from("listings")
     .select(
-      "id, owner_id, status, wizard_step, updated_at, review_note, title, description, category_id, item_value_cents, approx_area, timezone, opens_on, closes_on, notice_days, available_weekdays, turnaround_days",
+      "id, owner_id, status, wizard_step, updated_at, review_note, title, description, category_id, item_value_cents, approx_area, timezone, opens_on, closes_on, notice_days, available_weekdays, turnaround_days, booking_mode",
     )
     .eq("id", id)
     .eq("owner_id", ownerId)
@@ -375,6 +383,7 @@ export async function loadWizard(
     description: String(listing.description ?? ""),
     categoryId: (listing.category_id as string | null) ?? null,
     itemValueCents: Number(listing.item_value_cents ?? 0),
+    bookingMode: listing.booking_mode === "request" ? "request" : "instant",
     photos: paths.map((path, i) => ({ path, url: urlFor(i) })),
     pricing: p
       ? {

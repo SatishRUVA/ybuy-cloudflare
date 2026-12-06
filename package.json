@@ -22,7 +22,7 @@
     "build:e2e": "cross-env NEXT_DIST_DIR=.next-e2e NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=mock-anon-key NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100 ENABLE_DEV_UI=1 NEXT_PUBLIC_DISABLE_HOME_PREFETCH=1 next build",
     "q:types": "tsc --noEmit --pretty false",
     "q:lint": "eslint . --quiet",
-    "q:unit": "vitest run --reporter=dot --silent",
+    "q:unit": "vitest run --reporter=dot --silent=true",
     "q:unit:file": "vitest run --reporter=dot --silent=true",
     "q:e2e": "cross-env NEXT_DIST_DIR=.next-e2e playwright test --reporter=dot --project=desktop-1280",
     "q:e2e:file": "cross-env NEXT_DIST_DIR=.next-e2e playwright test --reporter=dot --project=desktop-1280",

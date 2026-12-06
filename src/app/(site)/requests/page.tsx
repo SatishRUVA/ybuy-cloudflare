@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageContainer } from "@/components/layout/page-container";
 import { RequestsView } from "@/components/requests/requests-view";
+import { BookingRequests } from "@/components/owner/booking-requests";
 import { signInUrl } from "@/lib/auth/redirect";
+import { getOwnerBookingRequests } from "@/lib/dashboard/service";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Requests", robots: { index: false } };
@@ -23,6 +25,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     .order("title")
     .limit(100);
   const listings = ((data ?? []) as { id: string; title: string }[]).map((l) => ({ id: l.id, title: l.title }));
+  const bookingRequests = await getOwnerBookingRequests(db);
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <div>
@@ -31,6 +34,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           Can&apos;t find something? Ask your neighbours. Own something others need? Reply with a listing.
         </p>
       </div>
+      <BookingRequests data={bookingRequests} />
       <RequestsView listings={listings} initialTab={sp.tab === "mine" ? "mine" : "nearby"} />
     </PageContainer>
   );

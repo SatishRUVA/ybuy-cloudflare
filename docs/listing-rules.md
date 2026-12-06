@@ -74,6 +74,37 @@ an open auction's floor and cap. If the server's re-quote at booking creation is
 total shown on the review page, no Checkout session is opened until the renter confirms the new
 total; an equal or lower total proceeds.
 
+## Checkout hold
+
+**Implementation pending:** the rules in this section describe the requested behavior, not the
+current checkout implementation. The auction payment-window row below describes the current
+behavior until it is changed.
+
+- Reviewing a regular booking does not hold dates. Availability is re-checked live on review and
+  under the database lock when the renter presses Pay.
+- At Pay, the hold reserves the full quantity in the order for
+  `platform_config.booking_hold_minutes` (default 10 minutes). If there are too few units for
+  any day in the range, show how many are available and allow a lower quantity.
+- A renter may have one ordinary checkout hold at a time. Starting another releases the previous
+  one and all its units. An auction offer or another guaranteed reservation does not count.
+- Stripe Checkout retains its 30-minute minimum session lifetime. The session displays the actual
+  hold deadline in the listing's time zone. Expiry processing expires the open Stripe session when
+  the hold ends; it does not extend the hold to the session lifetime.
+- Returning via Stripe's cancel URL or choosing Back releases an ordinary hold immediately and
+  expires its session. Release is restricted to the booking's renter and is safe to repeat.
+- If payment completes after the hold ends, refund it automatically and tell the renter. On YBuy
+  pages with an active hold, show the remaining time using server time. At expiry, provide a way to
+  start again and re-check availability.
+- When another ordinary hold leaves fewer units than requested, show an anonymous temporary-hold
+  message with an approximate remaining time. Signed-in renters can request one email and in-app
+  notification if that hold is released or expires without payment; then clear the subscription.
+  Show next available dates and up to three similar nearby listings. This is not a waitlist.
+- Auction offers keep their exclusive dates until the earlier of the configured payment-window
+  end and pickup cutoff. Starting Checkout never extends that deadline. Expire the Stripe session
+  at the deadline, then advance to the next bidder; refund late payments. Back or Stripe cancel
+  leaves the offer intact, while an explicit decline releases it. Other renters see these dates as
+  reserved, without the temporary-hold message or notification option.
+
 ## Refundable hold
 
 The hold and the checkout payment are separate money movements and are tracked separately.

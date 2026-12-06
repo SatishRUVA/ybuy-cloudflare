@@ -85,6 +85,7 @@ export function WizardView({
   const last = screen === SCREENS.length - 1;
   const body = useRef<HTMLDivElement>(null);
   const pending = useRef<Pending[]>([]);
+  const updatedAt = useRef(data.updatedAt);
 
   const [previewState, setPreviewState] = useState<PreviewState>(() =>
     previewFromData(data, config, new Date().toISOString().slice(0, 10)),
@@ -113,6 +114,25 @@ export function WizardView({
     return true;
   }, []);
 
+  const saveBookingMode = useCallback(
+    async (mode: "instant" | "request") => {
+      if (draft) return true;
+      if (!data.pricing) return false;
+      const result = await saveWizardStep(data.id, "pricing", {
+        ...data.pricing,
+        bookingMode: mode,
+        expectedUpdatedAt: updatedAt.current,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return false;
+      }
+      updatedAt.current = result.value.updatedAt || updatedAt.current;
+      return true;
+    },
+    [data.id, data.pricing, draft],
+  );
+
   async function next() {
     if (saving) return;
     setError(null);
@@ -131,7 +151,7 @@ export function WizardView({
     }
 
     setSaving(true);
-    let stamp = data.updatedAt;
+    let stamp = updatedAt.current;
     for (const p of pending.current) {
       const res = await saveWizardStep(data.id, p.step, { ...p.input, expectedUpdatedAt: stamp });
       if (!res.ok) {
@@ -140,6 +160,7 @@ export function WizardView({
         return;
       }
       stamp = res.value.updatedAt || stamp;
+      updatedAt.current = stamp;
     }
 
     if (!last) {
@@ -167,6 +188,7 @@ export function WizardView({
     error,
     saving: saving || navigating,
     save: collect,
+    saveBookingMode,
     back: () => goScreen(Math.max(screen - 1, 0)),
     preview,
   };

@@ -79,6 +79,9 @@ export function PublishSummary({
             "—"
           )}
         </Row>
+        <Row title="Booking" step="pricing" onEdit={onEdit}>
+          {data.bookingMode === "request" ? "Approve each request" : "Instant book"}
+        </Row>
         <Row title="Dates" step="availability" onEdit={onEdit}>
           {w ? (
             <>

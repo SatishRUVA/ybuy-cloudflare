@@ -55,6 +55,7 @@ export const AppConfigSchema = z.looseObject({
     businessDays: z.number().int().positive(),
   }),
   listing: z.looseObject({
+    bookingRequestHours: z.number().int().positive(),
     photos: z.looseObject({
       min: z.number().int().positive(),
       max: z.number().int().positive(),
