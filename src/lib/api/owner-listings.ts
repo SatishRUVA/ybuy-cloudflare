@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAuctionState, getListingAuctions } from "@/lib/auctions/service";
 import { AppConfigSchema } from "@/lib/api/schemas/config";
+import { calendarDateIn, runtimeTimeZone } from "@/lib/time/format";
 import {
   ListingLocksSchema,
   PublishResultSchema,
@@ -442,11 +443,7 @@ export type OwnerBidding = {
 
 /** Today's date where the listing is (its own time zone), as YYYY-MM-DD. */
 export function todayFor(timezone: string | null, now = new Date()): string {
-  try {
-    return now.toLocaleDateString("en-CA", { timeZone: timezone ?? undefined });
-  } catch {
-    return now.toISOString().slice(0, 10);
-  }
+  return calendarDateIn(timezone ?? runtimeTimeZone(), now);
 }
 
 /** The owner's scheduled or live auction on this listing, or null. Never throws. */

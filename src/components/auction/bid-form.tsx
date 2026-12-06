@@ -13,7 +13,7 @@ import { usePlaceBid } from "@/lib/queries/use-auction";
 import { formatDailyRate } from "@/lib/search/format";
 import { cn } from "@/lib/utils/cn";
 import { PayNowLink } from "@/components/payments/pay-now-link";
-import { formatClockTime } from "./countdown";
+import { LocalTime } from "@/components/ui/local-time";
 
 /**
  * Daily-rate bid with a confirmation step. The minimum, the bids left and every rule come from
@@ -166,7 +166,7 @@ export function BidForm({
       {state.capCents != null ? (
         <p className="text-body-md text-muted-foreground">
           Pickup only on these dates, so delivery isn&apos;t offered. Bidding closes{" "}
-          <span suppressHydrationWarning>{formatClockTime(state.endsAt)}</span>.
+          <LocalTime iso={state.endsAt} variant="time" />.
         </p>
       ) : null}
 

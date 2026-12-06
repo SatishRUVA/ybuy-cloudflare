@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -154,17 +155,8 @@ type ActionSpec = {
 
 const human = (value: string) => value.replaceAll("_", " ");
 
-function formatDay(value: string | null | undefined) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
-}
-
-function formatMoment(value: string | null | undefined) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
-}
+const formatDay = (value: string | null | undefined) => <AdminTime iso={value} variant="date" />;
+const formatMoment = (value: string | null | undefined) => <AdminTime iso={value} />;
 
 function statusOptions(rows: readonly { status: string }[], current: string): ReasonOption[] {
   const values = new Set(rows.map((row) => row.status));
@@ -949,7 +941,7 @@ export function AuctionsView({ initialStatus = "all" }: { initialStatus?: string
       <DetailPanel
         open={Boolean(selected)}
         title={selected ? `${selected.publicCode} · ${selected.listingTitle}` : ""}
-        subtitle={selected ? `Ends ${formatMoment(selected.endsAt)}` : undefined}
+        subtitle={selected ? <>Ends {formatMoment(selected.endsAt)}</> : undefined}
         onClose={() => setSelected(null)}
         actions={
           <ActionButtons

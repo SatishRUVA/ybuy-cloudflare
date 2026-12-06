@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Copy, Lock, SearchX } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { isValidElement, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -106,7 +106,9 @@ export function DataTable<T>({
         columns
           .map((column) => {
             const node = column.cell(row);
-            const text = typeof node === "string" || typeof node === "number" ? String(node) : "";
+            // Timestamps (<AdminTime iso>) export as exact UTC ISO strings.
+            const iso = isValidElement<{ iso?: unknown }>(node) && typeof node.props.iso === "string" ? node.props.iso : "";
+            const text = typeof node === "string" || typeof node === "number" ? String(node) : iso;
             return csvCell(text);
           })
           .join(","),

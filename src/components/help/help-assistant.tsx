@@ -16,6 +16,8 @@ import { isSupportOpen, nextOpening } from "@/lib/help/support-hours";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { formatDateTime, formatRange } from "@/lib/time/format";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 
 const CallbackSchema = z.object({
   id: z.uuid(),
@@ -36,11 +38,9 @@ type CallbackState = z.infer<typeof CallbackStateSchema>;
 type Answer = { id: string; q: string; a: string; section: string };
 const answers: Answer[] = FAQ.flatMap((section) => section.items.map((item) => ({ ...item, section: section.id })));
 
+/** Callback windows in the viewer's zone, always with its abbreviation (it may be read back on the call). */
 function formatWindow(start: string, end: string, timezone: string) {
-  const date = new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric" });
-  const time = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", minute: "2-digit" });
-  const zone = timezone === "America/Chicago" ? "CT" : timezone;
-  return `${date.format(new Date(start))}, ${time.format(new Date(start))}–${time.format(new Date(end))} ${zone}`;
+  return formatRange(start, end, { tz: timezone, showZone: true });
 }
 
 function returnPath() {
@@ -55,6 +55,7 @@ export function HelpAssistant() {
   const resumeCallback = searchParams.get("help") === "callback";
   const viewer = useViewer();
   const config = useAppConfig();
+  const viewerTz = useViewerTimeZone();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"start" | "answer" | "contact" | "callback">("start");
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -230,9 +231,7 @@ export function HelpAssistant() {
                 <p>Call us: <a className="text-primary underline" href={`tel:${support.phone}`}>{support.phone}</a></p>
               ) : (
                 <>
-                  {!inHours && opening && schedule ? <p>We&apos;re open {new Intl.DateTimeFormat("en-US", {
-                    timeZone: schedule.timezone, weekday: "long", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-                  }).format(opening)}.</p> : null}
+                  {!inHours && opening && schedule ? <p>We&apos;re open {formatDateTime(opening, { tz: viewerTz ?? schedule.timezone, weekday: true, showZone: true })}.</p> : null}
                   {callbackAvailable ? (
                     signedIn
                       ? <Button onClick={() => setStep("callback")}>Request a call back</Button>
@@ -250,7 +249,7 @@ export function HelpAssistant() {
               <p>Loading callback details…</p>
             ) : callback.current && !editing ? (
               <>
-                <p>We&apos;ll call {callback.current.phoneMasked} on {formatWindow(callback.current.start, callback.current.end, schedule?.timezone ?? "UTC")}.</p>
+                <p>We&apos;ll call {callback.current.phoneMasked} on {formatWindow(callback.current.start, callback.current.end, viewerTz ?? schedule?.timezone ?? "UTC")}.</p>
                 <p>Reference: {callback.current.publicCode}</p>
                 {callbackAvailable ? <Button variant="secondary" onClick={() => { setTopic(callback.current?.topic ?? ""); setNote(callback.current?.note ?? ""); setEditing(true); }}>Reschedule</Button> : null}
                 <Button variant="secondary" disabled={busy} onClick={() => void cancelCallback()}>Cancel callback</Button>
@@ -279,7 +278,7 @@ export function HelpAssistant() {
                     <label key={window.start} className="flex min-h-11 items-center gap-2">
                       <input type="radio" name="callback-window" value={window.start} checked={selected === window.start}
                         disabled={window.full} onChange={() => setSelected(window.start)} />
-                      {formatWindow(window.start, window.end, schedule?.timezone ?? "UTC")}{window.full ? " — Full" : ""}
+                      {formatWindow(window.start, window.end, viewerTz ?? schedule?.timezone ?? "UTC")}{window.full ? " — Full" : ""}
                     </label>
                   ))}
                   {!callback.windows.length ? <p>No callback windows are available.</p> : null}

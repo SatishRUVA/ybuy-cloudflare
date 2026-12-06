@@ -3,6 +3,13 @@ import { z } from "zod";
 import { getPaymentsEnv } from "@/lib/env.server";
 import type { RpcClient } from "@/lib/search/service";
 import { formatCents } from "@/lib/search/format";
+import {
+  FALLBACK_TIME_ZONE,
+  formatCalendarDate,
+  formatDateTime,
+  formatUtc,
+  serverTimeZone,
+} from "@/lib/time/format";
 
 export const BookingEmailSchema = z.object({
   id: z.uuid(),
@@ -10,6 +17,9 @@ export const BookingEmailSchema = z.object({
   recipientRole: z.enum(["renter", "owner"]),
   to: z.string().nullable(),
   firstName: z.string().nullable(),
+  /** Recipient zone (profiles.time_zone) and the listing zone, for times in the copy. */
+  timeZone: z.string().nullable().optional(),
+  listingTimeZone: z.string().nullable().optional(),
   bookingId: z.uuid(),
   bookingCode: z.string().nullable().optional(),
   termsVersion: z.string().nullable().optional(),
@@ -22,6 +32,7 @@ export const BookingEmailSchema = z.object({
   totalCents: z.number().int(),
   ownerShareCents: z.number().int(),
   refundCents: z.number().int().nullable(),
+  holdExpiresAt: z.string().nullable().optional(),
 });
 
 /** Owner account emails (no booking), e.g. payouts disabled by Stripe. */
@@ -31,6 +42,9 @@ export const AccountEmailSchema = z.object({
   recipientRole: z.literal("owner"),
   to: z.string().nullable(),
   firstName: z.string().nullable(),
+  /** Recipient zone (profiles.time_zone) and the listing zone, for times in the copy. */
+  timeZone: z.string().nullable().optional(),
+  listingTimeZone: z.string().nullable().optional(),
   pausedListings: z.number().int(),
 });
 
@@ -41,6 +55,9 @@ export const NotificationEmailSchema = z.object({
   recipientRole: z.enum(["renter", "owner"]),
   to: z.string().nullable(),
   firstName: z.string().nullable(),
+  /** Recipient zone (profiles.time_zone) and the listing zone, for times in the copy. */
+  timeZone: z.string().nullable().optional(),
+  listingTimeZone: z.string().nullable().optional(),
   /** Null for owner-level notices (e.g. listings paused for review). */
   bookingId: z.uuid().nullable(),
   bookingCode: z.string().nullable().optional(),
@@ -62,13 +79,11 @@ export type RenderedEmail = { subject: string; text: string; html: string };
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const longDate = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+const longDate = (ymd: string) => formatCalendarDate(ymd, { weekday: true });
+
+/** Staff emails: support-desk zone with abbreviation, plus the exact UTC instant. */
+const staffTime = (iso: string) =>
+  `${formatDateTime(iso, { tz: FALLBACK_TIME_ZONE, showZone: true, year: true })} (${formatUtc(iso)})`;
 
 /** Plain transactional copy. Amounts are the stored snapshot, formatted only. */
 export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
@@ -109,7 +124,9 @@ export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
     subject = `Refund for ${e.listingTitle}`;
     lines = [
       hello,
-      `Your payment for ${e.listingTitle} arrived after your hold on these dates ended, so we couldn't confirm the booking.`,
+      e.holdExpiresAt
+        ? `Your payment for ${e.listingTitle} arrived after your hold on these dates ended (${formatDateTime(e.holdExpiresAt, { tz: serverTimeZone(e.timeZone, e.listingTimeZone), showZone: true })}), so we couldn't confirm the booking.`
+        : `Your payment for ${e.listingTitle} arrived after your hold on these dates ended, so we couldn't confirm the booking.`,
       `We've refunded ${formatCents(e.refundCents ?? e.totalCents)} to your card. Refunds usually appear in 5–10 business days.`,
       when,
     ];
@@ -225,7 +242,7 @@ export function renderOpsAlert(a: OpsAlert): RenderedEmail {
     `Alert: ${a.kind}`,
     `Reference: ${a.ref}`,
     ...(a.bookingId ? [`Booking: ${a.bookingId}`] : []),
-    `Raised: ${a.createdAt}`,
+    `Raised: ${staffTime(a.createdAt)}`,
     `Detail: ${JSON.stringify(a.detail)}`,
     "See docs/api-gaps.md for the steps for this alert.",
   ];
@@ -285,7 +302,7 @@ export function renderSupportEmail(m: SupportEmail): RenderedEmail & { replyTo: 
     `${m.kind === "problem" ? "Problem report" : "Contact"}: ${m.topic}`,
     `From: ${m.replyEmail ?? "unknown"}`,
     ...(m.bookingId ? [`Booking: ${m.bookingId}`] : []),
-    `Sent: ${m.createdAt}`,
+    `Sent: ${staffTime(m.createdAt)}`,
     "",
     ...m.message.split("\n"),
   ];

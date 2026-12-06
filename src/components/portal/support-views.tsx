@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -154,14 +155,7 @@ function humanize(value: string | null | undefined) {
   return value ? value.replaceAll("_", " ") : "—";
 }
 
-function formatWhen(value: string | null | undefined) {
-  if (!value) return "—";
-  return new Date(value).toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  });
-}
+const formatWhen = (value: string | null | undefined) => <AdminTime iso={value} />;
 
 function formatCount(value: number | string | null | undefined) {
   if (value === null || value === undefined || value === "") return "—";
@@ -222,7 +216,7 @@ function CallbackQueue({ onSelect }: { onSelect: (id: string) => void }) {
             <Button variant="link" onClick={() => onSelect(item.id)}>{item.publicCode} · {item.topic}</Button>
             {item.overdue ? <Badge className="bg-destructive text-white">Overdue</Badge> : null}
           </div>
-          <p>{item.customerName ?? "Customer"} · {formatWhen(item.start)} – {formatWhen(item.end)} UTC</p>
+          <p>{item.customerName ?? "Customer"} · {formatWhen(item.start)} – {formatWhen(item.end)}</p>
           {phone?.id === item.id ? <p>Phone: <a className="text-primary underline" href={`tel:${phone.value}`}>{phone.value}</a></p> : (
             <Button variant="secondary" size="sm" onClick={() => setRevealId(item.id)}>Reveal number</Button>
           )}
@@ -348,8 +342,8 @@ export function SupportInboxView() {
               </span>
               <span className="block text-body-sm text-muted-foreground">
                 {ticket.waitingSince
-                  ? `Waiting since ${formatWhen(ticket.waitingSince)}`
-                  : `Opened ${formatWhen(ticket.createdAt)}`}
+                  ? <>Waiting since {formatWhen(ticket.waitingSince)}</>
+                  : <>Opened {formatWhen(ticket.createdAt)}</>}
               </span>
             </button>
           ))}
@@ -520,7 +514,7 @@ function TicketConversation({ summary, canManageReplies, refreshInbox, onClear }
                   {channelLabel(message.channel)}
                 </Badge>
                 <span>{message.author}</span>
-                <time dateTime={message.at}>{formatWhen(message.at)}</time>
+                {formatWhen(message.at)}
               </div>
               <p className="mt-2 whitespace-pre-wrap text-body-md text-foreground">{message.body}</p>
             </article>

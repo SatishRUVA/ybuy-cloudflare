@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 import { crossedMilestone, formatTimeLeft, spokenTimeLeft } from "@/lib/auctions/view";
 import { useNow } from "@/lib/queries/use-auction";
+import { formatTime } from "@/lib/time/format";
 
 /** Server time now, from the device clock plus the measured offset. */
 export const serverNow = (deviceNowMs: number, offsetMs: number) => deviceNowMs + offsetMs;
 
-const clockFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-/** "3:45 PM" in the viewer's time zone. */
-export const formatClockTime = (iso: string) => clockFmt.format(new Date(iso));
+/** "3:45pm" in the viewer's time zone. Client-only (event handlers); in JSX use <LocalTime>. */
+export const formatClockTime = (iso: string) => formatTime(iso);
 
 /**
  * Visible countdown to `targetIso` in server time. It is not a live region (it would speak every

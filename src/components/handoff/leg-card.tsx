@@ -6,7 +6,9 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { StatusPill } from "@/components/ui/status-pill";
-import { formatSlotClock, formatSlotFull } from "@/lib/handoff/format";
+import { formatSlotFull } from "@/lib/handoff/format";
+import { formatTime } from "@/lib/time/format";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 import type { HandoffLeg, HandoffState, LegAction } from "@/lib/handoff/types";
 import { useHandoffAction } from "@/lib/queries/use-handoff";
 import { EnterPin, ShowPin } from "./pin-panel";
@@ -67,7 +69,10 @@ export function LegCard({
     action.mutate({ scope: "legs", target: leg.id, action: a, body }, { onSuccess: then });
   const p = pill(leg);
   const tz = state.timezone;
-  const when = leg.windowStart && leg.windowEnd ? formatSlotFull(leg.windowStart, leg.windowEnd, tz) : "No window chosen yet";
+  const viewerTz = useViewerTimeZone();
+  // Windows stay in the listing's zone; events and deadlines are shown in the viewer's.
+  const when = leg.windowStart && leg.windowEnd ? formatSlotFull(leg.windowStart, leg.windowEnd, tz, viewerTz) : "No window chosen yet";
+  const at = (iso: string) => formatTime(iso, { tz: viewerTz ?? tz });
   const done = leg.status === "completed";
   const error = dialog ? null : errorMessage(action.error);
   const initialDate = (leg.windowStart ?? new Date().toISOString()).slice(0, 10);
@@ -101,7 +106,7 @@ export function LegCard({
 
       {done ? (
         <p className="text-body-md text-foreground" data-testid={`leg-${leg.leg}-done`}>
-          Handed over{leg.completedAt ? ` at ${formatSlotClock(leg.completedAt, tz)}` : ""}
+          Handed over{leg.completedAt ? ` at ${at(leg.completedAt)}` : ""}
           {leg.completedVia === "fallback" ? " (confirmed without a PIN)." : leg.completedVia === "pin" ? " with the PIN." : "."}
         </p>
       ) : null}
@@ -120,10 +125,10 @@ export function LegCard({
             {r.proposedByYou ? "You proposed a new time" : "The other person proposed a new time"}
           </p>
           {r.windowStart && r.windowEnd ? (
-            <p className="text-body-md text-foreground">{formatSlotFull(r.windowStart, r.windowEnd, tz)}</p>
+            <p className="text-body-md text-foreground">{formatSlotFull(r.windowStart, r.windowEnd, tz, viewerTz)}</p>
           ) : null}
           <p className="text-body-sm text-muted-foreground">
-            {r.proposedByYou ? "Waiting for an answer" : "Answer"} by {formatSlotClock(r.respondBy, tz)}. If there&apos;s no answer, the
+            {r.proposedByYou ? "Waiting for an answer" : "Answer"} by {at(r.respondBy)}. If there&apos;s no answer, the
             original time stands.
           </p>
           {!r.proposedByYou ? (
@@ -170,7 +175,7 @@ export function LegCard({
         ) : null}
         {leg.youArrivedAt && !leg.otherArrivedAt && !done && !has(leg, "report_no_show") ? (
           <p className="text-body-sm text-muted-foreground">
-            You checked in at {formatSlotClock(leg.youArrivedAt, tz)}. If the other person doesn&apos;t arrive, you can report it after
+            You checked in at {at(leg.youArrivedAt)}. If the other person doesn&apos;t arrive, you can report it after
             the window and grace period.
           </p>
         ) : null}

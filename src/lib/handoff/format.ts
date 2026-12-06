@@ -1,43 +1,33 @@
-/** Window times are stored in UTC and shown in the listing's time zone (never the device's). */
-function zone(tz: string): string {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return tz;
-  } catch {
-    return "UTC";
-  }
-}
+import { formatDate, formatRange, formatTime, formatTimeRange, isValidTimeZone } from "@/lib/time/format";
 
-function clock(iso: string, tz: string, withSuffix: boolean): string {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: zone(tz),
-    hour12: true,
-  }).formatToParts(new Date(iso));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const minutes = get("minute") === "00" ? "" : `:${get("minute")}`;
-  return `${get("hour")}${minutes}${withSuffix ? get("dayPeriod").toLowerCase() : ""}`;
-}
+/**
+ * Handoff window times are stored in UTC and shown in the listing's time zone (never the
+ * device's). Pass the viewer's zone to append the listing's abbreviation ("CT") when it differs;
+ * leave it null during the server render.
+ */
+const zone = (tz: string) => (isValidTimeZone(tz) ? tz : "UTC");
+const opts = (tz: string, viewerTz?: string | null) => ({
+  tz: zone(tz),
+  showZone: viewerTz ? ("auto" as const) : false,
+  viewerTz,
+});
 
-/** "9am–10am" */
-export function formatSlotRange(startIso: string, endIso: string, tz: string): string {
-  return `${clock(startIso, tz, true)}–${clock(endIso, tz, true)}`;
+/** "9am–10am" (+ " CT") */
+export function formatSlotRange(startIso: string, endIso: string, tz: string, viewerTz?: string | null): string {
+  return formatTimeRange(startIso, endIso, opts(tz, viewerTz));
 }
 
 /** "Fri, Nov 28" */
 export function formatSlotDay(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone(tz) }).format(
-    new Date(iso),
-  );
+  return formatDate(iso, { tz: zone(tz), weekday: true });
 }
 
-/** "Fri, Nov 28 · 9am–10am" */
-export function formatSlotFull(startIso: string, endIso: string, tz: string): string {
-  return `${formatSlotDay(startIso, tz)} · ${formatSlotRange(startIso, endIso, tz)}`;
+/** "Fri, Nov 28 · 9am–10am" (+ " CT") */
+export function formatSlotFull(startIso: string, endIso: string, tz: string, viewerTz?: string | null): string {
+  return formatRange(startIso, endIso, opts(tz, viewerTz));
 }
 
-/** "3:45pm" in the listing's zone, for deadlines. */
-export function formatSlotClock(iso: string, tz: string): string {
-  return clock(iso, tz, true);
+/** "3:45pm" (+ " CT") in the listing's zone, for deadlines. */
+export function formatSlotClock(iso: string, tz: string, viewerTz?: string | null): string {
+  return formatTime(iso, opts(tz, viewerTz));
 }
