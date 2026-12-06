@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -195,10 +195,19 @@ function ConfigWorkspace({
   maskValues = false,
   emptyDescription = "Configuration rows for this area appear here.",
 }: ConfigWorkspaceProps) {
+  const [selectedGroup, setSelectedGroup] = useState("__all_groups__");
+  const [availableGroups, setAvailableGroups] = useState<string[]>([]);
   const { data, loading, error, refresh } = useStaffData<{ items: ConfigRow[] }>(
     "staff_config_rows",
-    { p_group: group || null },
+    { p_group: group || (selectedGroup === "__all_groups__" ? null : selectedGroup) },
   );
+  useEffect(() => {
+    if (group || !data) return;
+    setAvailableGroups((previous) => {
+      const next = Array.from(new Set([...previous, ...data.items.map((row) => row.group)])).sort();
+      return next.length === previous.length ? previous : next;
+    });
+  }, [data, group]);
   const [selected, setSelected] = useState<ConfigRow | null>(null);
   const [editing, setEditing] = useState<ConfigRow | null>(null);
   const [draftValue, setDraftValue] = useState("");
@@ -291,13 +300,29 @@ function ConfigWorkspace({
         </div>
       ) : null}
       {actionError ? <Banner tone="error" title={actionError} /> : null}
+      {!group ? (
+        <div className="space-y-2">
+          <Select
+            aria-label="Load settings group"
+            className="max-w-48"
+            value={selectedGroup}
+            onValueChange={setSelectedGroup}
+            options={[
+              { value: "__all_groups__", label: "All groups" },
+              ...availableGroups.map((value) => ({ value, label: value })),
+            ]}
+          />
+          <p className="text-body-sm text-muted-foreground">
+            Each list is limited by the server; select a group to load more of its settings.
+          </p>
+        </div>
+      ) : null}
       <DataTable
         rows={rows}
         columns={columns}
         rowKey={(row) => row.key}
         searchText={(row) => `${row.key} ${row.group} ${display(row)}`}
         searchPlaceholder="Search settings"
-        filter={group ? undefined : { label: "Filter by group", value: (row) => row.group }}
         loading={loading}
         error={error}
         onRetry={() => void refresh()}

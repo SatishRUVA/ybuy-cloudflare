@@ -1,0 +1,36 @@
+-- PostgREST runs STABLE RPCs in read-only transactions, but staff authorization
+-- and these reads write audit records, including on refusal.
+alter function public.staff_search(text) volatile;
+alter function public.staff_disputes(text) volatile;
+alter function public.staff_customer_profile(uuid) volatile;
+alter function public.staff_customer_timeline(uuid) volatile;
+alter function public.staff_customer_linked(uuid) volatile;
+alter function public.admin_daily_stats(text) volatile;
+alter function public.staff_users(text, text) volatile;
+alter function public.staff_owners(text) volatile;
+alter function public.staff_listings(text, text) volatile;
+alter function public.staff_bookings(text, text) volatile;
+alter function public.staff_auctions(text, text) volatile;
+alter function public.staff_support_inbox(text) volatile;
+alter function public.staff_ticket_detail(uuid) volatile;
+alter function public.staff_saved_replies() volatile;
+alter function public.staff_reviews(text) volatile;
+alter function public.staff_transactions(text, integer) volatile;
+alter function public.staff_payouts_portal(text) volatile;
+alter function public.staff_refunds_portal(text) volatile;
+alter function public.staff_notifications(text) volatile;
+alter function public.staff_config_rows(text) volatile;
+alter function public.staff_staff_list() volatile;
+alter function public.staff_audit(text, integer) volatile;
+alter function public.staff_health() volatile;
+alter function public.staff_rewards(text) volatile;
+alter function public.admin_daily_stats(integer) volatile;
+alter function public.staff_list_users(text, text, integer, integer) volatile;
+alter function public.staff_list_owners(text, text, integer, integer) volatile;
+alter function public.staff_list_listings(text, text, integer, integer) volatile;
+alter function public.staff_list_bookings(text, text, integer, integer) volatile;
+alter function public.staff_list_auctions(text, text, integer, integer) volatile;
+alter function public.staff_transactions(uuid, text, integer, integer) volatile;
+alter function public.staff_payouts(text, uuid, integer, integer) volatile;
+alter function public.staff_refunds(text, uuid, integer, integer) volatile;
+alter function public.staff_money_notifications(integer) volatile;

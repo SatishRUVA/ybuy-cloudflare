@@ -58,6 +58,19 @@ async function enableRewards() {
   );
 }
 
+it("marks audited staff RPCs volatile so PostgREST permits audit writes", async () => {
+  await t.as("superuser");
+  const rows = await t.db.query<{ signature: string }>(`
+    select p.oid::regprocedure::text as signature
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.provolatile <> 'v'
+       and p.prosrc ~ '(staff_assert|write_admin_audit)'
+  `);
+  expect(rows.rows).toEqual([]);
+});
+
 it("refuses control-center reads for an admin and logs the refusal", async () => {
   await asStaff(ADMIN);
   expect(await rpc("public.staff_config_rows(null)")).toMatchObject({ ok: false, code: "forbidden" });
