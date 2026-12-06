@@ -86,9 +86,12 @@ function Handoff({ d }: { d: BookingDetail }) {
       {d.handoff === "pickup" && d.pickup ? (
         d.pickup.addressVisible && d.pickup.address ? (
           <p className="text-body-md text-foreground" data-testid="pickup-address">
-            {d.pickup.address.street}
-            {d.pickup.address.unit ? `, ${d.pickup.address.unit}` : ""}, {d.pickup.address.city},{" "}
-            {d.pickup.address.region} {d.pickup.address.postalCode}
+            {[
+              d.pickup.address.street,
+              d.pickup.address.unit,
+              d.pickup.address.city,
+              [d.pickup.address.region, d.pickup.address.postalCode].filter(Boolean).join(" "),
+            ].filter(Boolean).join(", ")}
           </p>
         ) : (
           <>

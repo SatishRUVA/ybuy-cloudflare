@@ -47,6 +47,18 @@ afterEach(() => {
 });
 
 describe("POST /api/places/autocomplete", () => {
+  it("looks up the caller while loading config without bypassing the rate limit", async () => {
+    let resolveConfig!: (value: { data: { places: { minChars: number; countries: string[] } }; error: null }) => void;
+    anonRpc.mockReturnValue(new Promise((resolve) => { resolveConfig = resolve; }));
+    googleFetch.mockResolvedValue(ok({ suggestions: [] }));
+    const response = autocomplete(post({ input: "1 Main", sessionToken: SESSION, kind: "address" }));
+    await vi.waitFor(() => expect(getUser).toHaveBeenCalled());
+    expect(adminRpc).not.toHaveBeenCalled();
+    resolveConfig({ data: { places: { minChars: 3, countries: ["us"] } }, error: null });
+    expect((await response).status).toBe(200);
+    expect(adminRpc).toHaveBeenCalledWith("places_rate_hit", { p_key: expect.stringMatching(/^ip:/) });
+  });
+
   it("returns suggestions and sends the key, session, country and types to Google only", async () => {
     googleFetch.mockResolvedValue(
       ok({

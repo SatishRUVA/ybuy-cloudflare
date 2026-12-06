@@ -133,6 +133,22 @@ async function book(target: string, start: string, end: string, o: Record<string
   );
 }
 
+it("allows a manual pickup address with a known ZIP but no city or state", async () => {
+  const { id } = await rpc<{ id: string }>(OWNER, "listing_draft_create");
+  await rpc(OWNER, "listing_save_pickup_address", {
+    target: id, p_street: "456 Oak St", p_unit: null, p_city: "", p_region: "",
+    p_zip: ZIP, p_place_id: null,
+  });
+  const [address] = await sql<{ city: string | null; region: string | null; postal_code: string }>(
+    "select city, region, postal_code from public.listing_private_address where listing_id = $1", [id],
+  );
+  expect(address).toEqual({ city: null, region: null, postal_code: ZIP });
+  expect(await code(rpc(OWNER, "listing_save_pickup_address", {
+    target: id, p_street: "456 Oak St", p_unit: null, p_city: "", p_region: "",
+    p_zip: "00000", p_place_id: null,
+  }))).toContain("unknown_zip");
+});
+
 describe("config", () => {
   it("returns every app config field, including environment and current feature flags", async () => {
     const cfg = await rpc("service", "get_app_config");
