@@ -73,6 +73,7 @@ See `.env.example`.
 | `NEXT_PUBLIC_SITE_URL` | build | no |
 | `NEXT_PUBLIC_SUPABASE_URL` | build | no |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | build | no (RLS protects data) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | build | no (public widget site key) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **runtime only** | **yes**: never `NEXT_PUBLIC_`. Imported only through `src/lib/env.server.ts` (guarded by `server-only`, so importing it from browser code fails the build). |
 | `NEXT_PUBLIC_DEV_MOCK_SESSION` | dev only | no. Compiled out of production builds; `pnpm test:guard` proves it. |
 
@@ -123,6 +124,7 @@ Locally put it in `.env.local` (git-ignored).
    <h2>Sign in to YBuy</h2>
    <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in to YBuy</a></p>
    <p>Or enter this code: <strong>{{ .Token }}</strong></p>
+   <p>YBuy will never ask you for this code.</p>
    <p>This link and code work once and expire in 1 hour. If you didn't ask for this, ignore this email.</p>
    ```
    Staff can use Google (when enabled), the emailed code, or the link, then must complete
@@ -137,6 +139,35 @@ Locally put it in `.env.local` (git-ignored).
 8. **Testing the database rules** (optional, needs Docker): `pnpm dlx supabase test db` runs
    `supabase/tests/database/*.test.sql`. Without Docker, `pnpm test:db` runs the same RLS rules on
    PGlite.
+
+### CAPTCHA and disposable-address policy
+
+1. Create a Cloudflare Turnstile widget for the app's production hostnames. Set its **site key** as
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time. In Supabase Dashboard → Authentication → Bot and
+   Abuse Protection, enable CAPTCHA, select Turnstile, and enter the widget's **secret** there.
+   Never put a real secret in this repository or chat.
+2. Apply the disposable-domain migration, then enable **Before User Created** under
+   Authentication → Hooks and select the Postgres function `public.hook_block_disposable_email`.
+   Both dashboard settings are required: deploying the app and migration alone does not enable them.
+   The hook runs before a new account is created, including OAuth signups, and does not run for
+   existing accounts. A rejected new email request sends no code.
+3. OAuth buttons are exempt from the Turnstile widget: Google and Facebook handle their own bot
+   protection, and initiating OAuth sends no sign-in email. Supabase does not enforce its CAPTCHA on
+   OAuth authorization. Staff email sign-in uses the same widget; staff Google sign-in and MFA are
+   unchanged.
+4. For local Supabase, `supabase/config.jsonc` enables the documented always-pass **test** secret and
+   the hook; use the corresponding test site key in `.env.local`. Never use test keys in production.
+   The demo uses the test site key and the mock Supabase; the one-click demo path uses a dummy token
+   only against that mock. E2E intercepts the widget and the mock requires the dummy token.
+5. To refresh the maintained MIT-licensed `disposable-email-domains` dataset, update its pinned
+   package and lockfile, then run `node scripts/auth/generate-disposable-domains.mjs
+   supabase/migrations/<new_timestamp>_disposable_email_hook.sql`. Review and apply the new migration;
+   never edit an already-applied migration. Exact domains and the upstream wildcard list are included.
+
+Supabase CAPTCHA applies to OTP requests (including resends via `signInWithOtp`); verification of
+an existing code or link and email-change confirmation do not need a CAPTCHA. This app does not use
+public password signup, password reset, anonymous sign-in, or the Auth `resend` endpoint. Admin
+generated test links are separate from public sign-in.
 
 ---
 

@@ -3,6 +3,29 @@ import { deflateSync } from "node:zlib";
 
 export const MOCK = `http://127.0.0.1:${process.env.MOCK_SUPABASE_PORT ?? 55321}`;
 
+const turnstileMocked = new WeakSet<Page>();
+export async function mockTurnstile(page: Page) {
+  if (turnstileMocked.has(page)) return;
+  turnstileMocked.add(page);
+  await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js*", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.turnstile = {
+        render(element, options) {
+          setTimeout(() => { options.callback("XXXX.DUMMY.TOKEN.XXXX"); element.dataset.turnstileReady = "true"; }, 0);
+          return "mock-widget";
+        },
+        remove() {}
+      };
+      window.onloadTurnstileCallback();`,
+    }),
+  );
+}
+
+export async function waitForTurnstile(page: Page) {
+  await expect(page.locator("[data-turnstile-ready=true]")).toBeVisible();
+}
+
 export type Scenario = {
   outcome?: "success" | "cancel" | "no_email" | "duplicate" | "unverified";
   email?: string;
@@ -66,8 +89,10 @@ export async function waitForHeader(page: Page) {
 }
 
 export async function gotoHydrated(page: Page, path: string) {
+  await mockTurnstile(page);
   await page.goto(path);
   await waitForHeader(page);
+  if (path.startsWith("/sign-in")) await waitForTurnstile(page);
 }
 
 /** Full passwordless sign-in through the UI using the emailed 6-digit code. */
@@ -77,7 +102,9 @@ export async function signInWithEmailCode(
   email: string,
   next?: string,
 ) {
+  await mockTurnstile(page);
   await page.goto(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
+  await waitForTurnstile(page);
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
@@ -97,9 +124,11 @@ export async function signInStaff(
   portal: "admin" | "control" = "admin",
 ) {
   const label = portal === "control" ? "Super Admin" : "Admin";
+  await mockTurnstile(page);
   await page.goto(portal === "control" ? "/control/sign-in" : "/admin/sign-in");
+  await waitForTurnstile(page);
   await page.getByLabel(`${label} email`).fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByRole("button", { name: "Send sign-in email" }).click();
   const mail = await lastEmail(request, email);
   await page.getByLabel("Email code").fill(mail.token);
   await page.getByRole("button", { name: "Continue" }).click();

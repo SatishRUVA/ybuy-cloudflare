@@ -70,10 +70,12 @@ export async function sendStaffEmailCode(
   email: string,
   next: string | null | undefined,
   portal: "admin" | "control",
+  captchaToken: string,
 ) {
+  if (!captchaToken) throw new Error("Please complete the security check.");
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: false, emailRedirectTo: staffRedirectUrl(portal, next) },
+    options: { shouldCreateUser: false, emailRedirectTo: staffRedirectUrl(portal, next), captchaToken },
   });
   if (error) throw error;
 }

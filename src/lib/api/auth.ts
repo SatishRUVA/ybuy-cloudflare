@@ -59,14 +59,16 @@ export async function signInWithProvider(
  * Passwordless email sign-in: one email containing a link and a 6-digit code (recommendation in
  * docs/auth-setup.md#why-passwordless). Creates the account on first use.
  */
-export async function sendEmailSignIn(email: string, next?: string | null) {
+export async function sendEmailSignIn(email: string, captchaToken: string, next?: string | null) {
   try {
+    if (!captchaToken) throw new AuthError("captcha_required");
     const { error } = await (
       await client()
     ).auth.signInWithOtp({
       email,
       options: {
         shouldCreateUser: true,
+        captchaToken,
         emailRedirectTo: withNext("/auth/confirm", next, "sign-in"),
       },
     });

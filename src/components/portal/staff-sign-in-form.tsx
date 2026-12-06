@@ -21,6 +21,7 @@ import {
 import type { PortalId } from "./portal-nav";
 import { callStaffRpc } from "@/lib/supabase/rpc";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { TurnstileCheck } from "@/components/auth/turnstile-check";
 
 type Stage = "email" | "code" | "resume" | "mfa";
 type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string } | null;
@@ -57,6 +58,8 @@ export function StaffSignInForm({
   const [setup, setSetup] = useState<StaffMfaSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaVersion, setCaptchaVersion] = useState(0);
 
   async function signInWithGoogle() {
     const supabase = getSupabaseBrowserClient();
@@ -85,7 +88,14 @@ export function StaffSignInForm({
     setBusy(true);
     try {
       if (stage === "email") {
-        await sendStaffEmailCode(supabase, email.trim(), destination, portal);
+        try {
+          await sendStaffEmailCode(supabase, email.trim(), destination, portal, captchaToken ?? "");
+        } finally {
+          if (captchaToken) {
+            setCaptchaToken(null);
+            setCaptchaVersion((version) => version + 1);
+          }
+        }
         setStage("code");
       } else if (stage === "code") {
         await verifyStaffEmailCode(supabase, email.trim(), code.trim());
@@ -219,6 +229,7 @@ export function StaffSignInForm({
               }
             />
           </label> : null}
+          {stage === "email" ? <TurnstileCheck key={captchaVersion} onToken={setCaptchaToken} /> : null}
           {error ? (
             <p role="alert" className="text-body-md text-destructive">
               {error}

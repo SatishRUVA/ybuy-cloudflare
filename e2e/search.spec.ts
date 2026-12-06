@@ -201,6 +201,7 @@ test("a signed-out heart goes to sign-in and returns to the same search", async 
   await clickReady(cards(page).first().getByRole("button", { name: /^Save / }));
 
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch%3Fcat%3Dtools%26sort%3Dprice_asc/);
+  await expect(page.locator("[data-turnstile-ready=true]")).toBeVisible();
   await page.getByLabel("Email").fill("heart@example.com");
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
