@@ -16,5 +16,5 @@ export async function GET() {
     console.error("[config] get_app_config failed", { error: error?.message, issues: parsed.error?.issues.length });
     return NextResponse.json({ error: "failed" }, { status: 502 });
   }
-  return NextResponse.json(parsed.data, { headers: { "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300" } });
+  return NextResponse.json(data, { headers: { "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300" } });
 }

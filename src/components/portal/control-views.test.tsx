@@ -245,6 +245,25 @@ it("changes a configuration value, schedules it and records the reason", async (
   );
 });
 
+it("loads a group from the server to find settings beyond the initial result limit", async () => {
+  const platformRow = { ...configRows[0]!, key: "site_name", group: "platform" };
+  const modelRow = { ...platformRow, key: "ai_draft_model", value: "old-model" };
+  rpc.mockImplementation(async (fn: string, args: Record<string, unknown> = {}) => {
+    if (fn === "staff_config_rows") {
+      return { data: { items: args.p_group === "platform" ? [platformRow, modelRow] : [platformRow] }, error: null };
+    }
+    return { data: { ok: true }, error: null };
+  });
+
+  render(<ConfigView />);
+  await screen.findByText("site_name");
+  expect(screen.queryByText("ai_draft_model")).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "Load settings group" }));
+  fireEvent.click(screen.getByRole("option", { name: "platform" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("staff_config_rows", { p_group: "platform" }));
+  expect(await screen.findByText("ai_draft_model")).toBeTruthy();
+});
+
 it("reverts and cancels scheduled configuration with a version id", async () => {
   render(<ConfigView />);
   fireEvent.click(await screen.findByText("service_fee_bps"));
