@@ -260,8 +260,27 @@ it("loads a group from the server to find settings beyond the initial result lim
   expect(screen.queryByText("ai_draft_model")).toBeNull();
   fireEvent.click(screen.getByRole("combobox", { name: "Load settings group" }));
   fireEvent.click(screen.getByRole("option", { name: "platform" }));
-  await waitFor(() => expect(rpc).toHaveBeenCalledWith("staff_config_rows", { p_group: "platform" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("staff_config_rows", { p_group: "platform", p_search: null }));
   expect(await screen.findByText("ai_draft_model")).toBeTruthy();
+});
+
+it("searches all groups on the server for support settings", async () => {
+  const supportRow = { ...configRows[0]!, key: "support_hours", group: "support" };
+  rpc.mockImplementation(async (fn: string, args: Record<string, unknown> = {}) => ({
+    data: fn === "staff_config_rows"
+      ? { items: args.p_search ? [supportRow] : [configRows[0], supportRow] }
+      : { ok: true },
+    error: null,
+  }));
+  render(<ConfigView />);
+  await screen.findByText("support_hours");
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), {
+    target: { value: "support_hours" },
+  });
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("staff_config_rows", {
+    p_group: null, p_search: "support_hours",
+  }));
+  expect(screen.getByText("support_hours")).toBeTruthy();
 });
 
 it("reverts and cancels scheduled configuration with a version id", async () => {

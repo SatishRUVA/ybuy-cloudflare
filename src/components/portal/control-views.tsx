@@ -194,9 +194,15 @@ function ConfigWorkspace({
 }: ConfigWorkspaceProps) {
   const [selectedGroup, setSelectedGroup] = useState("__all_groups__");
   const [availableGroups, setAvailableGroups] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
   const { data, loading, error, refresh } = useStaffData<{ items: ConfigRow[] }>(
     "staff_config_rows",
-    { p_group: group || (selectedGroup === "__all_groups__" ? null : selectedGroup) },
+    { p_group: group || (selectedGroup === "__all_groups__" ? null : selectedGroup), p_search: search || null },
   );
   useEffect(() => {
     if (group || !data) return;
@@ -309,9 +315,6 @@ function ConfigWorkspace({
               ...availableGroups.map((value) => ({ value, label: value })),
             ]}
           />
-          <p className="text-body-sm text-muted-foreground">
-            Each list is limited by the server; select a group to load more of its settings.
-          </p>
         </div>
       ) : null}
       <DataTable
@@ -320,7 +323,8 @@ function ConfigWorkspace({
         rowKey={(row) => row.key}
         searchText={(row) => `${row.key} ${row.group} ${display(row)}`}
         searchPlaceholder="Search settings"
-        loading={loading}
+        onSearchChange={setQuery}
+        loading={loading && !search}
         error={error}
         onRetry={() => void refresh()}
         onRowClick={setSelected}
