@@ -6,7 +6,9 @@ import {
   encodeWithinBudget,
   fitScale,
   outputEdge,
+  prepareListingPhoto,
 } from "./compress";
+import { IMAGE_VARIANT_WIDTHS } from "./variants";
 
 const limits = {
   maxInputBytes: 10 * 1024 * 1024,
@@ -45,6 +47,32 @@ describe("listing photo budget (3 MB cap)", () => {
     minEdgePx: 320,
     acceptedTypes: ["image/jpeg", "image/webp"],
   };
+
+  it("falls back to JPEG for every variant when Safari returns PNG for WebP encoding", async () => {
+    const close = vi.fn();
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 1600, height: 1200, close }));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      vi.fn().mockReturnValue({ drawImage: vi.fn() }),
+    );
+    const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback, type) => {
+      callback(new Blob(["photo"], { type: type === "image/webp" ? "image/png" : type }));
+    });
+    try {
+      const file = new File(["original"], "iphone.jpg", { type: "image/jpeg" });
+      for (const width of IMAGE_VARIANT_WIDTHS) {
+        const photo = await prepareListingPhoto(file, listingLimits, width);
+        expect(photo.type).toBe("image/jpeg");
+        expect(photo.size).toBeLessThanOrEqual(cap);
+      }
+      expect(toBlob.mock.calls.map(([, type]) => type)).toEqual(
+        IMAGE_VARIANT_WIDTHS.flatMap(() => ["image/webp", "image/jpeg"]),
+      );
+      expect(close).toHaveBeenCalledTimes(IMAGE_VARIANT_WIDTHS.length);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("targets a third of the cap", () => {
     expect(compressionTarget(cap)).toBe(MB);

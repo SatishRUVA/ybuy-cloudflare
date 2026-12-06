@@ -13,6 +13,8 @@ const Window = z.object({
   date: z.string(),
   start: z.string(),
   end: z.string(),
+  /** Listing zone; start/end are wall-clock times in it. */
+  timezone: z.string().nullable().optional(),
 });
 export type HandoffWindow = z.infer<typeof Window>;
 
@@ -114,8 +116,8 @@ export type RenterCounts = z.infer<typeof RenterCountsSchema>;
 const Address = z.object({
   street: z.string(),
   unit: z.string().nullable().optional(),
-  city: z.string(),
-  region: z.string(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
   postalCode: z.string(),
 });
 

@@ -26,19 +26,12 @@ import { StepShell, fieldError, type StepProps } from "@/components/owner/step-s
 import { Card, ErrorText, Field, ghostButton } from "@/components/owner/wizard-ui";
 import { centsToDollars, dollarsToCents, requestAiDraft } from "@/components/owner/wizard-client";
 import { IMAGE_VARIANT_WIDTHS } from "@/lib/images/variants";
-import { ImagePrepError, prepareListingPhoto, type ImageProblem } from "@/lib/images/compress";
+import { ImagePrepError, prepareListingPhoto } from "@/lib/images/compress";
+import { listingUploadErrorMessage } from "@/lib/images/listing-upload-error";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
 import { cn } from "@/lib/utils/cn";
 
 type Item = { path: string; url: string | null };
-
-const PROBLEMS: Record<ImageProblem | "upload", string> = {
-  type: "Use a JPG, PNG or WebP photo.",
-  too_large: "That photo is too big even after compressing. Try a smaller one.",
-  too_small: "That photo is too small.",
-  unreadable: "We couldn't read that photo. Try another one.",
-  upload: "The upload didn't finish. Check your connection and try again.",
-};
 
 const TITLE_MAX = 100;
 const DESCRIPTION_MAX = 4000;
@@ -66,7 +59,7 @@ const Count = ({ n, max }: { n: number; max: number }) => (
 
 /**
  * Screen 1 (Item): photos, the AI-written title, description and category, and the item's value.
- * Photos are compressed to WebP variants in the browser and uploaded. After the first upload the
+ * Photos are compressed to WebP variants (JPEG fallback) in the browser and uploaded. After the first upload the
  * server drafts the text from the photos; the owner sees it as a read-only card with Edit and
  * Regenerate. Submitting hands over two saves: photos, then basics.
  */
@@ -144,7 +137,7 @@ export function StepItem({ data, config, error, saving, save, preview }: StepPro
             cacheControl: "31536000",
             upsert: false,
           });
-          if (upErr) throw new Error("upload");
+          if (upErr) throw upErr;
         }
         added.push({ path: key, url: local });
       }
@@ -154,7 +147,7 @@ export function StepItem({ data, config, error, saving, save, preview }: StepPro
       if (added.length > 0 && first && !title && !description) void draft(all.map((i) => i.path));
       if (list.length > room) setProblem(`You can add up to ${limits.max} photos.`);
     } catch (err) {
-      setProblem(PROBLEMS[err instanceof ImagePrepError ? err.problem : "upload"]);
+      setProblem(listingUploadErrorMessage(err));
     } finally {
       setBusy(false);
       if (files.current) files.current.value = "";

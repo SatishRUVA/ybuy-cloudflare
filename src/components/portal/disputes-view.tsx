@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -139,7 +140,7 @@ export function DisputesView() {
     {
       key: "opened",
       header: "Opened",
-      cell: (row) => (row.respondBy ? `Due ${new Date(row.respondBy).toLocaleDateString()}` : "—"),
+      cell: (row) => (row.respondBy ? <>Due <AdminTime iso={row.respondBy} variant="date" /></> : "—"),
       sortValue: (row) => row.createdAt,
     },
   ];
@@ -218,7 +219,7 @@ export function DisputesView() {
               <div><dt className="text-body-sm text-muted-foreground">Opened by</dt><dd>{selected.openedByName ?? "Unknown"}</dd></div>
               <div><dt className="text-body-sm text-muted-foreground">Contact</dt><dd>{selected.emailMasked ?? "Hidden"}</dd></div>
               <div><dt className="text-body-sm text-muted-foreground">Requested</dt><dd>{selected.requestedCents === null ? "—" : formatCents(selected.requestedCents)}</dd></div>
-              <div><dt className="text-body-sm text-muted-foreground">Respond by</dt><dd>{selected.respondBy ? new Date(selected.respondBy).toLocaleString() : "—"}</dd></div>
+              <div><dt className="text-body-sm text-muted-foreground">Respond by</dt><dd><AdminTime iso={selected.respondBy} /></dd></div>
               {selected.decision ? (
                 <div className="col-span-2">
                   <dt className="text-body-sm text-muted-foreground">Decision</dt>

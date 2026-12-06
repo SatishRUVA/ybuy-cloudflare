@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AdminTime } from "@/components/ui/local-time";
 import { formatCents } from "@/lib/search/format";
 import { DetailPanel } from "./detail-panel";
 import { ReasonCodeDialog, type ReasonOption } from "./reason-code-dialog";
@@ -85,9 +86,7 @@ const REFUND_REASONS: ReasonOption[] = [
   { value: "other", label: "Other" },
 ];
 
-function date(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString() : "—";
-}
+const date = (value: string | null | undefined) => <AdminTime iso={value} />;
 
 /** Financial ledger view: read-only, with masked provider references. */
 export function TransactionsView() {

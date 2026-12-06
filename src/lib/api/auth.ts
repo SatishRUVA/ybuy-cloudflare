@@ -59,14 +59,16 @@ export async function signInWithProvider(
  * Passwordless email sign-in: one email containing a link and a 6-digit code (recommendation in
  * docs/auth-setup.md#why-passwordless). Creates the account on first use.
  */
-export async function sendEmailSignIn(email: string, next?: string | null) {
+export async function sendEmailSignIn(email: string, captchaToken: string, next?: string | null) {
   try {
+    if (!captchaToken) throw new AuthError("captcha_required");
     const { error } = await (
       await client()
     ).auth.signInWithOtp({
       email,
       options: {
         shouldCreateUser: true,
+        captchaToken,
         emailRedirectTo: withNext("/auth/confirm", next, "sign-in"),
       },
     });
@@ -99,6 +101,7 @@ export type AuthUserSummary = {
   emailConfirmed: boolean;
   pendingEmail: string | null;
   provider: string | null;
+  phoneConfirmed: boolean;
 };
 
 export async function getAuthUser(): Promise<AuthUserSummary | null> {
@@ -108,12 +111,13 @@ export async function getAuthUser(): Promise<AuthUserSummary | null> {
   return {
     email: u.email ?? null,
     emailConfirmed: Boolean(u.email_confirmed_at),
+    phoneConfirmed: Boolean(u.phone && u.phone_confirmed_at),
     pendingEmail: u.new_email ?? null,
     provider: (u.app_metadata?.provider as string | undefined) ?? null,
   };
 }
 
-/** Adds/changes the account email; Supabase sends a confirmation link (replaces SMS checks). */
+/** Adds/changes the account email; Supabase sends a confirmation link. */
 export async function requestEmailVerification(email: string) {
   try {
     const { error } = await (

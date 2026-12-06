@@ -1,7 +1,8 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -153,11 +154,7 @@ function withReason(code: string, note: string): string {
   return code ? `${code}: ${note}` : note;
 }
 
-function dateText(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
+const dateText = (value: string | null | undefined) => <AdminTime iso={value} />;
 
 function rowNumber(rows: ConfigRow[], key: string, fallback = 0): number {
   const row = rows.find((item) => item.key === key);
@@ -195,10 +192,25 @@ function ConfigWorkspace({
   maskValues = false,
   emptyDescription = "Configuration rows for this area appear here.",
 }: ConfigWorkspaceProps) {
+  const [selectedGroup, setSelectedGroup] = useState("__all_groups__");
+  const [availableGroups, setAvailableGroups] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
   const { data, loading, error, refresh } = useStaffData<{ items: ConfigRow[] }>(
     "staff_config_rows",
-    { p_group: group || null },
+    { p_group: group || (selectedGroup === "__all_groups__" ? null : selectedGroup), p_search: search || null },
   );
+  useEffect(() => {
+    if (group || !data) return;
+    setAvailableGroups((previous) => {
+      const next = Array.from(new Set([...previous, ...data.items.map((row) => row.group)])).sort();
+      return next.length === previous.length ? previous : next;
+    });
+  }, [data, group]);
   const [selected, setSelected] = useState<ConfigRow | null>(null);
   const [editing, setEditing] = useState<ConfigRow | null>(null);
   const [draftValue, setDraftValue] = useState("");
@@ -278,7 +290,7 @@ function ConfigWorkspace({
       key: "changed",
       header: "Changed",
       cell: (row) =>
-        row.changedBy ? `${row.changedBy} · ${dateText(row.changedAt)}` : dateText(row.changedAt),
+        row.changedBy ? <>{row.changedBy} · {dateText(row.changedAt)}</> : dateText(row.changedAt),
       sortValue: (row) => row.changedAt ?? "",
     },
   ];
@@ -291,14 +303,28 @@ function ConfigWorkspace({
         </div>
       ) : null}
       {actionError ? <Banner tone="error" title={actionError} /> : null}
+      {!group ? (
+        <div className="space-y-2">
+          <Select
+            aria-label="Load settings group"
+            className="max-w-48"
+            value={selectedGroup}
+            onValueChange={setSelectedGroup}
+            options={[
+              { value: "__all_groups__", label: "All groups" },
+              ...availableGroups.map((value) => ({ value, label: value })),
+            ]}
+          />
+        </div>
+      ) : null}
       <DataTable
         rows={rows}
         columns={columns}
         rowKey={(row) => row.key}
         searchText={(row) => `${row.key} ${row.group} ${display(row)}`}
         searchPlaceholder="Search settings"
-        filter={group ? undefined : { label: "Filter by group", value: (row) => row.group }}
-        loading={loading}
+        onSearchChange={setQuery}
+        loading={loading && !search}
         error={error}
         onRetry={() => void refresh()}
         onRowClick={setSelected}
@@ -524,7 +550,7 @@ export function ApprovalsView() {
       <DetailPanel
         open={Boolean(selected)}
         title={selected ? `Request ${selected.entityId ?? "—"}` : ""}
-        subtitle={selected ? `${selected.action.replaceAll("_", " ")} · ${dateText(selected.at)}` : undefined}
+        subtitle={selected ? <>{selected.action.replaceAll("_", " ")} · {dateText(selected.at)}</> : undefined}
         onClose={() => setSelected(null)}
         actions={
           selected ? (
@@ -770,9 +796,9 @@ export function FlagsView() {
       header: "Schedule",
       cell: (row) =>
         row.scheduledEnableAt
-          ? `On ${dateText(row.scheduledEnableAt)}`
+          ? <>On {dateText(row.scheduledEnableAt)}</>
           : row.rolloutExpiresAt
-            ? `Ends ${dateText(row.rolloutExpiresAt)}`
+            ? <>Ends {dateText(row.rolloutExpiresAt)}</>
             : "—",
       sortValue: (row) => row.scheduledEnableAt ?? row.rolloutExpiresAt ?? "",
     },
@@ -1161,7 +1187,7 @@ export function HistoryView() {
       <DetailPanel
         open={Boolean(selected)}
         title={selected?.key ?? ""}
-        subtitle={selected ? `${selected.status} · ${dateText(selected.createdAt)}` : undefined}
+        subtitle={selected ? <>{selected.status} · {dateText(selected.createdAt)}</> : undefined}
         onClose={() => setSelected(null)}
         actions={
           selected ? (
@@ -1353,7 +1379,7 @@ export function SecurityView() {
     {
       key: "changed",
       header: "Changed",
-      cell: (row) => (row.changedBy ? `${row.changedBy} · ${dateText(row.changedAt)}` : dateText(row.changedAt)),
+      cell: (row) => (row.changedBy ? <>{row.changedBy} · {dateText(row.changedAt)}</> : dateText(row.changedAt)),
       sortValue: (row) => row.changedAt ?? "",
     },
   ];

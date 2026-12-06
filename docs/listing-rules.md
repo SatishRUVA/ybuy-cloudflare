@@ -132,7 +132,9 @@ Every hold call uses a database-issued idempotency key, so a retry can never cre
 | Setup assistance | only with delivery (turning it on turns delivery on), owner sets the fee | `max_installation_fee_cents` |
 
 Handoff times apply to the days the listing is available. Renters see the neighborhood only;
-the exact address is shared after booking. Address entry uses `AddressAutocomplete`.
+the exact address is shared after booking. Owners must select a street address from
+`AddressAutocomplete`; the suggestion fills its city, state and ZIP along with read-only public
+neighborhood and pickup-area text. ZIP is never entered separately.
 
 ## Bidding (after publishing)
 
@@ -169,6 +171,23 @@ is not offered and the live screen says why. Renters keep booking other dates as
   "We're taking a quick look" and gets an email within 1 business day. Listings above the maximum
   value are refused with "We can't list items of this value right now." The values are never shown.
 - Bidding can only be opened once the listing is live.
+
+## Times
+
+- Store UTC. Display in the viewer's time zone (browser `Intl`) for renters, owners and staff.
+- Exception: pickup, return and handoff windows and owner handoff hours display in the listing's
+  time zone, with the zone abbreviation appended when it differs from the viewer's zone. Window
+  payloads carry the listing's `timezone` for this.
+- Anything that may be read elsewhere shows a zone abbreviation: emails, admin/staff screens,
+  Stripe `custom_text`, callback confirmations.
+- Admin and audit lists: local time, with the exact UTC timestamp in the tooltip.
+- Server-rendered text (emails, Stripe `custom_text`, notifications) uses `profiles.time_zone`
+  (the browser reports its zone once per session and a change is saved; IANA names only), then the listing's zone,
+  then America/Chicago, and always prints the abbreviation.
+- Calendar dates (`YYYY-MM-DD`: rental days, availability) have no zone and are never shifted.
+- All formatting goes through `src/lib/time/format.ts` (`<LocalTime>` / `<AdminTime>` in UI).
+  Server-rendered HTML never formats in the server's zone; the viewer's zone is applied on the
+  client after hydration.
 
 ## Decisions
 

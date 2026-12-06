@@ -8,6 +8,7 @@ import { StickyActionBar } from "@/components/layout/sticky-action-bar";
 import { LiabilityNote } from "@/components/booking/liability-note";
 import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
@@ -33,6 +34,7 @@ import type { DeliveryType, Handoff, Quote, QuoteRequest } from "@/lib/quote/sch
 import { formatBps, formatCents } from "@/lib/search/format";
 import { PayNowLink } from "@/components/payments/pay-now-link";
 import { formatDateSpan, formatShortDate, formatWindow } from "./format";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 
 export type ReviewBookingProps = {
   listing: {
@@ -114,6 +116,7 @@ function SlotPicker({
   onChange: (id: string) => void;
 }) {
   const id = useId();
+  const viewerTz = useViewerTimeZone();
   if (slots.length === 0) {
     return (
       <div className="flex flex-col gap-2">
@@ -139,7 +142,7 @@ function SlotPicker({
           <RadioCard
             key={s.id}
             value={s.id}
-            title={formatWindow(s.windowStart, s.windowEnd)}
+            title={formatWindow(s.windowStart, s.windowEnd, { tz: s.timezone, viewerTz, date: s.date })}
             disabled={s.full}
             unavailableLabel="Full"
             className="p-3"
@@ -346,10 +349,7 @@ export function ReviewBookingView({
 
   if (booking.data) {
     const bookingId = booking.data.booking.id;
-    const held = new Date(booking.data.booking.expiresAt).toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
+    const held = <LocalTime iso={booking.data.booking.expiresAt} variant="time" />;
     const failed = checkout.isError;
     return (
       <section

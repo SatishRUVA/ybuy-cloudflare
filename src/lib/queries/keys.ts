@@ -4,6 +4,7 @@ export const queryKeys = {
   appConfig: ["app-config"] as const,
   myProfile: ["profile", "me"] as const,
   authUser: ["auth-user"] as const,
+  signupReward: (userId: string) => ["signup-reward", userId] as const,
   searchOptions: ["search", "options"] as const,
   search: (query: string) => ["search", "results", query] as const,
   savedListings: ["saved-listings"] as const,

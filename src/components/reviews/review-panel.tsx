@@ -3,6 +3,7 @@
 import { Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
@@ -65,7 +66,7 @@ export function ReviewPanel({ bookingId }: { bookingId: string }) {
 
   if (!state) return null;
   const subject = state.subjectRole === "owner" ? "the owner" : "the renter";
-  const ends = state.windowEndsAt ? new Date(state.windowEndsAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : null;
+  const ends = state.windowEndsAt ? <LocalTime iso={state.windowEndsAt} variant="date" year /> : null;
 
   async function submit() {
     setPending(true);
@@ -100,14 +101,14 @@ export function ReviewPanel({ bookingId }: { bookingId: string }) {
           ) : (
             <p className="text-body-md text-muted-foreground">
               Reviews are shown together. Yours is published when {state.otherSubmitted ? "this page reloads" : "they write theirs"}
-              {ends ? ` or on ${ends}` : ""}.
+              {ends ? <> or on {ends}</> : null}.
             </p>
           )}
         </>
       ) : state.open ? (
         <>
           <p className="text-body-md text-muted-foreground">
-            Reviews are shown together once you have both written one{ends ? `, or on ${ends}` : ""}.
+            Reviews are shown together once you have both written one{ends ? <>, or on {ends}</> : null}.
           </p>
           {error ? <Banner tone="error" title={error} /> : null}
           <StarInput value={rating} onChange={setRating} />

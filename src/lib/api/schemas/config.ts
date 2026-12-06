@@ -7,40 +7,55 @@ export type AuthProviderId = z.infer<typeof AuthProviderIdSchema>;
  * Platform configuration served by the backend (GET /config, docs/api-gaps.md#config).
  * Components read business limits from here; nothing in this shape is hard-coded in UI code.
  */
-export const AppConfigSchema = z.object({
+export const AppConfigSchema = z.looseObject({
   environment: z.enum(["development", "staging", "production"]),
-  auth: z.object({
+  auth: z.looseObject({
     /** Launch: Google and email enabled. Facebook and Apple kept as disabled options (docs/auth-setup.md §5, §7). */
-    providers: z.array(z.object({ id: AuthProviderIdSchema, enabled: z.boolean() })),
+    providers: z.array(z.looseObject({ id: AuthProviderIdSchema, enabled: z.boolean() })),
     /** Seconds before "Resend" is allowed (matches the Supabase OTP rate limit). */
     emailResendSeconds: z.number().int().positive(),
   }),
-  legal: z.object({
+  legal: z.looseObject({
     termsVersion: z.string().min(1),
     termsUrl: z.string().min(1),
     privacyUrl: z.string().min(1),
   }),
-  features: z.object({
+  features: z.looseObject({
     /** Decision 12: 130% max-bid cap and 30% starting floor exist as config, default OFF. */
     bidMaxCap: z.boolean(),
     bidStartFloor: z.boolean(),
     aiListingDraft: z.boolean(),
   }),
   featureFlags: z.record(z.string(), z.boolean()),
-  avatar: z.object({
+  rewards: z.object({
+    enabled: z.boolean(),
+    signupPoints: z.number().int().nonnegative(),
+    valueOf100PointsCents: z.number().int().positive(),
+  }),
+  avatar: z.looseObject({
     maxInputBytes: z.number().int().positive(),
     minEdgePx: z.number().int().positive(),
     outputPx: z.number().int().positive(),
     acceptedTypes: z.array(z.string()),
   }),
   /** Address autocomplete: typing thresholds and the country restriction (platform_config). */
-  places: z.object({
+  places: z.looseObject({
     minChars: z.number().int().positive(),
     debounceMs: z.number().int().positive(),
     countries: z.array(z.string()).min(1),
   }),
-  listing: z.object({
-    photos: z.object({
+  support: z.looseObject({
+    phone: z.string().nullable(),
+    timezone: z.unknown(),
+    hours: z.unknown(),
+    holidays: z.unknown(),
+    callbackEnabled: z.boolean(),
+    slotsPerWindow: z.number().int().positive(),
+    windowMinutes: z.number().int().positive(),
+    businessDays: z.number().int().positive(),
+  }),
+  listing: z.looseObject({
+    photos: z.looseObject({
       min: z.number().int().positive(),
       max: z.number().int().positive(),
       maxBytes: z.number().int().positive(),
@@ -48,7 +63,7 @@ export const AppConfigSchema = z.object({
       acceptedTypes: z.array(z.string()),
     }),
     /** Listing rules v2 (docs/listing-rules.md). Bidding keys are read by the bidding screens (12c). */
-    pricing: z.object({
+    pricing: z.looseObject({
       maxRentalDays: z.number().int().positive(),
       weeklyDiscountMinDays: z.number().int().positive(),
       monthlyDiscountMinDays: z.number().int().positive(),
@@ -56,7 +71,7 @@ export const AppConfigSchema = z.object({
       suggestedRateBps: z.number().int().positive(),
       suggestedRateMinCents: z.number().int().min(0),
     }),
-    window: z.object({
+    window: z.looseObject({
       maxAdvanceDays: z.number().int().min(0),
       maxOpenDays: z.number().int().positive(),
       noticeOptions: z.array(z.number().int().min(0)).min(1),
@@ -64,9 +79,9 @@ export const AppConfigSchema = z.object({
       closeReminderDays: z.number().int().min(0),
       maxBlockedRanges: z.number().int().positive(),
     }),
-    handoff: z.object({
+    handoff: z.looseObject({
       presets: z.array(
-        z.object({
+        z.looseObject({
           id: z.string().min(1),
           label: z.string().min(1),
           open: z.string().regex(/^\d{2}:\d{2}$/),
@@ -83,7 +98,7 @@ export const AppConfigSchema = z.object({
       maxDeliveryRadiusMiles: z.coerce.number().positive(),
       maxInstallationFeeCents: z.number().int().min(0),
     }),
-    bidding: z.object({
+    bidding: z.looseObject({
       minStartDays: z.number().int().min(0),
       floorBps: z.number().int().positive(),
       capBps: z.number().int().positive(),

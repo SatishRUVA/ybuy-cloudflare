@@ -10,6 +10,7 @@ const PublicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_IMAGE_BASE_URL: z.url().optional(),
   NEXT_PUBLIC_MAP_STYLE_URL: z.url().optional(),
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
 });
 
 const emptyToUndefined = (v: string | undefined) => (v === "" ? undefined : v);
@@ -20,6 +21,7 @@ export const publicEnv = PublicEnvSchema.parse({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: emptyToUndefined(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   NEXT_PUBLIC_IMAGE_BASE_URL: emptyToUndefined(process.env.NEXT_PUBLIC_IMAGE_BASE_URL),
   NEXT_PUBLIC_MAP_STYLE_URL: emptyToUndefined(process.env.NEXT_PUBLIC_MAP_STYLE_URL),
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: emptyToUndefined(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
 });
 
 export const isSupabaseConfigured = Boolean(

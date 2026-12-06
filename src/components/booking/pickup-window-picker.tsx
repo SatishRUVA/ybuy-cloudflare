@@ -5,6 +5,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatSlotDay, formatSlotRange } from "@/lib/handoff/format";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 import type { PickupSlots } from "@/lib/handoff/types";
 
 type Query = {
@@ -37,6 +38,7 @@ export function PickupWindowPicker({
   testId?: string;
 }) {
   const id = useId();
+  const viewerTz = useViewerTimeZone();
   if (query.isError) {
     return (
       <ErrorState
@@ -77,7 +79,7 @@ export function PickupWindowPicker({
           <RadioCard
             key={s.start}
             value={s.start}
-            title={formatSlotRange(s.start, s.end, timezone)}
+            title={formatSlotRange(s.start, s.end, timezone, viewerTz)}
             disabled={s.full}
             unavailableLabel="Full"
             className="p-3"

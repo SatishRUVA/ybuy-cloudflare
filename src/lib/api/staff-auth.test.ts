@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readStaffSession, recordStaffSignIn } from "./staff-auth";
+import { readStaffSession, recordStaffSignIn, sendStaffEmailCode, signInStaffWithGoogle } from "./staff-auth";
 
 const USER = "00000000-0000-4000-8000-000000000040";
 
@@ -75,4 +76,51 @@ it("records staff sign-in through the audited RPC", async () => {
   const { supabase, rpc } = fakeClient({ data: { ok: true } });
   await recordStaffSignIn(supabase);
   expect(rpc).toHaveBeenCalledWith("staff_record_sign_in", {});
+});
+
+it("sends a Super Admin magic link to the correct portal", async () => {
+  const signInWithOtp = vi.fn(async (_options: {
+    email: string;
+    options: { shouldCreateUser: boolean; emailRedirectTo: string; captchaToken: string };
+  }) => ({ error: null }));
+  const supabase = { auth: { signInWithOtp } } as unknown as SupabaseClient;
+  await sendStaffEmailCode(supabase, "staff@example.test", "/control/config", "control", "captcha-token");
+  const options = signInWithOtp.mock.calls[0]?.[0];
+  if (!options) throw new Error("Expected an email sign-in request");
+  const redirect = new URL(options.options.emailRedirectTo);
+  expect(redirect.pathname).toBe("/control/sign-in");
+  expect(redirect.searchParams.get("flow")).toBe("staff");
+  expect(redirect.searchParams.get("next")).toBe("/control/config");
+  expect(options.options.shouldCreateUser).toBe(false);
+  expect(options.options.captchaToken).toBe("captcha-token");
+});
+
+it("refuses a staff email request without a CAPTCHA token", async () => {
+  const signInWithOtp = vi.fn();
+  const supabase = { auth: { signInWithOtp } } as unknown as SupabaseClient;
+  await expect(sendStaffEmailCode(supabase, "staff@example.test", null, "admin", "")).rejects.toThrow("security check");
+  expect(signInWithOtp).not.toHaveBeenCalled();
+});
+
+it.each(["admin", "control"] as const)("returns Google sign-in to the %s portal for MFA", async (portal) => {
+  const signInWithOAuth = vi.fn(async (_options: {
+    provider: string;
+    options: { redirectTo: string };
+  }) => ({ error: null }));
+  const supabase = { auth: { signInWithOAuth } } as unknown as SupabaseClient;
+  await signInStaffWithGoogle(supabase, portal, `/${portal}/bookings`);
+  const options = signInWithOAuth.mock.calls[0]?.[0];
+  if (!options) throw new Error("Expected a Google sign-in request");
+  expect(options.provider).toBe("google");
+  const redirect = new URL(options.options.redirectTo);
+  expect(redirect.pathname).toBe(`/${portal}/sign-in`);
+  expect(redirect.searchParams.get("flow")).toBe("staff");
+  expect(redirect.searchParams.get("next")).toBe(`/${portal}/bookings`);
+});
+
+it("surfaces Google sign-in errors", async () => {
+  const supabase = {
+    auth: { signInWithOAuth: async () => ({ error: new Error("Google unavailable") }) },
+  } as unknown as SupabaseClient;
+  await expect(signInStaffWithGoogle(supabase, "control", "/control")).rejects.toThrow("Google unavailable");
 });

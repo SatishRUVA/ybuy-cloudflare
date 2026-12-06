@@ -75,7 +75,7 @@ test.describe("redirects and route protection", () => {
   test("ignores off-site return URLs", async ({ page, request }) => {
     await seedUser(request, { email: "safe@example.com", onboarded: true });
     await signInWithEmailCode(page, request, "safe@example.com", "https://evil.example/steal");
-    await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
+    await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
   });
 
   test("bounces signed-in users away from /sign-in", async ({ page, request }) => {
@@ -163,6 +163,36 @@ test.describe("OAuth (mocked provider round-trip)", () => {
 });
 
 test.describe("email sign-in", () => {
+  test("the auth service refuses email requests without a CAPTCHA token", async ({ request }) => {
+    const response = await request.post(`${MOCK}/auth/v1/otp`, {
+      data: { email: "missing@example.com", create_user: true },
+    });
+    expect(response.status()).toBe(400);
+    expect((await response.json()).code).toBe("captcha_failed");
+  });
+
+  test("blocks disposable signups but leaves existing accounts usable", async ({ page, request }) => {
+    await gotoHydrated(page, "/sign-in");
+    await page.getByLabel("Email").fill("new@mailinator.com");
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.getByText("Please use a permanent email address.")).toBeVisible();
+    expect((await request.get(`${MOCK}/__mock/last-email?to=new%40mailinator.com`)).status()).toBe(404);
+
+    await seedUser(request, { email: "existing@mailinator.com", onboarded: true });
+    await signInWithEmailCode(page, request, "existing@mailinator.com");
+    await expect(page).not.toHaveURL(/\/sign-in/);
+  });
+
+  for (const domain of ["outlook.com", "icloud.com", "company.example"]) {
+    test(`allows a new ${domain} address`, async ({ page, request }) => {
+      await gotoHydrated(page, "/sign-in");
+      await page.getByLabel("Email").fill(`new@${domain}`);
+      await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+      await expect(page.getByText("Check your inbox")).toBeVisible();
+      expect((await lastEmail(request, `new@${domain}`)).token).toBeTruthy();
+    });
+  }
+
   test("code flow: wrong code is rejected, right code signs in", async ({ page, request }) => {
     await gotoHydrated(page, "/sign-in");
     await page.getByLabel("Email").fill("coder@example.com");

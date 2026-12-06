@@ -38,15 +38,20 @@ async function sha256(text: string) {
 const memory = new Map<string, { minute: number; hits: number }>();
 const MEMORY_LIMIT = 60;
 
-/** Counts one call. Key: the signed-in user, else a hash of the caller IP. false = over the limit. */
-export async function placesRateOk(request: Request): Promise<boolean> {
+/** Key: the signed-in user, else a hash of the caller IP. */
+export async function placesCallerKey(request: Request): Promise<string> {
   const db = await getSupabaseServerClient();
   const user = db ? (await db.auth.getUser()).data.user : null;
   const ip =
     request.headers.get("cf-connecting-ip") ??
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     "unknown";
-  const key = user ? `user:${user.id}` : `ip:${await sha256(ip)}`;
+  return user ? `user:${user.id}` : `ip:${await sha256(ip)}`;
+}
+
+/** Counts one call; false means the caller is over the limit. */
+export async function placesRateOk(request: Request, callerKey?: string): Promise<boolean> {
+  const key = callerKey ?? await placesCallerKey(request);
   const admin = getSupabaseAdminClient();
   if (admin) {
     const { data, error } = await admin.rpc("places_rate_hit", { p_key: key });

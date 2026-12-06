@@ -8,10 +8,10 @@ import { fetchAuctionState } from "@/lib/api/auctions";
 import { useLiveAuctions } from "@/lib/queries/use-auction";
 import { queryKeys } from "@/lib/queries/keys";
 import { formatDailyRate } from "@/lib/search/format";
+import { formatCalendarDate } from "@/lib/time/format";
+import { LocalTime } from "@/components/ui/local-time";
 
-const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const day = (iso: string) => dayFmt.format(new Date(`${iso}T00:00:00Z`));
-const closesFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const day = (iso: string) => formatCalendarDate(iso);
 
 /**
  * The listing page's note about dates that are open for bids: the dates, the current bid, when
@@ -45,8 +45,8 @@ export function BidDatesCard({ listingId }: { listingId: string }) {
         {top !== null ? `Highest bid ${formatDailyRate(top)}` : `Bids start at ${formatDailyRate(s.startingPriceCents)}`}
         {s.maxBidCents !== null ? ` · Book now ${formatDailyRate(s.maxBidCents)}` : ""}
       </p>
-      <p className="text-body-md text-muted-foreground" suppressHydrationWarning>
-        Bidding closes {closesFmt.format(new Date(s.endsAt))}. Pickup only on these dates. Other dates book as usual.
+      <p className="text-body-md text-muted-foreground">
+        Bidding closes <LocalTime iso={s.endsAt} weekday />. Pickup only on these dates. Other dates book as usual.
       </p>
       <Button asChild variant="tonal" size="sm" className="self-start">
         <Link href={`/listings/${listingId}/bid`}>See live bidding</Link>

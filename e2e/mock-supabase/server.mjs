@@ -5,6 +5,12 @@
 // Test-only control routes live under /__mock/*. Never used outside e2e.
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { domainToASCII } from "node:url";
+
+const require = createRequire(import.meta.url);
+const disposableDomains = new Set(require("disposable-email-domains").map((domain) => domainToASCII(domain)));
+const wildcardDomains = require("disposable-email-domains/wildcard.json");
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 55321);
 const SERVICE_KEY = process.env.MOCK_SERVICE_ROLE_KEY ?? "mock-service-role-key";
@@ -14,6 +20,9 @@ function reset() {
   state = {
     users: new Map(), // id -> user
     profiles: new Map(), // id -> row
+    rewardConfig: { enabled: true, signupPoints: 500, valueOf100PointsCents: 100 },
+    signupRewards: new Map(),
+    rewardPhoneClaims: new Map(),
     sessions: new Map(), // access_token -> { id, aal }
     refresh: new Map(), // refresh_token -> user id
     codes: new Map(), // pkce auth code -> user id
@@ -906,7 +915,7 @@ function deliverySlots({ target, start_date, end_date }) {
       if (!state.slotIds.has(key)) state.slotIds.set(key, randomUUID());
       const id = state.slotIds.get(key);
       const taken = state.bookings.some((b) => b.slots.includes(id));
-      return { id, date, windowStart, windowEnd, full: w === d || taken };
+      return { id, date, windowStart, windowEnd, timezone: l.timezone ?? "America/Chicago", full: w === d || taken };
     }),
   );
 }
@@ -1510,6 +1519,8 @@ function userJson(u) {
     role: "authenticated",
     email: u.email,
     email_confirmed_at: u.email_confirmed_at,
+    phone: u.phone ?? "",
+    phone_confirmed_at: u.phone_confirmed_at ?? null,
     new_email: u.new_email ?? undefined,
     app_metadata: { provider: u.provider, providers: [u.provider] },
     user_metadata: u.user_metadata,
@@ -1555,6 +1566,7 @@ function createUser({ email, provider, name, confirmed = true }) {
     avatar_path: null,
     city: null,
     postal_code: null,
+    phone: null,
     recent_places: [],
     intended_use: null,
     active_mode: "renting",
@@ -1980,8 +1992,16 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/otp") {
       const b = body();
+      if (b.gotrue_meta_security?.captcha_token !== "XXXX.DUMMY.TOKEN.XXXX") {
+        return json(res, 400, { code: "captcha_failed", msg: "CAPTCHA verification failed" });
+      }
       if (b.create_user === false && !findByEmail(b.email)) {
         return json(res, 400, { code: "user_not_found", msg: "User not found" });
+      }
+      const domain = domainToASCII(String(b.email).split("@").pop().toLowerCase());
+      if (!findByEmail(b.email) && (disposableDomains.has(domain) ||
+        wildcardDomains.some((wildcard) => domain === wildcard || domain.endsWith(`.${wildcard}`)))) {
+        return json(res, 400, { code: "hook_rejected", msg: "Please use a permanent email address." });
       }
       if (String(b.email).includes("ratelimit")) {
         return json(res, 429, {
@@ -1995,6 +2015,29 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/verify") {
       const b = body();
+      if (b.type === "phone_change") {
+        const u = [...state.users.values()].find((user) => user.phone_change === b.phone);
+        if (!u || u.phone_change !== b.phone || b.token !== "654321") {
+          return json(res, 403, { code: "otp_expired", msg: "SMS code is invalid or expired" });
+        }
+        if ([...state.users.values()].some((other) => other.id !== u.id && other.phone === b.phone && other.phone_confirmed_at)) {
+          return json(res, 422, { code: "phone_exists", msg: "This number is already on another account" });
+        }
+        u.phone = b.phone;
+        u.phone_confirmed_at = now();
+        u.phone_change = null;
+        state.profiles.get(u.id).phone = b.phone;
+        if (u.email_confirmed_at && !state.rewardPhoneClaims.has(b.phone) && !state.signupRewards.has(u.id)) {
+          state.rewardPhoneClaims.set(b.phone, u.id);
+          if (state.rewardConfig.enabled) {
+            state.signupRewards.set(u.id, {
+              id: randomUUID(), points: state.rewardConfig.signupPoints,
+              creditCents: Math.round(state.rewardConfig.signupPoints * state.rewardConfig.valueOf100PointsCents / 100),
+            });
+          }
+        }
+        return json(res, 200, session(u));
+      }
       const mail = [...state.emails]
         .reverse()
         .find((m) =>
@@ -2076,6 +2119,12 @@ const server = createServer(async (req, res) => {
       if (!user) return json(res, 401, { code: "bad_jwt", msg: "invalid JWT" });
       if (req.method === "PUT") {
         const b = body();
+        if (b.phone) {
+          if ([...state.users.values()].some((other) => other.id !== user.id && other.phone === b.phone && other.phone_confirmed_at)) {
+            return json(res, 422, { code: "phone_exists", msg: "This number is already on another account" });
+          }
+          user.phone_change = b.phone;
+        }
         if (b.email) {
           const other = findByEmail(b.email);
           if (other && other.id !== user.id)
@@ -2219,6 +2268,7 @@ const server = createServer(async (req, res) => {
     // ---------------- Public config (stand-in for get_app_config) ----------------
     if (p === "/rest/v1/rpc/get_app_config") {
       return json(res, 200, {
+        environment: "development",
         auth: {
           providers: [
             { id: "google", enabled: true },
@@ -2229,7 +2279,14 @@ const server = createServer(async (req, res) => {
           emailResendSeconds: 60,
         },
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
-        features: { bidMaxCap: false, bidStartFloor: false },
+        features: { bidMaxCap: false, bidStartFloor: false, aiListingDraft: false },
+        featureFlags: {},
+        rewards: state.rewardConfig,
+        support: {
+          phone: null, timezone: "America/Chicago", holidays: [], callbackEnabled: true,
+          slotsPerWindow: 4, windowMinutes: 120, businessDays: 2,
+          hours: Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday"].map((day) => [day, { open: "09:00", close: "17:00" }])),
+        },
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {
@@ -2257,6 +2314,17 @@ const server = createServer(async (req, res) => {
     }
 
     // ---------------- Search (stand-in for search_listings / search_filter_options) ----------------
+    if (p === "/rest/v1/rpc/my_signup_reward_status") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { message: "Sign in to view signup rewards" });
+      const grant = state.signupRewards.get(user.id) ?? null;
+      const claimant = state.rewardPhoneClaims.get(user.phone);
+      const status = !user.phone_confirmed_at ? "unverified"
+        : !state.rewardConfig.enabled ? "rewards_off"
+        : claimant && claimant !== user.id ? "already_claimed"
+        : grant ? "granted" : "pending";
+      return json(res, 200, { userId: user.id, status, grant, balancePoints: grant?.points ?? 0 });
+    }
     if (p === "/rest/v1/rpc/search_filter_options") {
       return json(res, 200, {
         categories: CATEGORIES,

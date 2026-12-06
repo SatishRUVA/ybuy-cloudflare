@@ -1,0 +1,61 @@
+# Checks every pull request into main. Nothing is deployed here.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.head_ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-guard:
+    name: Migration rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Applied migrations are immutable; new ones must be newer
+        run: bash scripts/ci/check-migrations.sh "origin/${{ github.base_ref }}"
+
+  app:
+    name: Types, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm q:types
+      - run: pnpm q:lint
+      - run: pnpm q:unit --maxWorkers=2
+        env:
+          TZ: UTC
+
+  database:
+    name: Database tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start local Supabase (Docker on the runner)
+        run: pnpm exec supabase start
+      - run: pnpm exec supabase db reset
+      - run: pnpm test:db
+      - if: always()
+        run: pnpm exec supabase stop --no-backup

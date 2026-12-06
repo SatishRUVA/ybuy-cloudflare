@@ -332,3 +332,57 @@ body:has([data-wizard-frame]) :is([data-site-header], [data-site-footer], [data-
   --color-hero-accent: #9ca3af;
   --color-ring: #1f2937;
 }
+
+.reward-coin { animation: reward-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.reward-confetti-particle {
+  position: absolute;
+  top: 2rem;
+  left: 50%;
+  width: 0.35rem;
+  height: 0.6rem;
+  background: var(--color-primary);
+  opacity: 0;
+  animation: reward-confetti 1200ms ease-out forwards;
+}
+.reward-confetti-particle:nth-child(even) { background: var(--color-warning); }
+/* Confetti paths (16 particles); CSS instead of inline styles (react/forbid-dom-props). */
+.reward-confetti-particle:nth-child(1) { --reward-x: 120px; --reward-y: 40px; --reward-rotate: 0deg; animation-delay: 0ms; }
+.reward-confetti-particle:nth-child(2) { --reward-x: 110.9px; --reward-y: 70.6px; --reward-rotate: 75deg; animation-delay: 10ms; }
+.reward-confetti-particle:nth-child(3) { --reward-x: 84.9px; --reward-y: 96.6px; --reward-rotate: 150deg; animation-delay: 20ms; }
+.reward-confetti-particle:nth-child(4) { --reward-x: 45.9px; --reward-y: 113.9px; --reward-rotate: 225deg; animation-delay: 30ms; }
+.reward-confetti-particle:nth-child(5) { --reward-x: 0px; --reward-y: 120px; --reward-rotate: 300deg; animation-delay: 40ms; }
+.reward-confetti-particle:nth-child(6) { --reward-x: -45.9px; --reward-y: 113.9px; --reward-rotate: 375deg; animation-delay: 50ms; }
+.reward-confetti-particle:nth-child(7) { --reward-x: -84.9px; --reward-y: 96.6px; --reward-rotate: 450deg; animation-delay: 60ms; }
+.reward-confetti-particle:nth-child(8) { --reward-x: -110.9px; --reward-y: 70.6px; --reward-rotate: 525deg; animation-delay: 70ms; }
+.reward-confetti-particle:nth-child(9) { --reward-x: -120px; --reward-y: 40px; --reward-rotate: 600deg; animation-delay: 80ms; }
+.reward-confetti-particle:nth-child(10) { --reward-x: -110.9px; --reward-y: 9.4px; --reward-rotate: 675deg; animation-delay: 90ms; }
+.reward-confetti-particle:nth-child(11) { --reward-x: -84.9px; --reward-y: -16.6px; --reward-rotate: 750deg; animation-delay: 100ms; }
+.reward-confetti-particle:nth-child(12) { --reward-x: -45.9px; --reward-y: -33.9px; --reward-rotate: 825deg; animation-delay: 110ms; }
+.reward-confetti-particle:nth-child(13) { --reward-x: -0px; --reward-y: -40px; --reward-rotate: 900deg; animation-delay: 120ms; }
+.reward-confetti-particle:nth-child(14) { --reward-x: 45.9px; --reward-y: -33.9px; --reward-rotate: 975deg; animation-delay: 130ms; }
+.reward-confetti-particle:nth-child(15) { --reward-x: 84.9px; --reward-y: -16.6px; --reward-rotate: 1050deg; animation-delay: 140ms; }
+.reward-confetti-particle:nth-child(16) { --reward-x: 110.9px; --reward-y: 9.4px; --reward-rotate: 1125deg; animation-delay: 150ms; }
+.points-balance-highlight { animation: reward-balance-flash 800ms ease-out; }
+@keyframes reward-pop {
+  from { transform: scale(0.6); }
+  to { transform: scale(1); }
+}
+@keyframes reward-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--reward-x), var(--reward-y)) rotate(var(--reward-rotate)); }
+}
+@keyframes reward-balance-flash {
+  from { background: var(--color-selected); box-shadow: 0 0 0 3px var(--color-selected); }
+  to { background: transparent; box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes reward-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    .reward-coin, .reward-confetti-particle { animation: none !important; }
+    .reward-celebration { animation: reward-fade 160ms linear !important; }
+  }
+}

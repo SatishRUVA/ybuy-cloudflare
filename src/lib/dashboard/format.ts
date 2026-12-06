@@ -7,7 +7,7 @@ import type {
   NextAction,
   RenterBid,
 } from "./schema";
-import { formatClock, formatShortDate, formatWindow } from "@/components/booking/format";
+import { formatShortDate, formatWindow } from "@/components/booking/format";
 
 /** Labels only: the server decides every status and next action; these just name them. */
 type Tone = "neutral" | "info" | "success" | "warning" | "error";
@@ -72,32 +72,18 @@ export const NEXT_ACTION: Record<NextAction, string | null> = {
   none: null,
 };
 
-export function handoffSummary(handoff: "pickup" | "delivery", windows: HandoffWindow[]): string {
+export function handoffSummary(
+  handoff: "pickup" | "delivery",
+  windows: HandoffWindow[],
+  viewerTz?: string | null,
+): string {
   if (handoff === "pickup") return "Pickup";
   if (windows.length === 0) return "Delivery";
   const parts = windows.map(
     (w) =>
-      `${w.leg === "drop_off" ? "Drop-off" : "Return"} ${formatShortDate(w.date)}, ${formatWindow(w.start, w.end)}`,
+      `${w.leg === "drop_off" ? "Drop-off" : "Return"} ${formatShortDate(w.date)}, ${formatWindow(w.start, w.end, { tz: w.timezone, viewerTz, date: w.date })}`,
   );
   return `Delivery · ${parts.join(" · ")}`;
-}
-
-/**
- * "Nov 28, 3:30pm" in the given time zone, or the runtime's own zone when none is given. Render it
- * through <LocalTime> (not directly in JSX): the server's zone differs from the viewer's.
- */
-export function formatDateTime(iso: string, timeZone?: string): string {
-  const d = new Date(iso);
-  const parts = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    ...(timeZone ? { timeZone } : {}),
-  }).formatToParts(d);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${get("month")} ${get("day")}, ${formatClock(`${get("hour")}:${get("minute")}`)}`;
 }
 
 /** Whole pages for a total; at least 1. */

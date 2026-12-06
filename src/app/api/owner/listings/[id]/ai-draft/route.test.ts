@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  download.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
+  download.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])], { type: "image/webp" }), error: null });
   rpc.mockImplementation(async (name: string) =>
     name === "ai_draft_reserve"
       ? { data: { usageId: "use-1", model: "vision/model", timeoutSeconds: 20 }, error: null }
@@ -58,7 +58,8 @@ afterEach(() => {
 });
 
 describe("POST /api/owner/listings/[id]/ai-draft", () => {
-  it("returns a validated draft and matches the category", async () => {
+  it.each(["image/webp", "image/jpeg"])("returns a validated draft using the downloaded %s MIME type", async (type) => {
+    download.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])], { type }), error: null });
     const res = await POST(post({ paths: [PATH] }), ctx);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ title: good.title, description: good.description, categoryId: "c-tools" });
@@ -67,7 +68,7 @@ describe("POST /api/owner/listings/[id]/ai-draft", () => {
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer or-test-key");
     const sent = JSON.parse(init.body as string);
     expect(sent.model).toBe("vision/model");
-    expect(JSON.stringify(sent.messages)).toContain("data:image/webp;base64,AQID");
+    expect(JSON.stringify(sent.messages)).toContain(`data:${type};base64,AQID`);
     expect(download).toHaveBeenCalledWith(`${PATH}/w640.webp`);
     expect(finishCalls()).toEqual([expect.objectContaining({ p_usage: "use-1", p_status: "ok" })]);
   });

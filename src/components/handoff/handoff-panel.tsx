@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatSlotClock } from "@/lib/handoff/format";
+import { formatTime } from "@/lib/time/format";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 import type { HandoffState } from "@/lib/handoff/types";
 import { useHandoffAction, useHandoffState, usePickupSlots } from "@/lib/queries/use-handoff";
 import { formatCents } from "@/lib/search/format";
@@ -77,15 +78,15 @@ function ChooseWindows({ bookingId, listingId, startDate, endDate, state }: Prop
 }
 
 function HoldNote({ state }: { state: HandoffState }) {
+  const tz = useViewerTimeZone() ?? state.timezone;
   const h = state.hold;
   if (!h) return null;
-  const tz = state.timezone;
   const text =
     h.status === "authorized"
       ? "A refundable security hold is in place. It isn't a charge."
       : h.status === "requires_action"
         ? state.role === "renter"
-          ? `Your bank needs you to confirm the ${formatCents(h.amountCents)} security hold${h.actionDeadline ? ` by ${formatSlotClock(h.actionDeadline, tz)}` : ""}. Without it there's no PIN and the pickup can't happen.`
+          ? `Your bank needs you to confirm the ${formatCents(h.amountCents)} security hold${h.actionDeadline ? ` by ${formatTime(h.actionDeadline, { tz })}` : ""}. Without it there's no PIN and the pickup can't happen.`
           : "The renter's bank still has to confirm the security hold. The PIN works once it's in place."
         : h.status === "failed"
           ? "The security hold couldn't be placed. We'll try again; the renter may need to update their card."

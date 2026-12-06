@@ -8,9 +8,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import type { HandoffLeg, PinResult, VerifyResult } from "@/lib/handoff/types";
 import { HandoffRejected, useHandoffAction } from "@/lib/queries/use-handoff";
+import { LocalTime } from "@/components/ui/local-time";
 import { QrCode, parseQrPayload, qrPayload } from "./qr";
-
-const fmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 
 function messageOf(error: unknown, fallback: string): string | null {
   if (!error) return null;
@@ -40,7 +39,7 @@ export function ShowPin({ bookingId, leg }: { bookingId: string; leg: HandoffLeg
             {pin.pin}
           </p>
           <QrCode value={qrPayload(leg.id, pin.pin)} label="QR code with your PIN" />
-          <p className="text-body-sm text-muted-foreground">Good until {fmt.format(new Date(pin.expiresAt))}.</p>
+          <p className="text-body-sm text-muted-foreground">Good until <LocalTime iso={pin.expiresAt} variant="time" />.</p>
         </div>
       ) : null}
       <Button variant={pin ? "secondary" : "primary"} onClick={issue} loading={action.isPending} className="self-start">

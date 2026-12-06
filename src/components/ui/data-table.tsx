@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Copy, Lock, SearchX } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { isValidElement, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -24,6 +24,7 @@ type DataTableProps<T> = {
   rowKey: (row: T) => string;
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
+  onSearchChange?: (query: string) => void;
   filter?: {
     label: string;
     value: (row: T) => string;
@@ -49,6 +50,7 @@ export function DataTable<T>({
   rowKey,
   searchText,
   searchPlaceholder = "Search",
+  onSearchChange,
   filter,
   emptyTitle = "Nothing here yet",
   emptyDescription = "No records match this view.",
@@ -106,7 +108,9 @@ export function DataTable<T>({
         columns
           .map((column) => {
             const node = column.cell(row);
-            const text = typeof node === "string" || typeof node === "number" ? String(node) : "";
+            // Timestamps (<AdminTime iso>) export as exact UTC ISO strings.
+            const iso = isValidElement<{ iso?: unknown }>(node) && typeof node.props.iso === "string" ? node.props.iso : "";
+            const text = typeof node === "string" || typeof node === "number" ? String(node) : iso;
             return csvCell(text);
           })
           .join(","),
@@ -147,6 +151,7 @@ export function DataTable<T>({
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
+            onSearchChange?.(event.target.value);
             setPage(0);
           }}
           placeholder={searchPlaceholder}

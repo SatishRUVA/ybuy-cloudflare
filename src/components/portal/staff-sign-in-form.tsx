@@ -7,10 +7,12 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { useAppConfig } from "@/lib/queries/use-app-config";
 import {
   prepareStaffMfa,
   recordStaffSignIn,
   sendStaffEmailCode,
+  signInStaffWithGoogle,
   staffErrorMessage,
   verifyStaffEmailCode,
   verifyStaffMfa,
@@ -19,8 +21,9 @@ import {
 import type { PortalId } from "./portal-nav";
 import { callStaffRpc } from "@/lib/supabase/rpc";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { TurnstileCheck } from "@/components/auth/turnstile-check";
 
-type Stage = "email" | "code" | "mfa";
+type Stage = "email" | "code" | "resume" | "mfa";
 type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string } | null;
 
 const ROLE: Record<PortalId, string> = { admin: "admin", control: "super_admin" };
@@ -35,20 +38,44 @@ export function StaffSignInForm({
   portal,
   demoEmail,
   next,
+  resumeFromLink = false,
+  tokenHash,
 }: {
   portal: PortalId;
   demoEmail: string;
   next?: string;
+  resumeFromLink?: boolean;
+  tokenHash?: string;
 }) {
   const router = useRouter();
+  const { data: config, isError: configError } = useAppConfig();
+  const googleEnabled = config?.auth.providers.some((provider) => provider.id === "google" && provider.enabled);
   const destination = safeNextPath(next, HOME[portal]);
-  const [stage, setStage] = useState<Stage>("email");
+  const [stage, setStage] = useState<Stage>(resumeFromLink ? "resume" : "email");
   const [email, setEmail] = useState(demoEmail);
   const [code, setCode] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [setup, setSetup] = useState<StaffMfaSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaVersion, setCaptchaVersion] = useState(0);
+
+  async function signInWithGoogle() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setError("Staff sign-in is not configured for this environment.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await signInStaffWithGoogle(supabase, portal, destination);
+    } catch (err) {
+      setError(staffErrorMessage(err));
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -61,10 +88,28 @@ export function StaffSignInForm({
     setBusy(true);
     try {
       if (stage === "email") {
-        await sendStaffEmailCode(supabase, email.trim(), destination);
+        try {
+          await sendStaffEmailCode(supabase, email.trim(), destination, portal, captchaToken ?? "");
+        } finally {
+          if (captchaToken) {
+            setCaptchaToken(null);
+            setCaptchaVersion((version) => version + 1);
+          }
+        }
         setStage("code");
       } else if (stage === "code") {
         await verifyStaffEmailCode(supabase, email.trim(), code.trim());
+        const factor = await prepareStaffMfa(supabase);
+        setSetup(factor);
+        setStage("mfa");
+      } else if (stage === "resume") {
+        if (tokenHash) {
+          const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+          if (verifyError) throw verifyError;
+        }
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        if (userError) throw userError;
+        if (!user) throw new Error("This sign-in link could not be verified. Request a new one.");
         const factor = await prepareStaffMfa(supabase);
         setSetup(factor);
         setStage("mfa");
@@ -90,7 +135,7 @@ export function StaffSignInForm({
   }
 
   const title =
-    stage === "email" ? `${LABEL[portal]} sign in` : stage === "code" ? "Check your email" : "Authenticator code";
+    stage === "email" ? `${LABEL[portal]} sign in` : stage === "code" ? "Check your email" : stage === "resume" ? "Continue sign in" : "Authenticator code";
 
   return (
     <div data-portal={portal} className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
@@ -117,8 +162,18 @@ export function StaffSignInForm({
         {stage === "email" ? (
           <div className="mb-5 space-y-3">
             <p className="text-body-md text-muted-foreground">
-              Enter your {LABEL[portal]} email address. Only seeded staff accounts can sign in.
+              Use your {LABEL[portal]} account. Only authorized staff can access this portal.
             </p>
+            {googleEnabled ? (
+              <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => void signInWithGoogle()}>
+                Continue with Google
+              </Button>
+            ) : null}
+            {configError ? (
+              <p role="alert" className="text-body-sm text-destructive">
+                Google sign-in settings could not be loaded. You can use email instead.
+              </p>
+            ) : null}
             <div className="rounded-md bg-surface-low p-3 text-body-sm text-muted-foreground">
               <span className="block text-label-md text-foreground">Demo {LABEL[portal]} email</span>
               <code className="mt-1 block break-all font-mono">{demoEmail}</code>
@@ -127,7 +182,12 @@ export function StaffSignInForm({
         ) : null}
         {stage === "code" ? (
           <p className="mb-5 text-body-md text-muted-foreground">
-            We sent a one-time code to <strong>{email}</strong>. It does not create a customer account.
+            Open the sign-in link on this browser, or enter the one-time code sent to <strong>{email}</strong>.
+          </p>
+        ) : null}
+        {stage === "resume" ? (
+          <p className="mb-5 text-body-md text-muted-foreground">
+            Continue to verify your identity with your authenticator app.
           </p>
         ) : null}
         {stage === "mfa" ? (
@@ -146,7 +206,7 @@ export function StaffSignInForm({
         ) : null}
 
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          <label className="grid gap-2">
+          {stage !== "resume" ? <label className="grid gap-2">
             <span className="text-label-md text-foreground">
               {stage === "mfa" ? "Authenticator code" : stage === "code" ? "Email code" : `${LABEL[portal]} email`}
             </span>
@@ -168,15 +228,24 @@ export function StaffSignInForm({
                 stage === "mfa" ? "Authenticator code" : stage === "code" ? "Email code" : `${LABEL[portal]} email`
               }
             />
-          </label>
+          </label> : null}
+          {stage === "email" ? <TurnstileCheck key={captchaVersion} onToken={setCaptchaToken} /> : null}
           {error ? (
             <p role="alert" className="text-body-md text-destructive">
               {error}
             </p>
           ) : null}
           <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Please wait…" : stage === "email" ? "Send code" : "Continue"}
+            {busy ? "Please wait…" : stage === "email" ? "Send sign-in email" : stage === "resume" ? "Continue to authenticator" : "Continue"}
           </Button>
+          {stage === "resume" ? (
+            <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => {
+              setError(null);
+              setStage("email");
+            }}>
+              Start again
+            </Button>
+          ) : null}
         </form>
         <p className="mt-4 text-body-sm text-muted-foreground">
           {portal === "admin" ? (

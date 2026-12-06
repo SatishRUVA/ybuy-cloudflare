@@ -14,13 +14,13 @@ import {
   Group,
   Hint,
   More,
-  Slots,
   SwitchRow,
   linkButton,
   rangeInput,
 } from "@/components/owner/wizard-ui";
 import { cn } from "@/lib/utils/cn";
 import { formatMoney } from "@/lib/search/format";
+import { runtimeTimeZone } from "@/lib/time/format";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
 import {
   DAY_SETS,
@@ -78,7 +78,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
       ? [{ open: from, close: to }]
       : []
     : presetRanges(rules.presets, chosen);
-  const pickupWindows = slotWindows(ranges, rules.pickupSlotMinutes);
   const deliveryWindows = slotWindows(ranges, rules.deliverySlotMinutes);
   const slotHours = rules.deliverySlotMinutes / 60;
   const pickupMinutes = rules.pickupSlotMinutes;
@@ -86,7 +85,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
   const feeCents = dollarsToCents(fee);
   const instCents = dollarsToCents(installFee);
   const problems: Record<string, string> = {};
-  if (street.trim().length < 3 || city.trim().length < 2 || !/^[A-Za-z]{2}$/.test(state.trim()) || !/^\d{5}$/.test(zip.trim()))
+  if (street.trim().length < 3 || !placeId || !/^\d{5}$/.test(zip.trim()))
     problems.address = "Choose your pickup address";
   if (area.trim().length < 2) problems.area = "Enter your neighborhood";
   if (pickupArea.trim().length < 2) problems.pickupArea = "Describe the pickup area";
@@ -111,7 +110,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
   function submit() {
     setTried(true);
     if (why) return;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || data.timezone || null;
+    const zone = runtimeTimeZone() || data.timezone || null;
     void save("handoff", {
       area: area.trim(),
       pickupArea: pickupArea.trim(),
@@ -166,6 +165,14 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
               placeholder="Start typing your address"
               onValueChange={(text) => {
                 setStreet(text);
+                if (placeId) {
+                  setCity("");
+                  setState("");
+                  setZip("");
+                  setArea("");
+                  setPickupArea("");
+                  setUnit("");
+                }
                 setPlaceId("");
               }}
               onSelect={(p) => {
@@ -174,28 +181,13 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 setState(p.state);
                 setZip(p.zip);
                 setPlaceId(p.placeId);
-                if (!area.trim() && p.neighborhood) setArea(p.neighborhood);
-                if (!pickupArea.trim() && (p.neighborhood || p.city)) setPickupArea(`Near ${p.neighborhood || p.city}`);
+                const publicArea = p.neighborhood || p.city;
+                setArea(publicArea);
+                setPickupArea(publicArea ? `Near ${publicArea}` : "");
               }}
             />
           )}
         </Field>
-        <div className="flex flex-wrap items-start gap-x-3">
-          <Field label="Apt / Suite" className="w-32">
-            {(c) => <Input {...c} value={unit} maxLength={40} onChange={(ev) => setUnit(ev.target.value)} />}
-          </Field>
-          <Field label="City" required className="min-w-40 flex-1">
-            {(c) => <Input {...c} value={city} maxLength={60} onChange={(ev) => setCity(ev.target.value)} />}
-          </Field>
-          <Field label="State" required className="w-24">
-            {(c) => <Input {...c} value={state} maxLength={2} onChange={(ev) => setState(ev.target.value)} />}
-          </Field>
-          <Field label="Pickup ZIP code" required className="w-36" error={fieldError(error, ["unknown_zip"])}>
-            {(c) => (
-              <NumberInput {...c} value={zip} maxLength={5} autoComplete="postal-code" onValueChange={setZip} />
-            )}
-          </Field>
-        </div>
         <div className="flex flex-wrap items-start gap-x-3">
           <Field
             label="Neighborhood"
@@ -204,19 +196,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
             className="min-w-52 flex-1"
             error={e("area") ?? fieldError(error, ["invalid_area"])}
           >
-            {(c) => (
-              <AddressAutocomplete
-                {...c}
-                kind="place"
-                value={area}
-                maxLength={80}
-                onValueChange={setArea}
-                onSelect={(p) => {
-                  setArea(p.neighborhood || p.city || area);
-                  if (!pickupArea.trim()) setPickupArea(`Near ${p.neighborhood || p.city}`);
-                }}
-              />
-            )}
+            {(c) => <Input {...c} value={area} readOnly />}
           </Field>
           <Field
             label="Pickup area"
@@ -225,9 +205,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
             className="min-w-52 flex-1"
             error={e("pickupArea") ?? fieldError(error, ["invalid_pickup_area"])}
           >
-            {(c) => (
-              <Input {...c} value={pickupArea} maxLength={120} onChange={(ev) => setPickupArea(ev.target.value)} />
-            )}
+            {(c) => <Input {...c} value={pickupArea} readOnly />}
           </Field>
         </div>
       </Card>
@@ -285,10 +263,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
         {e("hours") ?? fieldError(error, ["invalid_hours", "invalid_preset"]) ? (
           <ErrorText>{e("hours") ?? error?.message}.</ErrorText>
         ) : null}
-        <Hint className="mt-3.5">
-          Renters choose a {pickupMinutes >= 60 ? `${pickupMinutes / 60}-hour` : `${pickupMinutes}-minute`} pickup time:
-        </Hint>
-        <Slots label="Pickup windows" items={pickupWindows} empty="Set your hours to see times." />
         <More summary="More options">
           <Group label="Handoffs at the same time">
             <Choice label="Handoffs at the same time" value={capacity} onChange={setCapacity} options={capOptions} />
@@ -348,12 +322,6 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 </div>
               )}
             </Field>
-            <Hint className="mt-2.5">Renters choose a {slotHours}-hour delivery window:</Hint>
-            <Slots
-              label="Delivery windows"
-              items={deliveryWindows}
-              empty={`Your hours are too short for a ${slotHours}-hour window.`}
-            />
           </div>
         ) : null}
         <div className="mt-4 border-t border-border pt-4">

@@ -4,6 +4,7 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+create role supabase_auth_admin nologin;
 
 create schema auth;
 create schema storage;
@@ -16,6 +17,8 @@ create table auth.users (
   raw_user_meta_data jsonb default '{}'::jsonb,
   raw_app_meta_data jsonb default '{}'::jsonb,
   phone text,
+  phone_change text default '',
+  phone_confirmed_at timestamptz,
   encrypted_password text,
   banned_until timestamptz,
   updated_at timestamptz default now()
@@ -89,6 +92,7 @@ grant execute on all functions in schema extensions to anon, authenticated, serv
 create schema vault;
 create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
 insert into vault.decrypted_secrets values ('handoff_pin_key', 'test-handoff-pin-key-0123456789');
+insert into vault.decrypted_secrets values ('reward_phone_hmac_key', 'test-reward-phone-key-0123456789abcdef');
 
 create function extensions.hmac(data text, key text, type text) returns bytea
 language plpgsql immutable as $$

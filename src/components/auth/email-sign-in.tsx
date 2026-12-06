@@ -22,6 +22,7 @@ import {
 } from "@/lib/validation/auth";
 import { AuthErrorBanner } from "./auth-error-banner";
 import { useCountdown } from "./use-countdown";
+import { TurnstileCheck } from "./turnstile-check";
 
 type Props = { next: string | null; resendSeconds: number; disabled?: boolean };
 
@@ -38,6 +39,8 @@ export function EmailSignIn({ next, resendSeconds, disabled }: Props) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [error, setError] = useState<AuthErrorCode | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaVersion, setCaptchaVersion] = useState(0);
   const remaining = useCountdown(resendAt);
 
   const emailForm = useForm<EmailSignInValues>({
@@ -52,12 +55,17 @@ export function EmailSignIn({ next, resendSeconds, disabled }: Props) {
   async function send(email: string) {
     setError(null);
     try {
-      await sendEmailSignIn(email, next);
+      await sendEmailSignIn(email, captchaToken ?? "", next);
       setSentTo(email);
       setResendAt(Date.now() + resendSeconds * 1000);
       codeForm.reset();
     } catch (err) {
       setError(codeOf(err));
+    } finally {
+      if (captchaToken) {
+        setCaptchaToken(null);
+        setCaptchaVersion((version) => version + 1);
+      }
     }
   }
 
@@ -100,6 +108,7 @@ export function EmailSignIn({ next, resendSeconds, disabled }: Props) {
             />
           )}
         </FormField>
+        <TurnstileCheck key={captchaVersion} onToken={setCaptchaToken} />
         <Button
           type="submit"
           variant="secondary"
@@ -128,6 +137,7 @@ export function EmailSignIn({ next, resendSeconds, disabled }: Props) {
         }
       />
       {error ? <AuthErrorBanner code={error} /> : null}
+      <TurnstileCheck key={captchaVersion} onToken={setCaptchaToken} />
       <form noValidate onSubmit={codeForm.handleSubmit(verify)} className="flex flex-col gap-3">
         <FormField label="6-digit code" error={codeForm.formState.errors.code?.message} required>
           {(p) => (

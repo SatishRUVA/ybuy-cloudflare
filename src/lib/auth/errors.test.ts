@@ -11,6 +11,10 @@ describe("auth error mapping", () => {
     ).toBe("provider_email_missing");
   });
 
+  it("reports disposable-domain rejection from an OAuth signup", () => {
+    expect(fromOAuthRedirect("access_denied", "Please use a permanent email address.")).toBe("disposable_email");
+  });
+
   it("falls back to a generic OAuth failure", () => {
     expect(fromOAuthRedirect("server_error", "Unexpected")).toBe("oauth_failed");
   });

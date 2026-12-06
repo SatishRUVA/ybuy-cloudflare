@@ -1,5 +1,6 @@
 import { Star } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LocalTime } from "@/components/ui/local-time";
 import type { ReviewList } from "@/lib/reviews/schema";
 
 export function RatingSummary({ average, count }: { average: number | null; count: number }) {
@@ -46,7 +47,7 @@ export function ReviewItems({ reviews }: { reviews: ReviewList }) {
               </span>
               <span>{r.authorName}</span>
               <span className="text-muted-foreground">
-                · {r.role === "renter" ? "Renter" : "Owner"} · {new Date(r.createdAt).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}
+                · {r.role === "renter" ? "Renter" : "Owner"} · <LocalTime iso={r.createdAt} variant="date" year />
               </span>
             </p>
             {r.listingTitle ? <p className="text-label-md text-muted-foreground">{r.listingTitle}</p> : null}
