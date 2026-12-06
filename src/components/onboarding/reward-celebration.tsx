@@ -1,13 +1,11 @@
 "use client";
 
 import { Coins } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { SignupGrant } from "@/lib/api/rewards";
 import { formatCents } from "@/lib/search/format";
 import { useAnimatedNumber, useReducedMotion } from "@/lib/ui/use-animated-number";
-
-type ParticleStyle = CSSProperties & { "--reward-x": string; "--reward-y": string; "--reward-rotate": string };
 
 export function RewardCelebration({ grant, onContinue }: { grant: SignupGrant; onContinue: () => void }) {
   const reduced = useReducedMotion();
@@ -25,16 +23,9 @@ export function RewardCelebration({ grant, onContinue }: { grant: SignupGrant; o
     <div data-reward-celebration className="reward-celebration relative isolate overflow-hidden rounded-xl border border-primary/20 bg-success-container p-6 text-center">
       {confetti && !reduced ? (
         <div data-reward-confetti aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          {Array.from({ length: 16 }, (_, index) => {
-            const angle = index * Math.PI / 8;
-            const style: ParticleStyle = {
-              "--reward-x": `${Math.cos(angle) * 120}px`,
-              "--reward-y": `${Math.sin(angle) * 80 + 40}px`,
-              "--reward-rotate": `${index * 75}deg`,
-              animationDelay: `${index * 10}ms`,
-            };
-            return <span key={index} style={style} className="reward-confetti-particle" />;
-          })}
+          {Array.from({ length: 16 }, (_, index) => (
+            <span key={index} className="reward-confetti-particle" />
+          ))}
         </div>
       ) : null}
       <span className="reward-coin mx-auto grid size-16 place-items-center rounded-full bg-warning-container text-warning-foreground">
