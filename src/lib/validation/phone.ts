@@ -13,5 +13,5 @@ export function verificationPhone(value: string): string | null {
   if (real) return real;
   if (!isDevTestOtpTarget() || !/^[+0-9(). -]+$/.test(value.trim())) return null;
   const compact = value.trim().replace(/[(). -]/g, "");
-  return /^(?:\+?1)?555555010[0-2]$/.test(compact) ? `+1${compact.slice(-10)}` : null;
+  return /^(?:\+?1)?55555501[0-9]{2}$/.test(compact) ? `+1${compact.slice(-10)}` : null;
 }

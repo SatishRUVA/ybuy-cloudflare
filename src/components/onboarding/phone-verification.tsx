@@ -8,9 +8,11 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PhoneMfaRequiredError, requestPhoneCode, verifyPhoneCode, verifyPhoneMfa } from "@/lib/api/phone";
+import { getSignupRewardStatus, type SignupRewardStatus } from "@/lib/api/rewards";
 import type { AppConfig } from "@/lib/api/schemas/config";
 import { isDevTestOtpTarget } from "@/lib/auth/sms-config";
 import { queryKeys } from "@/lib/queries/keys";
+import { RewardCelebration } from "./reward-celebration";
 
 export function PhoneVerification({
   rewards, verified = false, onDone, onSkip,
@@ -32,6 +34,10 @@ export function PhoneVerification({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(verified);
+  const [receipt, setReceipt] = useState<SignupRewardStatus | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const baseline = useRef<SignupRewardStatus | null>(null);
+  const verifiedInThisFlow = useRef(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const credit = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 })
@@ -49,10 +55,42 @@ export function PhoneVerification({
     if (factorId) codeRef.current?.focus();
   }, [factorId]);
 
+  useEffect(() => {
+    if (!verified || !done || verifiedInThisFlow.current) return;
+    let active = true;
+    void getSignupRewardStatus().then((value) => {
+      if (!active) return;
+      baseline.current = value;
+      setReceipt(value);
+    }).catch(() => {
+      if (active) setError("Could not load signup rewards. Try again.");
+    });
+    return () => { active = false; };
+  }, [verified, done]);
+
+  async function refreshReward() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (baseline.current) await queryClient.cancelQueries({ queryKey: queryKeys.signupReward(baseline.current.userId) });
+      const value = await getSignupRewardStatus();
+      if (baseline.current && value.userId !== baseline.current.userId) {
+        throw new Error("Your account changed. Refresh this page to view your points.");
+      }
+      queryClient.setQueryData(queryKeys.signupReward(value.userId), value);
+      setReceipt(value);
+      setCelebrate(verifiedInThisFlow.current && value.status === "granted" && value.grant !== null
+        && baseline.current !== null && value.grant.id !== baseline.current.grant?.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load signup rewards. Try again.");
+    } finally { setBusy(false); }
+  }
+
   async function send() {
     setBusy(true);
     setError(null);
     try {
+      if (!baseline.current) baseline.current = await getSignupRewardStatus();
       const canonical = await requestPhoneCode(sentTo ?? phone);
       deadline.current = Date.now() + 60_000;
       setRemaining(60);
@@ -74,19 +112,26 @@ export function PhoneVerification({
     setError(null);
     try {
       await verifyPhoneCode(sentTo, code);
-      setDone(true);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.authUser }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.myProfile }),
-      ]);
-      onDone?.();
     } catch (cause) {
       if (cause instanceof PhoneMfaRequiredError) setFactorId(cause.factorId);
       else setAttempts((n) => n + 1);
       setError(cause instanceof Error ? cause.message : "Could not verify the code. Try again.");
-    } finally {
       setBusy(false);
+      return;
     }
+    verifiedInThisFlow.current = true;
+    setDone(true);
+    setSentTo(null);
+    setCode("");
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.authUser }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.myProfile }),
+        refreshReward(),
+      ]);
+    } catch {
+      setError("Phone verified, but account details could not be refreshed. Try again.");
+    } finally { setBusy(false); }
   }
 
   async function verifyAuthenticator() {
@@ -108,28 +153,43 @@ export function PhoneVerification({
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5" aria-labelledby="phone-title">
-      <h2 id="phone-title" className="text-title-lg">{done ? "Phone verified" : "Add your phone"}</h2>
-      <p className="text-body-md text-muted-foreground">
-        {done ? "Your phone is verified. Support call-backs are available." : `Add phone, earn ${rewards.signupPoints} points (${credit}) in rental credit. Points are never paid out.`}
-      </p>
-      {isDevTestOtpTarget() ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="phone-title" className="text-title-lg">{done ? "Phone verified" : "Add your phone"}</h2>
+        {!done && rewards.enabled ? <span className="rounded-full bg-warning-container px-3 py-1 text-label-md text-warning-foreground">+{rewards.signupPoints} points {"\u00b7"} {credit} rental credit</span> : null}
+      </div>
+      {!done ? <p className="text-body-md text-muted-foreground">
+        {rewards.enabled ? `Add phone, earn ${rewards.signupPoints} points (${credit}) in rental credit. Points are never paid out.` : "Verify your phone for support call-backs. Messages are always available."}
+      </p> : null}
+      {!done && isDevTestOtpTarget() && !factorId ? (
         <p className="text-body-sm text-muted-foreground">
-          Test mode: use 555-555-0100, code 000000. Test numbers do not earn signup credit.
+          Test mode: use 555-555-0100, code 000000. Each test number earns the bonus once. Use 555-555-0101, 0102{"\u2026"} for more accounts.
         </p>
       ) : null}
       {error ? <Banner tone="error" title={error} /> : null}
       {done ? (
         <>
-          <p role="status" className="text-body-md">
-            {rewards.enabled ? "Your eligible signup credit is applied automatically, once per phone." : "Rewards are currently off. Your eligibility is saved for when rewards are enabled."}
-          </p>
-          {!onSkip ? <Button variant="secondary" onClick={() => { setDone(false); setSentTo(null); setError(null); }}>Change phone</Button> : null}
+          {celebrate && receipt?.grant ? (
+            <RewardCelebration grant={receipt.grant} onContinue={() => { setCelebrate(false); onDone?.(); }} />
+          ) : (
+            <>
+              {!receipt && !error ? <p className="text-body-md">Checking signup reward...</p> : null}
+              {receipt?.status === "already_claimed" ? <p className="text-body-md">Phone verified. This number already earned the signup bonus.</p> : null}
+              {receipt?.status === "pending" ? <p className="text-body-md">Phone verified. Your signup bonus is awaiting confirmation.</p> : null}
+              {receipt?.status === "granted" || receipt?.status === "already_granted" ? <p className="text-body-md">Your signup bonus was already added.</p> : null}
+              {onDone && receipt ? <Button disabled={busy} onClick={onDone}>Continue</Button> : null}
+              {!onSkip ? <Button variant="secondary" disabled={busy} onClick={() => {
+                setDone(false); setSentTo(null); setError(null); setReceipt(null);
+                baseline.current = null; verifiedInThisFlow.current = false;
+              }}>Change phone</Button> : null}
+            </>
+          )}
+          {error ? <Button variant="secondary" disabled={busy} onClick={() => void refreshReward()}>Retry reward status</Button> : null}
         </>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void (factorId ? verifyAuthenticator() : sentTo ? verify() : send()); }}>
           {factorId ? (
             <>
-              <p className="text-body-md">Your account uses two-step verification. Enter your authenticator code to continue.</p>
+              <p className="text-body-md">Your account uses two-step verification. Use the current code from your authenticator app, not the SMS test code.</p>
               <FormField label="Authenticator code" required>
                 {(p) => <Input {...p} ref={codeRef} value={authenticatorCode} onChange={(e) => { setAuthenticatorCode(e.target.value); setError(null); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />}
               </FormField>

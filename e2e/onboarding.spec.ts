@@ -139,8 +139,10 @@ test("completes onboarding, returns to the destination and wires the mode switch
   await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
 });
 
-test("verifies the onboarding phone using a phone-change SMS code", async ({ page, request }) => {
-  await signInWithEmailCode(page, request, "phone@example.com");
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+test(`verifies the onboarding phone using a phone-change SMS code (${reducedMotion})`, async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion });
+  await signInWithEmailCode(page, request, `phone-${reducedMotion}@example.com`);
   await fillProfile(page);
   await page.getByRole("checkbox", { name: /I agree to YBuy's/ }).check();
   await saveButton(page).click();
@@ -149,8 +151,23 @@ test("verifies the onboarding phone using a phone-change SMS code", async ({ pag
   await expect(page.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
   await page.getByLabel("6-digit SMS code").fill("654321");
   await page.getByRole("button", { name: "Verify phone" }).click();
+  const celebration = page.locator("[data-reward-celebration]");
+  await expect(celebration).toBeVisible();
+  await expect(celebration.getByRole("status")).toHaveText("500 points added. 5 dollars rental credit.");
+  await expect(celebration.getByRole("button", { name: "Continue" })).toBeFocused();
+  await expect(celebration.locator(".tabular-nums")).toHaveText("+500");
+  await expect(page.locator("[data-site-header]")).toContainText("500");
+  if (reducedMotion === "reduce") {
+    await expect(page.locator("[data-reward-confetti]")).toHaveCount(0);
+    expect(await celebration.evaluate((element) => getComputedStyle(element).animationDuration)).toBe("0.16s");
+  } else {
+    expect(await celebration.locator(".reward-coin").evaluate((element) => getComputedStyle(element).animationDuration)).toBe("0.3s");
+    await expect(page.locator("[data-reward-confetti]")).toHaveCount(0, { timeout: 1500 });
+  }
+  await celebration.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
 });
+}
 
 test("unverified provider email must be confirmed by email link before finishing", async ({
   page,

@@ -18,6 +18,7 @@ import { useMyProfile } from "@/lib/queries/use-profile";
 import { useAuthUser } from "@/lib/queries/use-profile";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { PhoneVerification } from "@/components/onboarding/phone-verification";
+import { PointsBalance } from "./points-balance";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
 const h2 = "text-title-lg text-foreground";
@@ -60,9 +61,10 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
   return (
     <section aria-labelledby="profile-h" className={card}>
-      <h2 id="profile-h" className={h2}>
-        Profile
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="profile-h" className={h2}>Profile</h2>
+        {p?.id ? <PointsBalance userId={p.id} /> : null}
+      </div>
       <form onSubmit={(e) => void save(e)} className="grid max-w-xl gap-3 sm:grid-cols-2">
         {msg ? <Banner tone={msg.tone} title={msg.text} className="sm:col-span-2" /> : null}
         <FormField label="First name" required>
@@ -82,7 +84,7 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
         </Button>
       </form>
       {config.data && auth.data ? (
-        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} onDone={() => { if (returnTo) router.push(returnTo); }} />
+        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} onDone={returnTo ? () => router.push(returnTo) : undefined} />
       ) : <p role="status">{config.isError || auth.isError ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );
