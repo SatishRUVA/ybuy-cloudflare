@@ -18,6 +18,7 @@ export function previewFromData(data: WizardData, config: WizardConfig, today: s
     dailyRateCents: data.pricing?.dailyRateCents ?? 0,
     weeklyBps: data.pricing?.weeklyDiscountBps ?? 0,
     monthlyBps: data.pricing?.monthlyDiscountBps ?? 0,
+    bookingMode: data.bookingMode ?? "instant",
     windowDays: data.window
       ? Math.round((Date.parse(data.window.closesOn) - Date.parse(data.window.opensOn)) / 86_400_000) + 1
       : null,

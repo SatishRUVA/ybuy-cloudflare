@@ -102,11 +102,12 @@ export function buildCheckoutSessionParams(
     line_items: checkoutLineItems(ctx.booking),
     ...(opts.paymentMethodConfig ? { payment_method_configuration: opts.paymentMethodConfig } : {}),
     payment_intent_data: {
+      ...(ctx.booking.bookingMode === "request" ? { capture_method: "manual" as const } : {}),
       // Saves the card for the off-session security hold placed before handoff (Phase 8).
       setup_future_usage: "off_session",
       // Links the charge to the owner transfer made after Connect onboarding (Phase 9).
       transfer_group: `booking_${id}`,
-      metadata: { booking_id: id },
+      metadata: { booking_id: id, ...(ctx.booking.bookingMode === "request" ? { kind: "booking_request" } : {}) },
       description: `YBuy booking ${id.slice(0, 8)}`,
     },
     expires_at: opts.expiresAt,

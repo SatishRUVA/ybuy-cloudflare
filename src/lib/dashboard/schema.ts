@@ -20,6 +20,7 @@ export type HandoffWindow = z.infer<typeof Window>;
 
 const BookingStatus = z.enum([
   "pending_payment",
+  "requested",
   "confirmed",
   "ready",
   "in_progress",
@@ -30,6 +31,7 @@ const BookingStatus = z.enum([
   "no_show",
   "unresolved",
   "cancelled",
+  "declined",
   "expired",
 ]);
 export type DashboardBookingStatus = z.infer<typeof BookingStatus>;
@@ -242,6 +244,27 @@ export const OwnerAuctionSchema = z.object({
 });
 export type OwnerAuction = z.infer<typeof OwnerAuctionSchema>;
 export const OwnerAuctionsSchema = paged(OwnerAuctionSchema);
+
+export const OwnerBookingRequestSchema = z.object({
+  bookingId: z.uuid(),
+  listingId: z.uuid(),
+  listingTitle: z.string(),
+  photoPath: z.string().nullable(),
+  renterFirstName: z.string(),
+  renterRatingAverage: z.number().nullable(),
+  renterRatingCount: z.number().int().nonnegative(),
+  startDate: z.string(),
+  endDate: z.string(),
+  quantity: z.number().int().positive(),
+  totalCents: z.number().int().nonnegative(),
+  replyBy: z.string(),
+});
+export type OwnerBookingRequest = z.infer<typeof OwnerBookingRequestSchema>;
+export const OwnerBookingRequestsSchema = z.object({
+  serverNow: z.string(),
+  items: z.array(OwnerBookingRequestSchema),
+});
+export type OwnerBookingRequests = z.infer<typeof OwnerBookingRequestsSchema>;
 
 export const BadgesSchema = z.object({ renting: z.number().int(), owning: z.number().int() });
 export type Badges = z.infer<typeof BadgesSchema>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera } from "lucide-react";
+import { Camera, Hand, Zap } from "lucide-react";
 import { formatMoney } from "@/lib/search/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -12,6 +12,7 @@ export type PreviewState = {
   dailyRateCents: number;
   weeklyBps: number;
   monthlyBps: number;
+  bookingMode: "instant" | "request";
   windowDays: number | null;
   /** Set only when the listing opens after today. */
   opensOn: string | null;
@@ -90,6 +91,19 @@ export function ListingPreview({
               ))}
             </ul>
           ) : null}
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-selected px-2.5 py-1 text-label-sm font-semibold text-primary">
+              {state.bookingMode === "request" ? (
+                <Hand aria-hidden="true" className="size-3.5" />
+              ) : (
+                <Zap aria-hidden="true" className="size-3.5" />
+              )}
+              {state.bookingMode === "request" ? "Request to book" : "Instant book"}
+            </span>
+            <span className="rounded-full bg-primary px-3 py-1.5 text-label-md font-semibold text-primary-foreground">
+              {state.bookingMode === "request" ? "Request to book" : "Book now"}
+            </span>
+          </div>
         </div>
       </div>
       <p className="mt-2.5 text-label-md font-normal text-muted-foreground">{note}</p>

@@ -44,6 +44,7 @@ export const PricingInputSchema = z.object({
   quantity: z.number().int().min(0).max(100_000),
   weeklyDiscountBps: z.number().int().min(0).max(100_000),
   monthlyDiscountBps: z.number().int().min(0).max(100_000),
+  bookingMode: z.enum(["instant", "request"]).default("instant"),
   expectedUpdatedAt: token,
 });
 export const AvailabilityInputSchema = z.object({
@@ -141,6 +142,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   locked_delivery: "Delivery can't be turned off while bookings use it.",
   locked_installation: "Installation can't be turned off while bookings use it.",
   locked_auction: "This auction has bids and can't be changed.",
+  invalid_booking_mode: "Choose how renters book this listing.",
   listing_closed: "This listing has closed. Reopen it from your dashboard.",
   not_closed: "Only closed listings can be reopened.",
   window_too_short: "Bidding needs dates at least 2 days away, and this listing closes before then.",
@@ -213,6 +215,7 @@ export type WizardData = {
   description: string;
   categoryId: string | null;
   itemValueCents: number;
+  bookingMode: "instant" | "request";
   photos: { path: string; url: string | null }[];
   pricing: {
     dailyRateCents: number;
@@ -264,6 +267,7 @@ export type WizardConfig = {
     maxDiscountBps: number;
     suggestedRateBps: number;
     suggestedRateMinCents: number;
+    bookingRequestHours: number;
   };
   window: {
     maxAdvanceDays: number;

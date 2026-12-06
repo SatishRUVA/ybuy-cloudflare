@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Hand, Zap } from "lucide-react";
 import { NumberInput } from "@/components/ui/number-input";
+import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { StepShell, fieldError, type StepProps } from "@/components/owner/step-shell";
 import { Card, ErrorText, Field, Hint, NumberStepper } from "@/components/owner/wizard-ui";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
@@ -11,7 +13,7 @@ import { formatMoney } from "@/lib/search/format";
 const pct = (bps: number | null | undefined) => Math.round((bps ?? 0) / 100);
 
 /** Price screen, part 1: daily price, units, weekly and monthly discounts (whole %), and what a renter pays. */
-export function StepPricing({ data, config, error, saving, save, back, preview }: StepProps) {
+export function StepPricing({ data, config, error, saving, save, saveBookingMode, back, preview }: StepProps) {
   const p = data.pricing;
   const { pricing: rules } = config;
   const suggested = suggestedDailyCents(data.itemValueCents, rules.suggestedRateBps, rules.suggestedRateMinCents);
@@ -21,6 +23,8 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
   const [qty, setQty] = useState(Math.max(p?.quantity ?? 1, 1));
   const [weekly, setWeekly] = useState(p ? pct(p.weeklyDiscountBps) : Math.min(10, maxPct));
   const [monthly, setMonthly] = useState(p ? pct(p.monthlyDiscountBps) : Math.min(25, maxPct));
+  const [bookingMode, setBookingMode] = useState<"instant" | "request">(data.bookingMode ?? "instant");
+  const [savingMode, setSavingMode] = useState(false);
   const [tried, setTried] = useState(false);
   const minQty = data.locks.minQuantity;
 
@@ -39,8 +43,23 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
   const why = Object.values(problems)[0];
 
   useEffect(() => {
-    preview({ dailyRateCents: cents ?? 0, weeklyBps, monthlyBps });
-  }, [cents, weeklyBps, monthlyBps, preview]);
+    preview({ dailyRateCents: cents ?? 0, weeklyBps, monthlyBps, bookingMode });
+  }, [cents, weeklyBps, monthlyBps, bookingMode, preview]);
+
+  async function changeBookingMode(value: string) {
+    if (value !== "instant" && value !== "request") return;
+    const next = value;
+    setBookingMode(next);
+    if (data.status !== "draft" && saveBookingMode) {
+      setSavingMode(true);
+      try {
+        const saved = await saveBookingMode(next);
+        if (!saved) setBookingMode(data.bookingMode ?? "instant");
+      } finally {
+        setSavingMode(false);
+      }
+    }
+  }
 
   function submit() {
     setTried(true);
@@ -50,6 +69,7 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
       quantity: qty,
       weeklyDiscountBps: weeklyBps,
       monthlyDiscountBps: monthlyBps,
+      bookingMode,
       expectedUpdatedAt: data.updatedAt,
     });
   }
@@ -63,7 +83,6 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
       <li key={days} className="rounded-md bg-surface-low px-3 py-2.5">
         <span className="block text-label-sm font-normal text-muted-foreground">{label}</span>
         <span className="text-title-md text-foreground tabular-nums">{formatMoney(net)}</span>
-        {off ? <s className="ml-1.5 text-label-sm font-normal text-muted-foreground">{formatMoney(full)}</s> : null}
       </li>
     );
   };
@@ -87,7 +106,6 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
               kind="money"
               prefix="$"
               suffix="per day"
-              placeholder={suggested > 0 ? centsToDollars(suggested) : undefined}
               value={rate}
               onValueChange={setRate}
             />
@@ -135,6 +153,42 @@ export function StepPricing({ data, config, error, saving, save, back, preview }
           <NumberStepper label="Quantity" value={qty} onChange={setQty} min={Math.max(1, minQty)} max={99} invalid={Boolean(quantityError)} />
         </div>
         {quantityError ? <ErrorText>{quantityError}</ErrorText> : null}
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 text-title-md text-foreground">How renters book</h2>
+        <RadioCardGroup
+          aria-label="How renters book"
+          value={bookingMode}
+          aria-disabled={savingMode || undefined}
+          onValueChange={(value) => void changeBookingMode(value)}
+          className="grid gap-3 md:grid-cols-2"
+        >
+          <RadioCard
+            value="instant"
+            disabled={savingMode}
+            title="Instant book"
+            description={
+              <>
+                Renters book and pay right away.
+                <span className="mt-1 block text-label-sm font-semibold text-primary">Recommended · more bookings</span>
+              </>
+            }
+            icon={<Zap aria-hidden="true" />}
+          />
+          <RadioCard
+            value="request"
+            disabled={savingMode}
+            title="Approve each request"
+            description={`You accept or decline within ${config.pricing.bookingRequestHours} hours. Their card isn't charged until you accept.`}
+            icon={<Hand aria-hidden="true" />}
+          />
+        </RadioCardGroup>
+        {bookingMode === "request" ? (
+          <p className="mt-3 rounded-md bg-surface-low px-3 py-2.5 text-body-md text-muted-foreground">
+            Requests you don&apos;t answer in {config.pricing.bookingRequestHours} hours expire, and the renter&apos;s card is released.
+          </p>
+        ) : null}
       </Card>
     </StepShell>
   );

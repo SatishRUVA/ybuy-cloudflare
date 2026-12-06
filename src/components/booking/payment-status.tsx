@@ -9,6 +9,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Spinner } from "@/components/ui/spinner";
+import { Countdown } from "@/components/auction/countdown";
 import type { BookingPaymentStatus } from "@/lib/payments/schema";
 import {
   BookingRejected,
@@ -124,13 +125,43 @@ export function PaymentStatusView({ bookingId, mode }: Props) {
     );
   }
 
-  if (b.status === "expired" || b.status === "cancelled") {
+  if (b.status === "requested" && b.bookingRequest?.replyBy) {
+    const offsetMs = b.serverNow ? Date.parse(b.serverNow) - Date.now() : 0;
+    return (
+      <section aria-labelledby={`${ids}-h`} className={card}>
+        {heading(<CalendarClock aria-hidden="true" className="size-8 text-primary" />, "Request sent")}
+        <p className="text-body-lg text-foreground">
+          Your card isn&apos;t charged unless {b.bookingRequest.ownerFirstName || "the owner"} accepts by{" "}
+          <LocalTime iso={b.bookingRequest.replyBy} variant="time" />.
+        </p>
+        <p className="text-label-lg text-muted-foreground">
+          Reply by <Countdown targetIso={b.bookingRequest.replyBy} offsetMs={offsetMs} />
+        </p>
+        <Summary b={b} />
+        <Button asChild variant="secondary">
+          <Link href={`/bookings/${b.id}`}>View booking</Link>
+        </Button>
+      </section>
+    );
+  }
+
+  if (b.status === "expired" || b.status === "cancelled" || b.status === "declined") {
     const refunding = b.paymentStatus === "refund_pending" || b.paymentStatus === "refunded";
+    const tooSoon = b.bookingRequest?.failureReason === "too_soon";
+    const captureFailed = b.bookingRequest?.status === "capture_failed";
     return (
       <section aria-labelledby={`${ids}-h`} className={card}>
         {heading(
           <CircleX aria-hidden="true" className="size-8 text-muted-foreground" />,
-          b.status === "cancelled" ? "Booking cancelled" : "Your hold ended",
+          tooSoon
+            ? "Too soon to request"
+            : captureFailed
+              ? "Request could not be confirmed"
+              : b.status === "declined"
+                ? "Request declined"
+                : b.status === "cancelled"
+                ? "Booking cancelled"
+                : "Your hold ended",
         )}
         {refunding ? (
           <Banner
@@ -140,7 +171,11 @@ export function PaymentStatusView({ bookingId, mode }: Props) {
           />
         ) : (
           <p className="text-body-lg text-foreground">
-            You weren&apos;t charged. The dates may still be free.
+            {tooSoon
+              ? "Too soon to request. Pick later dates."
+              : captureFailed
+                ? "Your card wasn’t charged. The owner has been notified."
+                : "You weren&apos;t charged. The dates may still be free."}
           </p>
         )}
         <Summary b={b} />

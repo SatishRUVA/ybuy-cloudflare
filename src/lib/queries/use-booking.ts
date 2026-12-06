@@ -116,7 +116,9 @@ export function useBookingStatus(id: string, poll: boolean) {
     queryKey: queryKeys.bookingStatus(id),
     queryFn: ({ signal }) => fetchBookingStatus(id, signal),
     refetchInterval: (q) =>
-      poll && q.state.data?.status === "pending_payment" && q.state.data.paymentStatus === "unpaid"
+      poll &&
+      ((q.state.data?.status === "pending_payment" && q.state.data.paymentStatus === "unpaid") ||
+        q.state.data?.status === "requested")
         ? 2_000
         : false,
     retry: (n, err) => !(err instanceof BookingRejected) && n < 3,

@@ -9,6 +9,7 @@ import { ListingWindow } from "@/components/booking/listing-window";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
+import { Countdown } from "@/components/auction/countdown";
 import { Thumb } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
 import { Banner } from "@/components/ui/banner";
@@ -177,6 +178,19 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           tone="warning"
           title={<LocalTime iso={d.expiresAt} prefix="Your dates are held until " />}
           description="Pay before then to confirm the booking."
+        />
+      ) : null}
+      {d.status === "requested" && d.expiresAt ? (
+        <Banner
+          tone="info"
+          title="Request sent"
+          description={
+            <>
+              Your card isn&apos;t charged unless {d.ownerName.split(" ")[0] || "the owner"} accepts by{" "}
+              <LocalTime iso={d.expiresAt} />. Reply deadline in{" "}
+              <Countdown targetIso={d.expiresAt} offsetMs={0} />.
+            </>
+          }
         />
       ) : null}
       {d.nextAction === "continue_payment" ? <PendingActions bookingId={d.id} canCancel={!d.isAuction} /> : null}

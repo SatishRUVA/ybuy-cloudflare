@@ -23,6 +23,7 @@ export const CheckoutContextSchema = z.object({
     id: z.uuid(),
     status: BookingStatusSchema,
     expiresAt: z.string().nullable(),
+    bookingMode: z.enum(["instant", "request"]).default("instant"),
     listingId: z.uuid(),
     listingTitle: z.string(),
     startDate: IsoDate,
@@ -71,6 +72,13 @@ export const PaymentOutcomeSchema = z.object({
     "hold_lost",
     "hold_cancelled",
     "hold_payment_failed",
+    "request_placed",
+    "request_expired",
+    "declined",
+    "expired",
+    "capture_failed",
+    "capture",
+    "booking_not_pending",
   ]),
   bookingId: z.uuid().optional(),
   cancelPaymentIntentId: z.string().nullable().optional(),
@@ -99,6 +107,9 @@ export const ReconcileCandidatesSchema = z.object({
     }),
   ),
 });
+export const RequestCancelCandidatesSchema = z.array(
+  z.object({ bookingId: z.uuid(), paymentIntentId: z.string() }),
+);
 
 /** Result of apply_stripe_money_event (transfer.*, charge.*, refund.*; Phase 9a). */
 export const MoneyEventOutcomeSchema = z.object({
@@ -114,6 +125,7 @@ export type MoneyEventOutcome = z.infer<typeof MoneyEventOutcomeSchema>;
 /** public.get_booking_payment_status (renter only). Polled by the success and cancel pages. */
 export const BookingPaymentStatusSchema = z.object({
   id: z.uuid(),
+  serverNow: z.string().optional(),
   publicCode: z.string().nullable().optional(),
   cardLast4: z.string().nullable().optional(),
   status: BookingStatusSchema,
@@ -129,6 +141,15 @@ export const BookingPaymentStatusSchema = z.object({
   totalCents: z.number().int(),
   /** Auction offer bookings only. finishPaymentBy is set once payment has started. */
   auction: z.object({ id: z.uuid(), finishPaymentBy: z.string().nullable() }).nullish(),
+  bookingRequest: z
+    .object({
+      status: z.enum(["checkout", "pending", "accepting", "accepted", "declined", "expired", "capture_failed"]),
+      replyBy: z.string().nullable(),
+      failureReason: z.string().nullable(),
+      ownerFirstName: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export type BookingPaymentStatus = z.infer<typeof BookingPaymentStatusSchema>;
 

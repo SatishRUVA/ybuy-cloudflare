@@ -8,6 +8,7 @@ import {
   MoneyEventOutcomeSchema,
   PaymentOutcomeSchema,
   ReconcileCandidatesSchema,
+  RequestCancelCandidatesSchema,
   type MoneyEventOutcome,
   type PaymentOutcome,
 } from "./schema";
@@ -65,7 +66,7 @@ function holdEventArgs(event: Stripe.Event): Record<string, unknown> {
     p_session_id: null,
     p_booking: booking && UUID_RE.test(booking) ? booking : null,
     p_payment_intent: pi.id,
-    p_amount_cents: pi.amount_capturable ?? 0,
+    p_amount_cents: pi.status === "succeeded" ? pi.amount_received : pi.amount_capturable ?? 0,
     p_payment_status: pi.status,
     // The webhook payload has no expanded charge; the DB falls back to hold_auth_validity_hours.
     p_capture_before: null,
@@ -74,7 +75,11 @@ function holdEventArgs(event: Stripe.Event): Record<string, unknown> {
 
 /** apply_stripe_event arguments for the events we act on; null for anything else. */
 export function stripeEventArgs(event: Stripe.Event): Record<string, unknown> | null {
-  if (HOLD_EVENTS.has(event.type)) return holdEventArgs(event);
+  if (
+    HOLD_EVENTS.has(event.type) ||
+    (event.type === "payment_intent.succeeded" &&
+      (event.data.object as Stripe.PaymentIntent).metadata?.kind === "booking_request")
+  ) return holdEventArgs(event);
   if (!CHECKOUT_EVENTS.has(event.type)) return null;
   const s = event.data.object as Stripe.Checkout.Session;
   return {
@@ -268,6 +273,16 @@ export async function handleStripeEvent(
   event: Stripe.Event,
   deps: PaymentDeps,
 ): Promise<PaymentOutcome | MoneyEventOutcome> {
+  const pi = event.type.startsWith("payment_intent.")
+    ? (event.data.object as Stripe.PaymentIntent)
+    : null;
+  if (event.type === "payment_intent.succeeded" && pi?.metadata?.kind === "booking_request") {
+    const args = stripeEventArgs(event);
+    if (!args) return { outcome: "ignored" };
+    const result = await rpcOutcome(deps.db, "apply_stripe_event", args);
+    await runSideEffects(result, deps);
+    return result;
+  }
   // Queued notification emails from these go out with the next reconciliation run.
   if (MONEY_EVENTS.has(event.type) || isBalanceCheckout(event)) return handleMoneyEvent(event, deps);
   const args = stripeEventArgs(event);
@@ -281,11 +296,23 @@ async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
   try {
     if (result.cancelPaymentIntentId) {
       // A hold that is no longer needed (or was replaced); release cron retries on failure.
-      await deps.stripe.paymentIntents
-        .cancel(result.cancelPaymentIntentId, undefined, {
-          idempotencyKey: `hold-cancel:${result.cancelPaymentIntentId}`,
-        })
-        .catch((err: unknown) => console.warn("[payments] hold cancel deferred", { err }));
+      try {
+        await deps.stripe.paymentIntents.cancel(result.cancelPaymentIntentId, undefined, {
+          idempotencyKey: result.bookingId && result.outcome.startsWith("request")
+            ? `booking-request-cancel:${result.bookingId}`
+            : `hold-cancel:${result.cancelPaymentIntentId}`,
+        });
+        if (result.outcome.startsWith("request") && result.bookingId) {
+          const recorded = await deps.db.rpc("booking_request_cancel_recorded", {
+            p_booking: result.bookingId,
+          });
+          if (recorded.error) {
+            throw new PaymentError(`booking_request_cancel_recorded: ${recorded.error.message}`);
+          }
+        }
+      } catch (err) {
+        console.warn("[payments] hold cancel deferred", { err });
+      }
     }
     if (result.outcome === "refund_required" && result.paymentIntentId && result.bookingId && result.refundId) {
       await refundPayment(deps, {
@@ -296,7 +323,11 @@ async function runSideEffects(result: PaymentOutcome, deps: PaymentDeps) {
         stripeKey: result.refundStripeKey,
       });
     }
-    if (result.outcome === "confirmed" || result.outcome === "refund_required") {
+    if (
+      result.outcome === "confirmed" || result.outcome === "refund_required" ||
+      result.outcome.startsWith("request") || result.outcome === "declined" ||
+      result.outcome === "expired" || result.outcome === "capture_failed"
+    ) {
       await deliverPendingEmails(deps.db, { siteUrl: deps.siteUrl });
     }
   } catch (err) {
@@ -409,6 +440,7 @@ export type ReconcileSummary = {
   released: number;
   expiredSessions: number;
   refunds: number;
+  requestCancellations: number;
   emails: { sent: number; failed: number; skipped?: string };
   errors: number;
 };
@@ -427,6 +459,7 @@ export async function reconcilePayments(deps: PaymentDeps): Promise<ReconcileSum
     released: 0,
     expiredSessions: 0,
     refunds: 0,
+    requestCancellations: 0,
     emails: { sent: 0, failed: 0 },
     errors: 0,
   };
@@ -457,6 +490,28 @@ export async function reconcilePayments(deps: PaymentDeps): Promise<ReconcileSum
   for (const r of c.refunds) {
     if (await refundPayment(deps, r)) summary.refunds += 1;
     else summary.errors += 1;
+  }
+  const requestCancels = await deps.db.rpc("booking_request_cancel_candidates", { p_limit: 50 });
+  if (requestCancels.error) {
+    throw new PaymentError(`booking_request_cancel_candidates: ${requestCancels.error.message}`);
+  }
+  for (const request of RequestCancelCandidatesSchema.parse(requestCancels.data)) {
+    try {
+      try {
+        await deps.stripe.paymentIntents.cancel(request.paymentIntentId, undefined, {
+          idempotencyKey: `booking-request-cancel:${request.bookingId}`,
+        });
+      } catch (cancelError) {
+        const current = await deps.stripe.paymentIntents.retrieve(request.paymentIntentId);
+        if (current.status !== "canceled") throw cancelError;
+      }
+      const recorded = await deps.db.rpc("booking_request_cancel_recorded", { p_booking: request.bookingId });
+      if (recorded.error) throw new PaymentError(`booking_request_cancel_recorded: ${recorded.error.message}`);
+      summary.requestCancellations += 1;
+    } catch (err) {
+      summary.errors += 1;
+      console.error("[reconcile] request authorization cancel failed", { ...request, err });
+    }
   }
   try {
     summary.emails = await deliverPendingEmails(deps.db, { siteUrl: deps.siteUrl });

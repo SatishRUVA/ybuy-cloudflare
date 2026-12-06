@@ -13,6 +13,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PayoutSetupButton } from "@/components/owner/payout-setup";
+import { BookingRequests } from "@/components/owner/booking-requests";
 import { Banner } from "@/components/ui/banner";
 import { signInUrl } from "@/lib/auth/redirect";
 import { EarningsSummarySchema } from "@/lib/payments/earnings";
@@ -20,6 +21,7 @@ import { formatCents } from "@/lib/search/format";
 import { OWNER_SECTIONS, type OwnerSection } from "@/lib/dashboard/schema";
 import {
   getOwnerAuctions,
+  getOwnerBookingRequests,
   getOwnerBookings,
   getOwnerListings,
   getOwnerSummary,
@@ -52,12 +54,13 @@ export default async function OwnerDashboardPage({
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/owner"));
 
-  const [summary, listings, bookings, auctions, earnings] = await Promise.all([
+  const [summary, listings, bookings, auctions, earnings, requests] = await Promise.all([
     getOwnerSummary(db),
     section === "listings" ? getOwnerListings(db, page) : null,
     section === "bookings" ? getOwnerBookings(db, page) : null,
     section === "auctions" ? getOwnerAuctions(db, page) : null,
     db.rpc("owner_earnings_summary"),
+    getOwnerBookingRequests(db),
   ]);
   const held = EarningsSummarySchema.safeParse(earnings.data);
   // Earnings wait until payout setup is done; say so only when there is something waiting.
@@ -69,6 +72,7 @@ export default async function OwnerDashboardPage({
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." />
+      <BookingRequests data={requests} />
       {heldCents > 0 ? (
         <Banner
           tone="warning"

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, LockKeyhole, MapPin, ShieldCheck } from "lucide-react";
+import { CircleCheck, Hand, LockKeyhole, MapPin, ShieldCheck, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { StickyActionBar } from "@/components/layout/sticky-action-bar";
@@ -44,6 +44,7 @@ export type BookingCardProps = {
   maxRentalDays: number;
   /** ISO date when the listing opens, only when that is still ahead ("Available from"). */
   availableFrom?: string | null;
+  bookingMode: "instant" | "request";
 };
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -267,7 +268,7 @@ export function BookingCard(props: BookingCardProps) {
   );
 
   const ctaLabel =
-    quote && canBook ? `Book for ${formatCents(quote.total.amountCents)}` : "Add dates to see total";
+    quote && canBook ? (props.bookingMode === "request" ? "Request to book" : "Book now") : "Add dates to see total";
 
   return (
     <section
@@ -285,6 +286,14 @@ export function BookingCard(props: BookingCardProps) {
           </p>
           <p className="text-label-sm text-muted-foreground">{ratingLine}</p>
         </div>
+        <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-selected px-2.5 py-1 text-label-sm font-semibold text-primary">
+          {props.bookingMode === "request" ? (
+            <Hand aria-hidden="true" className="size-3.5" />
+          ) : (
+            <Zap aria-hidden="true" className="size-3.5" />
+          )}
+          {props.bookingMode === "request" ? "Request to book" : "Instant book"}
+        </p>
         {discount ? (
           <span
             className="shrink-0 rounded-full bg-success-container px-2 py-0.5 text-label-sm text-success"
@@ -454,7 +463,11 @@ export function BookingCard(props: BookingCardProps) {
           </li>
           <li className="flex items-start gap-2">
             <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-            <span>You won&apos;t be charged until you confirm on the secure checkout page.</span>
+            <span>
+              {props.bookingMode === "request"
+                ? "Your card is authorized, not charged, unless the owner accepts."
+                : "You won't be charged until you confirm on the secure checkout page."}
+            </span>
           </li>
         </ul>
       ) : null}
