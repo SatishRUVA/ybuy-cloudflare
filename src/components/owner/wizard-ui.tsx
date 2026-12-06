@@ -229,23 +229,6 @@ export function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** `.slots`: time windows as small grey pills. */
-export function Slots({ label, items, empty }: { label: string; items: string[]; empty: string }) {
-  return (
-    <ul aria-label={label} className="mt-2 flex flex-wrap gap-1.5">
-      {items.length ? (
-        items.map((w) => (
-          <li key={w} className="rounded-full bg-surface-low px-2.5 py-1 text-label-md font-normal text-foreground">
-            {w}
-          </li>
-        ))
-      ) : (
-        <li className="text-body-md text-muted-foreground">{empty}</li>
-      )}
-    </ul>
-  );
-}
-
 /** `details.more`. */
 export function More({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
