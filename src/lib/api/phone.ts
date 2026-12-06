@@ -1,5 +1,5 @@
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
-import { usPhone } from "@/lib/validation/phone";
+import { verificationPhone } from "@/lib/validation/phone";
 
 export class PhoneError extends Error {}
 
@@ -19,7 +19,7 @@ async function client() {
 }
 
 export async function requestPhoneCode(value: string): Promise<string> {
-  const phone = usPhone(value);
+  const phone = verificationPhone(value);
   if (!phone) throw new PhoneError("Enter a valid US phone number.");
   const { error } = await (await client()).auth.updateUser({ phone });
   if (error) throw phoneError(error);
@@ -27,7 +27,7 @@ export async function requestPhoneCode(value: string): Promise<string> {
 }
 
 export async function verifyPhoneCode(phone: string, token: string): Promise<void> {
-  if (!usPhone(phone) || !/^\d{6}$/.test(token)) throw new PhoneError("Enter the 6-digit code from your SMS.");
+  if (!verificationPhone(phone) || !/^\d{6}$/.test(token)) throw new PhoneError("Enter the 6-digit code from your SMS.");
   const { data, error } = await (await client()).auth.verifyOtp({ phone, token, type: "phone_change" });
   if (error) throw phoneError(error);
   if (!data.user?.phone_confirmed_at) throw new PhoneError("Your phone was not confirmed. Request another code.");

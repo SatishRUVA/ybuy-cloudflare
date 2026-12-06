@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { requestPhoneCode, verifyPhoneCode } from "@/lib/api/phone";
 import type { AppConfig } from "@/lib/api/schemas/config";
+import { isDevTestOtpTarget } from "@/lib/auth/sms-config";
 import { queryKeys } from "@/lib/queries/keys";
 
 export function PhoneVerification({
@@ -86,6 +87,11 @@ export function PhoneVerification({
       <p className="text-body-md text-muted-foreground">
         {done ? "Your phone is verified. Support call-backs are available." : `Add phone, earn ${rewards.signupPoints} points (${credit}) in rental credit. Points are never paid out.`}
       </p>
+      {isDevTestOtpTarget() ? (
+        <p className="text-body-sm text-muted-foreground">
+          Test mode: use 555-555-0100, code 000000. Test numbers do not earn signup credit.
+        </p>
+      ) : null}
       {error ? <Banner tone="error" title={error} /> : null}
       {done ? (
         <>
