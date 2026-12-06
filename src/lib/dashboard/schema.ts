@@ -114,8 +114,8 @@ export type RenterCounts = z.infer<typeof RenterCountsSchema>;
 const Address = z.object({
   street: z.string(),
   unit: z.string().nullable().optional(),
-  city: z.string(),
-  region: z.string(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
   postalCode: z.string(),
 });
 

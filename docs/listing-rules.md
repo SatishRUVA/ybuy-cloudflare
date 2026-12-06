@@ -132,7 +132,9 @@ Every hold call uses a database-issued idempotency key, so a retry can never cre
 | Setup assistance | only with delivery (turning it on turns delivery on), owner sets the fee | `max_installation_fee_cents` |
 
 Handoff times apply to the days the listing is available. Renters see the neighborhood only;
-the exact address is shared after booking. Address entry uses `AddressAutocomplete`.
+the exact address is shared after booking. Owners must select a street address from
+`AddressAutocomplete`; the suggestion fills its city, state and ZIP along with read-only public
+neighborhood and pickup-area text. ZIP is never entered separately.
 
 ## Bidding (after publishing)
 

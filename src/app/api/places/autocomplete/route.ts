@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPlacesEnv } from "@/lib/env.server";
 import { fetchSuggestions, PlacesError } from "@/lib/places/google";
-import { getPlacesConfig, NO_STORE, placesRateOk } from "@/lib/places/guard";
+import { getPlacesConfig, NO_STORE, placesCallerKey, placesRateOk } from "@/lib/places/guard";
 import { PLACE_KINDS } from "@/lib/places/types";
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
@@ -25,9 +25,9 @@ export async function POST(request: Request) {
   if (!googleMapsApiKey) return json({ error: "places_unavailable", suggestions: [] }, 503);
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "invalid_request" }, 400);
-  const config = await getPlacesConfig();
+  const [config, callerKey] = await Promise.all([getPlacesConfig(), placesCallerKey(request)]);
   if (parsed.data.input.length < config.minChars) return json({ suggestions: [] });
-  if (!(await placesRateOk(request))) return json({ error: "rate_limited", suggestions: [] }, 429);
+  if (!(await placesRateOk(request, callerKey))) return json({ error: "rate_limited", suggestions: [] }, 429);
   try {
     const suggestions = await fetchSuggestions(
       { apiKey: googleMapsApiKey, apiBase: googlePlacesApiBase },

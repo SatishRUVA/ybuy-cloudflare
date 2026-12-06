@@ -56,8 +56,7 @@ export function AddressAutocomplete({
   const abort = useRef<AbortController | null>(null);
   const off = useRef(false);
   const focused = useRef(false);
-  // Set when the text changed because of a pick, so the pick does not search again.
-  const skip = useRef(false);
+  const selection = useRef(0);
 
   useEffect(
     () => () => {
@@ -81,9 +80,11 @@ export function AddressAutocomplete({
       token.current ??= crypto.randomUUID();
       const controller = new AbortController();
       abort.current = controller;
+      setBusy(true);
       const result = await loadSuggestions({ input: query, sessionToken: token.current, kind }, controller.signal);
       // A late answer must not open the list after the user moved on.
       if (controller.signal.aborted || !focused.current) return;
+      setBusy(false);
       if (!result.ok) {
         // Not configured: stop asking. Any other failure: no suggestions this time.
         if (result.reason === "unavailable") off.current = true;
@@ -105,15 +106,17 @@ export function AddressAutocomplete({
 
   async function choose(s: PlaceSuggestion) {
     const sessionToken = token.current ?? crypto.randomUUID();
-    skip.current = true;
+    token.current = null;
+    if (timer.current) clearTimeout(timer.current);
+    abort.current?.abort();
+    const requestId = ++selection.current;
     onValueChange(s.main);
     setOpen(false);
     setItems([]);
     setBusy(true);
     const place = await loadDetails({ placeId: s.placeId, sessionToken, kind, ...(listingId ? { listingId } : {}) });
+    if (requestId !== selection.current) return;
     setBusy(false);
-    // The selection ends the session; the next typing starts a new one.
-    token.current = null;
     if (place) {
       onSelect(place);
       setAnnounce("Address filled in. Check the details below.");
@@ -137,11 +140,9 @@ export function AddressAutocomplete({
         className={className}
         leadingIcon={<MapPin />}
         onChange={(e) => {
+          selection.current += 1;
+          setBusy(false);
           onValueChange(e.target.value);
-          if (skip.current) {
-            skip.current = false;
-            return;
-          }
           search(e.target.value);
         }}
         onKeyDown={(e) => {
@@ -171,6 +172,7 @@ export function AddressAutocomplete({
           focused.current = false;
           if (timer.current) clearTimeout(timer.current);
           abort.current?.abort();
+          setBusy(false);
           onBlur?.(e);
           // Options use pointerdown + preventDefault, so a click never blurs first.
           setOpen(false);
@@ -179,6 +181,7 @@ export function AddressAutocomplete({
       <div role="status" aria-live="polite" className="sr-only">
         {announce}
       </div>
+      {busy ? <p className="mt-1 text-body-sm text-muted-foreground">Looking up address...</p> : null}
       {open ? (
         <div className="absolute inset-x-0 top-full z-60 mt-1.5 overflow-hidden rounded-md border border-border bg-card shadow-raised">
           <ul id={listId} role="listbox" aria-label="Suggestions" className="max-h-72 overflow-y-auto p-1">

@@ -86,7 +86,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
   const feeCents = dollarsToCents(fee);
   const instCents = dollarsToCents(installFee);
   const problems: Record<string, string> = {};
-  if (street.trim().length < 3 || city.trim().length < 2 || !/^[A-Za-z]{2}$/.test(state.trim()) || !/^\d{5}$/.test(zip.trim()))
+  if (street.trim().length < 3 || !placeId || !/^\d{5}$/.test(zip.trim()))
     problems.address = "Choose your pickup address";
   if (area.trim().length < 2) problems.area = "Enter your neighborhood";
   if (pickupArea.trim().length < 2) problems.pickupArea = "Describe the pickup area";
@@ -166,6 +166,14 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
               placeholder="Start typing your address"
               onValueChange={(text) => {
                 setStreet(text);
+                if (placeId) {
+                  setCity("");
+                  setState("");
+                  setZip("");
+                  setArea("");
+                  setPickupArea("");
+                  setUnit("");
+                }
                 setPlaceId("");
               }}
               onSelect={(p) => {
@@ -174,28 +182,13 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
                 setState(p.state);
                 setZip(p.zip);
                 setPlaceId(p.placeId);
-                if (!area.trim() && p.neighborhood) setArea(p.neighborhood);
-                if (!pickupArea.trim() && (p.neighborhood || p.city)) setPickupArea(`Near ${p.neighborhood || p.city}`);
+                const publicArea = p.neighborhood || p.city;
+                setArea(publicArea);
+                setPickupArea(publicArea ? `Near ${publicArea}` : "");
               }}
             />
           )}
         </Field>
-        <div className="flex flex-wrap items-start gap-x-3">
-          <Field label="Apt / Suite" className="w-32">
-            {(c) => <Input {...c} value={unit} maxLength={40} onChange={(ev) => setUnit(ev.target.value)} />}
-          </Field>
-          <Field label="City" required className="min-w-40 flex-1">
-            {(c) => <Input {...c} value={city} maxLength={60} onChange={(ev) => setCity(ev.target.value)} />}
-          </Field>
-          <Field label="State" required className="w-24">
-            {(c) => <Input {...c} value={state} maxLength={2} onChange={(ev) => setState(ev.target.value)} />}
-          </Field>
-          <Field label="Pickup ZIP code" required className="w-36" error={fieldError(error, ["unknown_zip"])}>
-            {(c) => (
-              <NumberInput {...c} value={zip} maxLength={5} autoComplete="postal-code" onValueChange={setZip} />
-            )}
-          </Field>
-        </div>
         <div className="flex flex-wrap items-start gap-x-3">
           <Field
             label="Neighborhood"
@@ -204,19 +197,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
             className="min-w-52 flex-1"
             error={e("area") ?? fieldError(error, ["invalid_area"])}
           >
-            {(c) => (
-              <AddressAutocomplete
-                {...c}
-                kind="place"
-                value={area}
-                maxLength={80}
-                onValueChange={setArea}
-                onSelect={(p) => {
-                  setArea(p.neighborhood || p.city || area);
-                  if (!pickupArea.trim()) setPickupArea(`Near ${p.neighborhood || p.city}`);
-                }}
-              />
-            )}
+            {(c) => <Input {...c} value={area} readOnly />}
           </Field>
           <Field
             label="Pickup area"
@@ -225,9 +206,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
             className="min-w-52 flex-1"
             error={e("pickupArea") ?? fieldError(error, ["invalid_pickup_area"])}
           >
-            {(c) => (
-              <Input {...c} value={pickupArea} maxLength={120} onChange={(ev) => setPickupArea(ev.target.value)} />
-            )}
+            {(c) => <Input {...c} value={pickupArea} readOnly />}
           </Field>
         </div>
       </Card>
