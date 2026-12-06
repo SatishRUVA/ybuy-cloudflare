@@ -13,7 +13,7 @@ export class PhoneMfaRequiredError extends PhoneError {
 
 function phoneError(error: { code?: string; message?: string }): PhoneError {
   if (error.code === "phone_exists" || error.message?.includes("This number is already on another account")) {
-    return new PhoneError("This number is already on another account");
+    return new PhoneError("This number is already on another account.");
   }
   if (error.code === "otp_expired") return new PhoneError("That code is invalid or expired. Check your latest SMS or resend.");
   if (error.code?.includes("rate_limit")) return new PhoneError("Too many requests. Wait a minute and try again.");

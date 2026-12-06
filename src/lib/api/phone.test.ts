@@ -37,7 +37,7 @@ it("also requests MFA if Auth requires it while verifying the SMS", async () => 
   await expect(verifyPhoneCode("+14025554821", "654321")).rejects.toBeInstanceOf(PhoneMfaRequiredError);
 });
 
-it.each(["555-555-0100", "+15555550101", "15555550102"])("verifies the allowlisted dev-only fictional number %s", async (value) => {
+it.each(["555-555-0100", "+15555550101", "15555550102", "555-555-0103", "555-555-0199"])("verifies the allowlisted dev-only fictional number %s", async (value) => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://pchowdsutookdorsprec.supabase.co");
   expect(usPhone(value)).toBeNull();
   const phone = await requestPhoneCode(value);
@@ -54,7 +54,7 @@ it.each(["https://xwmnfnhnnxxaarbfkqrp.supabase.co", "http://localhost:54321"])(
 
 it("does not accept other fictional phones on dev", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://pchowdsutookdorsprec.supabase.co");
-  await expect(requestPhoneCode("555-555-0103")).rejects.toThrow("valid US");
+  await expect(requestPhoneCode("555-555-0200")).rejects.toThrow("valid US");
 });
 
 it("normalizes a US number and uses the phone-change verification flow", async () => {
@@ -72,7 +72,7 @@ it.each(["+14165554821", "+447911123456", "+11115554821", "+14022114821", "40212
 
 it("shows duplicate-number refusals and invalid OTP errors clearly", async () => {
   auth.updateUser.mockResolvedValue({ error: { code: "phone_exists" } });
-  await expect(requestPhoneCode("4025554821")).rejects.toThrow("This number is already on another account");
+  await expect(requestPhoneCode("4025554821")).rejects.toThrow("This number is already on another account.");
   auth.verifyOtp.mockResolvedValue({ error: { code: "otp_expired" } });
   await expect(verifyPhoneCode("+14025554821", "654321")).rejects.toThrow("invalid or expired");
 });

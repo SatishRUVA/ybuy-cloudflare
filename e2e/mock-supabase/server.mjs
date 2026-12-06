@@ -20,6 +20,9 @@ function reset() {
   state = {
     users: new Map(), // id -> user
     profiles: new Map(), // id -> row
+    rewardConfig: { enabled: true, signupPoints: 500, valueOf100PointsCents: 100 },
+    signupRewards: new Map(),
+    rewardPhoneClaims: new Map(),
     sessions: new Map(), // access_token -> { id, aal }
     refresh: new Map(), // refresh_token -> user id
     codes: new Map(), // pkce auth code -> user id
@@ -2024,6 +2027,15 @@ const server = createServer(async (req, res) => {
         u.phone_confirmed_at = now();
         u.phone_change = null;
         state.profiles.get(u.id).phone = b.phone;
+        if (u.email_confirmed_at && !state.rewardPhoneClaims.has(b.phone) && !state.signupRewards.has(u.id)) {
+          state.rewardPhoneClaims.set(b.phone, u.id);
+          if (state.rewardConfig.enabled) {
+            state.signupRewards.set(u.id, {
+              id: randomUUID(), points: state.rewardConfig.signupPoints,
+              creditCents: Math.round(state.rewardConfig.signupPoints * state.rewardConfig.valueOf100PointsCents / 100),
+            });
+          }
+        }
         return json(res, 200, session(u));
       }
       const mail = [...state.emails]
@@ -2269,7 +2281,7 @@ const server = createServer(async (req, res) => {
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
         features: { bidMaxCap: false, bidStartFloor: false, aiListingDraft: false },
         featureFlags: {},
-        rewards: { enabled: true, signupPoints: 500, valueOf100PointsCents: 100 },
+        rewards: state.rewardConfig,
         support: {
           phone: null, timezone: "America/Chicago", holidays: [], callbackEnabled: true,
           slotsPerWindow: 4, windowMinutes: 120, businessDays: 2,
@@ -2302,6 +2314,17 @@ const server = createServer(async (req, res) => {
     }
 
     // ---------------- Search (stand-in for search_listings / search_filter_options) ----------------
+    if (p === "/rest/v1/rpc/my_signup_reward_status") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { message: "Sign in to view signup rewards" });
+      const grant = state.signupRewards.get(user.id) ?? null;
+      const claimant = state.rewardPhoneClaims.get(user.phone);
+      const status = !user.phone_confirmed_at ? "unverified"
+        : !state.rewardConfig.enabled ? "rewards_off"
+        : claimant && claimant !== user.id ? "already_claimed"
+        : grant ? "granted" : "pending";
+      return json(res, 200, { userId: user.id, status, grant, balancePoints: grant?.points ?? 0 });
+    }
     if (p === "/rest/v1/rpc/search_filter_options") {
       return json(res, 200, {
         categories: CATEGORIES,

@@ -209,7 +209,6 @@ function OnboardingForm({
       <PageContainer className="max-w-xl py-10">
         <p className="mb-4 text-label-md text-primary">Step 3 of 3</p>
         <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} onDone={enter} onSkip={enter} />
-        {user.phoneConfirmed ? <Button onClick={enter}>Enter YBuy</Button> : null}
       </PageContainer>
     );
   }

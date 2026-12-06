@@ -17,24 +17,55 @@ async function confirm(user = RENTER, phone = "14025554821") {
 async function ledgerCount(user = RENTER) {
   return t.one<number>("select count(*)::int as r from public.reward_ledger where user_id = $1 and reason = 'signup_verified'", [user]);
 }
+async function receipt(user = RENTER) {
+  await t.as("authenticated", user);
+  try { return await t.one("select public.my_signup_reward_status() as r"); }
+  finally { await t.as("superuser"); }
+}
 
-it("accepts dev test phones only with the dev Vault marker, never awarding or reserving credit", async () => {
+it("awards test phones ordinarily once, with private ledger proof and lifetime claims", async () => {
   await t.fails("update auth.users set phone_change = '15555550100' where id = $1", /valid US/, [RENTER]);
   await t.db.exec("insert into vault.decrypted_secrets values ('sms_test_otp_project_ref', 'xwmnfnhnnxxaarbfkqrp')");
   await t.fails("update auth.users set phone_change = '15555550100' where id = $1", /valid US/, [RENTER]);
   await t.db.exec("update vault.decrypted_secrets set decrypted_secret = 'pchowdsutookdorsprec' where name = 'sms_test_otp_project_ref'");
+  await t.db.exec("update public.platform_config set reward_signup_points = 725, value_of_100_points_cents = 200");
+  expect(await receipt()).toMatchObject({ status: "unverified", grant: null, balancePoints: 0 });
   for (const phone of ["15555550100", "15555550101", "15555550102"]) {
     await confirm(RENTER, phone);
     expect(await t.one("select phone as r from public.profiles where id = $1", [RENTER])).toBe(`+${phone}`);
     await t.db.query("select public.grant_verified_signup($1)", [RENTER]);
-    expect(await ledgerCount()).toBe(0);
+    expect(await ledgerCount()).toBe(1);
   }
-  expect(await t.one("select count(*)::int as r from public.reward_phone_claims")).toBe(0);
+  expect(await t.one("select count(*)::int as r from public.reward_phone_claims")).toBe(1);
   await t.fails("update auth.users set phone_change = '+15555550102' where id = $1", /This number is already on another account/, [OTHER]);
-  await t.fails("update auth.users set phone_change = '15555550103' where id = $1", /valid US/, [OTHER]);
+  await t.fails("update auth.users set phone_change = '15555550200' where id = $1", /valid US/, [OTHER]);
+  await confirm(RENTER, "15555550100");
+  const ledgerId = await t.one("select id as r from public.reward_ledger where user_id = $1 and reason = 'signup_verified'", [RENTER]);
+  expect(await receipt()).toEqual({ userId: RENTER, status: "granted", balancePoints: 725,
+    grant: { id: ledgerId, points: 725, creditCents: 1450 } });
+  expect(await receipt(OTHER)).toEqual({ userId: OTHER, status: "unverified", balancePoints: 0, grant: null });
   await t.db.exec("update public.feature_flags set enabled = false where key = 'rewards_enabled'");
   await t.db.exec("update public.feature_flags set enabled = true where key = 'rewards_enabled'");
-  expect(await ledgerCount()).toBe(0);
+  expect(await ledgerCount()).toBe(1);
+  await t.db.query("delete from auth.users where id = $1", [RENTER]);
+  await confirm(OTHER, "15555550100");
+  expect(await ledgerCount(OTHER)).toBe(0);
+  expect(await receipt(OTHER)).toEqual({ userId: OTHER, status: "already_claimed", balancePoints: 0, grant: null });
+  expect(await t.one("select count(*)::int as r from public.reward_phone_claims")).toBe(1);
+});
+
+it("reserves a disabled test-phone reward and exposes a grant only after flag enablement", async () => {
+  await t.db.exec("insert into vault.decrypted_secrets values ('sms_test_otp_project_ref', 'pchowdsutookdorsprec')");
+  await t.db.exec("update public.feature_flags set enabled = false where key = 'rewards_enabled'");
+  await confirm(RENTER, "15555550103");
+  expect(await receipt()).toEqual({ userId: RENTER, status: "rewards_off", balancePoints: 0, grant: null });
+  expect(await t.one("select granted_at as r from public.reward_phone_claims")).toBeNull();
+  await t.db.exec("update public.feature_flags set enabled = true where key = 'rewards_enabled'");
+  expect(await receipt()).toMatchObject({ status: "granted", balancePoints: 500, grant: { points: 500, creditCents: 500 } });
+  await t.db.exec("update public.feature_flags set enabled = true where key = 'rewards_enabled'");
+  expect(await ledgerCount()).toBe(1);
+  await t.as("anon");
+  await t.fails("select public.my_signup_reward_status()", /permission denied/);
 });
 
 it("awards configured rental-credit points once, atomically, only after both confirmations", async () => {
@@ -76,6 +107,7 @@ it("keeps HMAC claims across deletion and refuses a second bonus after re-regist
   await confirm(OTHER);
   expect(await ledgerCount(OTHER)).toBe(0);
   expect(await t.one("select count(*)::int as r from public.reward_phone_claims")).toBe(1);
+  expect(await receipt(OTHER)).toMatchObject({ status: "already_claimed", grant: null });
 });
 
 it("records disabled eligibility and grants when enabled, never twice", async () => {
@@ -114,6 +146,7 @@ it("releases a soft-deleted account's phone without releasing its lifetime rewar
   await t.db.query("update public.profiles set deleted_at = now() where id = $1", [RENTER]);
   await confirm(OTHER);
   expect(await ledgerCount(OTHER)).toBe(0);
+  expect(await receipt(OTHER)).toMatchObject({ status: "already_claimed", grant: null });
 });
 
 it("handles accounts created with an already-confirmed email and phone", async () => {
