@@ -83,6 +83,7 @@ export const PORTAL_NAV: Record<PortalId, PortalNavItem[]> = {
     { key: "auctionrules", label: "Bidding rules", icon: Gavel, href: "/control/bidding-rules" },
     { key: "insurance", label: "Protection & insurance", icon: Shield, href: "/control/insurance" },
     { key: "delivery", label: "Delivery", icon: Truck, href: "/control/delivery" },
+    { key: "supportsettings", label: "Support settings", icon: MessageSquare, href: "/control/support" },
     { key: "tax", label: "Tax", icon: Landmark, href: "/control/tax" },
     { key: "rewards", label: "Rewards & referrals", icon: Sparkles, href: "/control/rewards" },
     { key: "flags", label: "Feature flags", icon: Flag, href: "/control/flags" },

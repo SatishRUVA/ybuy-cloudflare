@@ -54,6 +54,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       env: {
         SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key",
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
         // Stripe is mocked by the same server (API + hosted checkout + signed webhooks).
         STRIPE_SECRET_KEY: "sk_test_mock",
         STRIPE_WEBHOOK_SECRET: "whsec_mock",

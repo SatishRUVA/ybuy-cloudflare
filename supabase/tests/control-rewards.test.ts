@@ -104,6 +104,61 @@ it("returns config rows grouped from platform_config and config_versions", async
   expect(row).toMatchObject({ value: 120, version: 1, changedBy: SUPER, group: "rewards" });
 });
 
+it("returns every configuration row and searches support settings without a cap", async () => {
+  await asStaff(SUPER);
+  type Rows = { items: Array<{ key: string; group: string }> };
+  const all = await rpc<Rows>("public.staff_config_rows(null)");
+  await t.as("superuser");
+  const count = await t.one<number>(`select count(*)::int as r from information_schema.columns
+    where table_schema = 'public' and table_name = 'platform_config'
+      and column_name not in ('id', 'updated_at')`);
+  expect(all.items).toHaveLength(count);
+  await asStaff(SUPER);
+  const support = await rpc<Rows>("public.staff_config_rows('support')");
+  const supportKeys = all.items.filter((row) => row.key.startsWith("support_") || row.key.startsWith("callback_"));
+  expect(supportKeys.length).toBeGreaterThanOrEqual(8);
+  expect(support.items).toEqual(supportKeys);
+  expect(support.items.map((row) => row.key)).toEqual(expect.arrayContaining([
+    "support_hours", "support_holidays", "support_timezone", "support_phone",
+    "callback_enabled", "callback_slots_per_window", "callback_window_minutes", "callback_business_days",
+  ]));
+  expect(support.items.every((row) => row.group === "support")).toBe(true);
+  const platform = await rpc<Rows>("public.staff_config_rows('platform')");
+  expect(platform.items).toEqual(all.items.filter((row) => row.group === "platform"));
+  expect(platform.items.some((row) => row.key.startsWith("support_") || row.key.startsWith("callback_"))).toBe(false);
+  const searched = await rpc<Rows>("public.staff_config_rows(null, 'support_hours')");
+  expect(searched.items).toEqual([expect.objectContaining({ key: "support_hours", group: "support" })]);
+  for (const group of new Set(all.items.map((row) => row.group))) {
+    const grouped = await rpc<Rows>("public.staff_config_rows($1)", [group]);
+    expect(grouped.items).toEqual(all.items.filter((row) => row.group === group));
+  }
+});
+
+it("audits support changes and rejects invalid batches without partial writes", async () => {
+  await asStaff(SUPER);
+  expect(await rpc("public.staff_save_support_config('[]'::jsonb, 'correction')"))
+    .toMatchObject({ ok: false, code: "invalid_request" });
+  expect(await rpc("public.staff_save_support_config('{\"service_fee_bps\": 100}'::jsonb, 'correction')"))
+    .toMatchObject({ ok: false, code: "invalid_request" });
+  const invalid = await rpc("public.staff_save_support_config($1::jsonb, 'correction')", [
+    JSON.stringify({ support_timezone: "UTC", callback_slots_per_window: 0 }),
+  ]);
+  expect(invalid).toMatchObject({ ok: false, code: "validation_failed" });
+  const before = await rpc<{ items: Array<{ key: string; value: unknown }> }>("public.staff_config_rows('support')");
+  expect(before.items.find((row) => row.key === "support_timezone")?.value).not.toBe("UTC");
+  const saved = await rpc("public.staff_save_support_config($1::jsonb, 'correction')", [
+    JSON.stringify({ support_timezone: "UTC", callback_slots_per_window: 2 }),
+  ]);
+  expect(saved).toMatchObject({ ok: true });
+  expect(await auditCount("config_changed")).toBe(2);
+  await asStaff(SUPER);
+  const after = await rpc<{ items: Array<{ key: string; value: unknown }> }>("public.staff_config_rows('support')");
+  expect(after.items.find((row) => row.key === "support_timezone")?.value).toBe("UTC");
+  expect(after.items.find((row) => row.key === "callback_slots_per_window")?.value).toBe(2);
+  await asStaff(ADMIN);
+  expect(await rpc("public.staff_save_support_config('{}'::jsonb, 'correction')")).toMatchObject({ ok: false });
+});
+
 it("gates reward writes on rewards_enabled and audits the refusal", async () => {
   await asStaff(SUPER);
   expect(

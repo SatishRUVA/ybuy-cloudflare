@@ -24,6 +24,7 @@ type DataTableProps<T> = {
   rowKey: (row: T) => string;
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
+  onSearchChange?: (query: string) => void;
   filter?: {
     label: string;
     value: (row: T) => string;
@@ -49,6 +50,7 @@ export function DataTable<T>({
   rowKey,
   searchText,
   searchPlaceholder = "Search",
+  onSearchChange,
   filter,
   emptyTitle = "Nothing here yet",
   emptyDescription = "No records match this view.",
@@ -149,6 +151,7 @@ export function DataTable<T>({
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
+            onSearchChange?.(event.target.value);
             setPage(0);
           }}
           placeholder={searchPlaceholder}

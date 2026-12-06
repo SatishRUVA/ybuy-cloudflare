@@ -100,12 +100,16 @@ Resolving sends a one-tap satisfaction survey. Response targets are config-backe
 
 Monochrome theme. Every screen reads config tables or server-derived health/audit
 data; no Vault secret or provider key is exposed.
+Configuration lists are complete, with server-side search. Support and callback
+settings belong to the Support group; the Support page saves changed settings
+through the versioned configuration engine with a required audit reason.
 
 | Route | Purpose |
 |---|---|
 | `/control` | Overview |
 | `/control/approvals` | Over-limit refunds and dispute payouts; approve with code or deny with reason |
 | `/control/config` | Current values, versions and scheduled changes; change now or later |
+| `/control/support` | Support hours, holidays, time zone, phone and callback settings; audited changes |
 | `/control/fees` | Renter/owner fee %, min/max and split preview |
 | `/control/listing-policies` | Review/max value, new-owner review, photos, windows, categories |
 | `/control/bidding-rules` | Floor, Book now, step, bids, anti-snipe, visibility, payment window, preview |
