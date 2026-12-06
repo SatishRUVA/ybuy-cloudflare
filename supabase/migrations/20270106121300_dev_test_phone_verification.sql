@@ -15,10 +15,6 @@ begin
 end $$;
 revoke all on function public.canonical_verified_phone(text) from public, anon, authenticated, service_role;
 
-create unique index auth_one_verified_dev_test_phone
-  on auth.users(regexp_replace(phone, '^\+', ''))
-  where phone_confirmed_at is not null and phone ~ '^\+?1555555010[0-2]$';
-
 do $$
 declare signature text; src text; updated text;
 begin

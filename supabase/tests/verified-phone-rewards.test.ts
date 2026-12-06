@@ -60,6 +60,14 @@ it("refuses another active account at request and confirmation, across phone sto
   await t.fails("update auth.users set phone = '+14025554821', phone_confirmed_at = now() where id = $1", /This number is already on another account/, [OTHER]);
 });
 
+it("keeps a public-schema uniqueness backstop even if the Auth request guard is bypassed", async () => {
+  await confirm();
+  await t.db.exec("alter table auth.users disable trigger auth_guard_verified_phone");
+  await t.fails("update auth.users set phone = '+14025554821', phone_confirmed_at = now() where id = $1",
+    /profiles_one_verified_phone/, [OTHER]);
+  expect(await t.one("select phone_confirmed_at as r from auth.users where id = $1", [OTHER])).toBeNull();
+});
+
 it("keeps HMAC claims across deletion and refuses a second bonus after re-registration", async () => {
   await confirm();
   const hash = await t.one("select encode(phone_hash, 'hex') as r from public.reward_phone_claims");
