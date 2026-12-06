@@ -12,8 +12,8 @@ returns text language sql immutable set search_path = '' as $$
     then '+' || regexp_replace(p_phone, '^\+', '') else null end;
 $$;
 revoke all on function public.canonical_us_phone(text) from public, anon, authenticated;
-create unique index auth_one_verified_us_phone on auth.users(public.canonical_us_phone(phone))
-  where phone_confirmed_at is not null and public.canonical_us_phone(phone) is not null;
+create unique index profiles_one_verified_phone on public.profiles(phone)
+  where deleted_at is null and phone is not null;
 
 create table public.reward_phone_claims (
   phone_hash bytea primary key,
