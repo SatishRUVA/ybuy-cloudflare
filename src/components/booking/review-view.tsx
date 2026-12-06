@@ -8,6 +8,7 @@ import { StickyActionBar } from "@/components/layout/sticky-action-bar";
 import { LiabilityNote } from "@/components/booking/liability-note";
 import { PickupWindowPicker, windowMissing } from "@/components/booking/pickup-window-picker";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ErrorState } from "@/components/ui/error-state";
@@ -346,10 +347,7 @@ export function ReviewBookingView({
 
   if (booking.data) {
     const bookingId = booking.data.booking.id;
-    const held = new Date(booking.data.booking.expiresAt).toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
+    const held = <LocalTime iso={booking.data.booking.expiresAt} variant="time" />;
     const failed = checkout.isError;
     return (
       <section

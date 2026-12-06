@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -154,12 +155,8 @@ function humanize(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function when(value: unknown): string {
-  const raw = asText(value);
-  if (!raw) return "—";
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? raw : date.toLocaleString();
-}
+/** Rows keep the raw ISO value (so they sort correctly); cells render it with <AdminTime>. */
+const when = (value: unknown) => <AdminTime iso={asText(value)} />;
 
 function money(value: number | null): string {
   return value === null ? "—" : formatCents(value);
@@ -258,7 +255,7 @@ function normalizeBookings(payload: unknown, timeline: TimelineRow[]): BookingRo
       listing: asText(row.listingTitle),
       role: humanize(asText(row.role)),
       status: humanize(asText(row.status)),
-      start: when(row.startDate ?? row.startAt),
+      start: asText(row.startDate ?? row.startAt),
       total: asCents(row.totalCents),
     };
   });
@@ -271,7 +268,7 @@ function normalizeBookings(payload: unknown, timeline: TimelineRow[]): BookingRo
       listing: "—",
       role: "—",
       status: humanize(row.detail),
-      start: when(row.at),
+      start: row.at,
       total: row.amount,
     }));
 }
@@ -283,7 +280,7 @@ function normalizeMoneyRows(timeline: TimelineRow[]): MoneyRow[] {
       id: row.id,
       kind: humanize(row.kind),
       code: row.code || "—",
-      at: when(row.at),
+      at: row.at,
       amount: row.amount,
       status: humanize(row.detail),
     }));
@@ -301,7 +298,7 @@ function normalizeLinked(payload: unknown): LinkedRow[] {
       name: asText(row.name, "Unknown account"),
       reason: humanize(asText(row.reason ?? row.kind, "Linked account")),
       match,
-      at: when(row.at),
+      at: asText(row.at),
       route: asText(row.profileRoute) || (userId ? `/admin/customers/${userId}` : ""),
     };
   });
@@ -317,7 +314,7 @@ function normalizeMessages(payload: unknown): MessageRow[] {
     if (!messages.length) {
       rows.push({
         id: asText(thread.id, `message-${threadIndex}`),
-        at: when(thread.at ?? thread.createdAt),
+        at: asText(thread.at ?? thread.createdAt),
         from: asText(thread.from ?? thread.senderId, "Unknown"),
         body: asText(thread.body),
         thread: label,
@@ -328,7 +325,7 @@ function normalizeMessages(payload: unknown): MessageRow[] {
       const message = record(value);
       rows.push({
         id: asText(message.id, `${label}-${messageIndex}`),
-        at: when(message.createdAt ?? message.at),
+        at: asText(message.createdAt ?? message.at),
         from: asText(message.from ?? message.senderId, "Unknown"),
         body: asText(message.body),
         thread: label,
@@ -522,7 +519,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
     {
       key: "start",
       header: "Start",
-      cell: (row) => row.start,
+      cell: (row) => when(row.start),
       sortValue: (row) => row.start,
     },
     {
@@ -550,7 +547,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
     {
       key: "when",
       header: "When",
-      cell: (row) => row.at,
+      cell: (row) => when(row.at),
       sortValue: (row) => row.at,
     },
     {
@@ -597,7 +594,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
     {
       key: "when",
       header: "Last seen",
-      cell: (row) => row.at,
+      cell: (row) => when(row.at),
       sortValue: (row) => row.at,
     },
   ];
@@ -612,7 +609,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
     {
       key: "when",
       header: "When",
-      cell: (row) => row.at,
+      cell: (row) => when(row.at),
       sortValue: (row) => row.at,
     },
     {
@@ -922,7 +919,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
       <DetailPanel
         open={Boolean(selectedEvent)}
         title={selectedEvent?.title ?? ""}
-        subtitle={selectedEvent ? `${humanize(selectedEvent.kind)} · ${when(selectedEvent.at)}` : undefined}
+        subtitle={selectedEvent ? <>{humanize(selectedEvent.kind)} · {when(selectedEvent.at)}</> : undefined}
         onClose={() => setSelectedEvent(null)}
         actions={selectedEvent?.route ? (
           <Button asChild variant="secondary" size="sm">

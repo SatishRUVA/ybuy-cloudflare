@@ -6,6 +6,7 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { LocalTime } from "@/components/ui/local-time";
 import { Textarea } from "@/components/ui/textarea";
 import { callStaffRpc } from "@/lib/supabase/rpc";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -241,7 +242,7 @@ export function DisputeFlow({
             </button>
             {item.respondBy && item.stage !== "resolved" ? (
               <p className="mt-2 text-body-sm text-muted-foreground">
-                We aim to respond by {new Date(item.respondBy).toLocaleString()}.
+                We aim to respond by <LocalTime iso={item.respondBy} showZone />.
               </p>
             ) : null}
             {item.decisionReason ? (

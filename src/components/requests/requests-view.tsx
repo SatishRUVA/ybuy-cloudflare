@@ -15,9 +15,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiCall, errorText } from "@/lib/api/call";
 import { useSearchOptions } from "@/lib/queries/use-search";
 import type { MyRequest, NearbyRequest } from "@/lib/requests/schema";
+import { formatCalendarDate } from "@/lib/time/format";
+import { LocalTime } from "@/components/ui/local-time";
 
 const card = "flex flex-col gap-2 rounded-lg border border-border bg-card p-4";
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+/** Needed-from/to are calendar dates; expiry is an instant, shown via <LocalTime>. */
+const day = (ymd: string) => formatCalendarDate(ymd, { year: true });
 
 function Needed({ from, to }: { from: string | null; to: string | null }) {
   if (!from && !to) return null;
@@ -182,7 +185,7 @@ function Nearby({ listings }: { listings: { id: string; title: string }[] }) {
         <li key={r.id} className={card}>
           <h3 className="text-title-md text-foreground">{r.title}</h3>
           <p className="text-label-md text-muted-foreground">
-            {r.requesterName} · {r.miles} mi{r.category ? ` · ${r.category}` : ""} · expires {day(r.expiresAt)}
+            {r.requesterName} · {r.miles} mi{r.category ? ` · ${r.category}` : ""} · expires <LocalTime iso={r.expiresAt} variant="date" year />
           </p>
           <Needed from={r.neededFrom} to={r.neededTo} />
           {r.description ? <p className="text-body-md whitespace-pre-line text-foreground">{r.description}</p> : null}
@@ -241,7 +244,7 @@ function Mine({ refreshKey }: { refreshKey: number }) {
             <li key={r.id} className={card}>
               <h3 className="text-title-md text-foreground">{r.title}</h3>
               <p className="text-label-md text-muted-foreground">
-                {r.status === "open" ? `Open until ${day(r.expiresAt)}` : r.status === "expired" ? "Expired" : "Closed"}
+                {r.status === "open" ? <LocalTime iso={r.expiresAt} variant="date" year prefix="Open until " /> : r.status === "expired" ? "Expired" : "Closed"}
                 {` · ${r.replies.length} repl${r.replies.length === 1 ? "y" : "ies"}`}
               </p>
               <Needed from={r.neededFrom} to={r.neededTo} />

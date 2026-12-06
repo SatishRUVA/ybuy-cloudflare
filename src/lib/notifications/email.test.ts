@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { deliverOpsAlerts, renderEmail } from "./email";
+import { deliverOpsAlerts, renderEmail, renderOpsAlert } from "./email";
 
 const ALERT = "90000000-0000-4000-8000-000000000001";
 
@@ -70,4 +70,28 @@ it("links a missed callback notification to the callback step", () => {
     title: "We missed you", body: "Choose another window.", notificationType: "callback_no_answer",
   }, "https://ybuy.test");
   expect(email.text).toContain("https://ybuy.test/help?help=callback");
+});
+
+describe("times in emails (Times rule)", () => {
+  const refund = {
+    id: ALERT, kind: "payment_refunded" as const, recipientRole: "renter" as const, to: "r@example.com",
+    firstName: "Rae", bookingId: ALERT, listingTitle: "Kayak", startDate: "2027-07-02", endDate: "2027-07-04",
+    quantity: 1, handoff: "pickup" as const, totalCents: 5000, ownerShareCents: 4500, refundCents: 5000,
+    holdExpiresAt: "2027-07-01T19:30:00Z",
+  };
+
+  it("prints the hold end in the recipient's profile zone with its abbreviation", () => {
+    const r = renderEmail({ ...refund, timeZone: "America/Los_Angeles", listingTimeZone: "America/Chicago" }, "https://ybuy.test");
+    expect(r.text).toContain("hold on these dates ended (Jul 1, 12:30pm PT)");
+  });
+
+  it("falls back to the listing zone, then Central", () => {
+    expect(renderEmail({ ...refund, timeZone: null, listingTimeZone: "America/New_York" }, "x").text).toContain("(Jul 1, 3:30pm ET)");
+    expect(renderEmail({ ...refund, timeZone: "Bogus/Zone" }, "x").text).toContain("(Jul 1, 2:30pm CT)");
+  });
+
+  it("staff emails show the desk zone and exact UTC", () => {
+    const r = renderOpsAlert({ id: ALERT, kind: "payout_failed", ref: "x", bookingId: null, detail: {}, createdAt: "2027-01-05T03:04:05Z", to: "ops@example.com" });
+    expect(r.text).toContain("Raised: Jan 4, 2027, 9:04pm CT (2027-01-05 03:04:05 UTC)");
+  });
 });

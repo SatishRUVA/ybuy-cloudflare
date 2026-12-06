@@ -20,6 +20,7 @@ import {
 } from "@/components/owner/wizard-ui";
 import { cn } from "@/lib/utils/cn";
 import { formatMoney } from "@/lib/search/format";
+import { runtimeTimeZone } from "@/lib/time/format";
 import { centsToDollars, dollarsToCents } from "@/components/owner/wizard-client";
 import {
   DAY_SETS,
@@ -109,7 +110,7 @@ export function StepHandoff({ data, config, error, saving, save, back, preview }
   function submit() {
     setTried(true);
     if (why) return;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || data.timezone || null;
+    const zone = runtimeTimeZone() || data.timezone || null;
     void save("handoff", {
       area: area.trim(),
       pickupArea: pickupArea.trim(),

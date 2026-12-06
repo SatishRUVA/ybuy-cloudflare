@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -104,11 +105,7 @@ function formatPoints(points: number): string {
   return pointsFormat.format(points);
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
-}
+const formatDate = (value: string | null) => <AdminTime iso={value} variant="date" />;
 
 function asRows<T>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
@@ -668,7 +665,7 @@ export function RewardsControlView() {
     {
       key: "window",
       header: "Live window",
-      cell: (row) => `${formatDate(row.startsAt)} → ${formatDate(row.endsAt)}`,
+      cell: (row) => <>{formatDate(row.startsAt)} → {formatDate(row.endsAt)}</>,
       sortValue: (row) => row.startsAt ?? "",
     },
     {

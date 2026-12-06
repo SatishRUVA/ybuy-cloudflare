@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -153,11 +154,7 @@ function withReason(code: string, note: string): string {
   return code ? `${code}: ${note}` : note;
 }
 
-function dateText(value: string | null | undefined): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
+const dateText = (value: string | null | undefined) => <AdminTime iso={value} />;
 
 function rowNumber(rows: ConfigRow[], key: string, fallback = 0): number {
   const row = rows.find((item) => item.key === key);
@@ -287,7 +284,7 @@ function ConfigWorkspace({
       key: "changed",
       header: "Changed",
       cell: (row) =>
-        row.changedBy ? `${row.changedBy} · ${dateText(row.changedAt)}` : dateText(row.changedAt),
+        row.changedBy ? <>{row.changedBy} · {dateText(row.changedAt)}</> : dateText(row.changedAt),
       sortValue: (row) => row.changedAt ?? "",
     },
   ];
@@ -549,7 +546,7 @@ export function ApprovalsView() {
       <DetailPanel
         open={Boolean(selected)}
         title={selected ? `Request ${selected.entityId ?? "—"}` : ""}
-        subtitle={selected ? `${selected.action.replaceAll("_", " ")} · ${dateText(selected.at)}` : undefined}
+        subtitle={selected ? <>{selected.action.replaceAll("_", " ")} · {dateText(selected.at)}</> : undefined}
         onClose={() => setSelected(null)}
         actions={
           selected ? (
@@ -795,9 +792,9 @@ export function FlagsView() {
       header: "Schedule",
       cell: (row) =>
         row.scheduledEnableAt
-          ? `On ${dateText(row.scheduledEnableAt)}`
+          ? <>On {dateText(row.scheduledEnableAt)}</>
           : row.rolloutExpiresAt
-            ? `Ends ${dateText(row.rolloutExpiresAt)}`
+            ? <>Ends {dateText(row.rolloutExpiresAt)}</>
             : "—",
       sortValue: (row) => row.scheduledEnableAt ?? row.rolloutExpiresAt ?? "",
     },
@@ -1186,7 +1183,7 @@ export function HistoryView() {
       <DetailPanel
         open={Boolean(selected)}
         title={selected?.key ?? ""}
-        subtitle={selected ? `${selected.status} · ${dateText(selected.createdAt)}` : undefined}
+        subtitle={selected ? <>{selected.status} · {dateText(selected.createdAt)}</> : undefined}
         onClose={() => setSelected(null)}
         actions={
           selected ? (
@@ -1378,7 +1375,7 @@ export function SecurityView() {
     {
       key: "changed",
       header: "Changed",
-      cell: (row) => (row.changedBy ? `${row.changedBy} · ${dateText(row.changedAt)}` : dateText(row.changedAt)),
+      cell: (row) => (row.changedBy ? <>{row.changedBy} · {dateText(row.changedAt)}</> : dateText(row.changedAt)),
       sortValue: (row) => row.changedAt ?? "",
     },
   ];

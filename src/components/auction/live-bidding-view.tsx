@@ -7,6 +7,7 @@ import { formatDateSpan } from "@/components/booking/format";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
+import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import { onboardingUrl, signInUrl } from "@/lib/auth/redirect";
 import type { AuctionState } from "@/lib/auctions/schema";
@@ -204,8 +205,8 @@ export function LiveBiddingView({
                     onElapsed={refresh}
                     className="block text-headline-md text-foreground tabular-nums"
                   />
-                  <p className="text-label-sm text-muted-foreground" suppressHydrationWarning>
-                    Ends {formatClockTime(state.endsAt)}
+                  <p className="text-label-sm text-muted-foreground">
+                    <LocalTime iso={state.endsAt} variant="time" prefix="Ends " />
                   </p>
                 </>
               ) : state.phase === "scheduled" ? (
@@ -231,9 +232,9 @@ export function LiveBiddingView({
               className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-container p-3 text-body-md text-warning-foreground"
             >
               <Timer aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-              <p suppressHydrationWarning>
+              <p>
                 <span className="font-semibold">Bidding extended.</span> A late bid added time; it now ends at{" "}
-                {formatClockTime(state.endsAt)}. It can run until {formatClockTime(state.latestEndsAt)} at most.
+                <LocalTime iso={state.endsAt} variant="time" />. It can run until <LocalTime iso={state.latestEndsAt} variant="time" /> at most.
               </p>
             </div>
           ) : null}
@@ -258,7 +259,7 @@ export function LiveBiddingView({
             <p className="text-body-md text-muted-foreground">You can&apos;t bid on your own auction.</p>
           ) : kind === "scheduled" ? (
             <p className="text-body-md text-muted-foreground">
-              Bidding opens at <span suppressHydrationWarning>{formatClockTime(state.startsAt)}</span>. You&apos;re
+              Bidding opens at <LocalTime iso={state.startsAt} variant="time" />. You&apos;re
               only charged if you win.
             </p>
           ) : (
@@ -320,11 +321,11 @@ function StatusBanner({
   const deadline = paymentDeadline(state);
   const payBy = deadline ? (
     deadline.kind === "finish" ? (
-      <span suppressHydrationWarning>Finish payment by {formatClockTime(deadline.at)}.</span>
+      <span>Finish payment by <LocalTime iso={deadline.at} variant="time" />.</span>
     ) : (
       <>
         <Countdown targetIso={deadline.at} offsetMs={offsetMs} onMilestone={onPayMilestone} onElapsed={onDeadline} />{" "}
-        left to start payment (by <span suppressHydrationWarning>{formatClockTime(deadline.at)}</span>).
+        left to start payment (by <LocalTime iso={deadline.at} variant="time" />).
       </>
     )
   ) : null;

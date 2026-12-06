@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Spinner } from "@/components/ui/spinner";
@@ -33,8 +34,7 @@ function reviewUrl(b: BookingPaymentStatus): string {
   return `/book/${encodeURIComponent(b.listingId)}/review?${qs}`;
 }
 
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const clock = (iso: string) => <LocalTime iso={iso} variant="time" />;
 
 function Summary({ b }: { b: BookingPaymentStatus }) {
   const units = `${b.quantity} ${b.quantity === 1 ? "unit" : "units"}`;
@@ -182,8 +182,8 @@ export function PaymentStatusView({ bookingId, mode }: Props) {
       <p className="text-body-lg text-foreground" data-testid="hold-until">
         You haven&apos;t been charged.{" "}
         {b.auction?.finishPaymentBy
-          ? `Finish payment by ${clock(b.auction.finishPaymentBy)}.`
-          : `We're holding your dates until ${b.expiresAt ? clock(b.expiresAt) : "shortly"}.`}
+          ? <>Finish payment by {clock(b.auction.finishPaymentBy)}.</>
+          : <>We&apos;re holding your dates until {b.expiresAt ? clock(b.expiresAt) : "shortly"}.</>}
       </p>
       <Summary b={b} />
       {actionError ? (
