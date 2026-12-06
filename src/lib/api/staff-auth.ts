@@ -138,14 +138,7 @@ export async function prepareStaffMfa(supabase: SupabaseClient): Promise<StaffMf
   };
 }
 
-export async function verifyStaffMfa(
-  supabase: SupabaseClient,
-  factorId: string,
-  code: string,
-) {
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  if (error) throw error;
-}
+export { verifyMfa as verifyStaffMfa } from "./mfa";
 
 /** Records the successful staff sign-in; history and rate limits are owned by the database. */
 export async function recordStaffSignIn(supabase: SupabaseClient) {

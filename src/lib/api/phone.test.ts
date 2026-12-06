@@ -1,13 +1,41 @@
-import { requestPhoneCode, verifyPhoneCode } from "./phone";
+import { PhoneMfaRequiredError, requestPhoneCode, verifyPhoneCode, verifyPhoneMfa } from "./phone";
 import { usPhone } from "@/lib/validation/phone";
 
-const auth = vi.hoisted(() => ({ updateUser: vi.fn(), verifyOtp: vi.fn() }));
+const auth = vi.hoisted(() => ({
+  updateUser: vi.fn(), verifyOtp: vi.fn(),
+  mfa: { listFactors: vi.fn(), challengeAndVerify: vi.fn() },
+}));
 vi.mock("@/lib/supabase/lazy", () => ({ loadSupabaseBrowserClient: async () => ({ auth }) }));
 beforeEach(() => {
   auth.updateUser.mockReset().mockResolvedValue({ error: null });
   auth.verifyOtp.mockReset().mockResolvedValue({ data: { user: { phone_confirmed_at: "2026-12-05" } }, error: null });
+  auth.mfa.listFactors.mockReset().mockResolvedValue({ data: { totp: [{ id: "factor", status: "verified" }] }, error: null });
+  auth.mfa.challengeAndVerify.mockReset().mockResolvedValue({ error: null });
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("requires an existing authenticator when Auth rejects the phone update at AAL1", async () => {
+  auth.updateUser.mockResolvedValueOnce({ error: { code: "insufficient_aal" } });
+  await expect(requestPhoneCode("4025554821")).rejects.toMatchObject({
+    factorId: "factor", message: "Confirm your authenticator before changing your phone.",
+  });
+  await verifyPhoneMfa("factor", "123456");
+  expect(auth.mfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: "factor", code: "123456" });
+  expect(await requestPhoneCode("4025554821")).toBe("+14025554821");
+});
+
+it("preserves MFA errors and refuses to invent an authenticator for the account", async () => {
+  auth.updateUser.mockResolvedValue({ error: { code: "insufficient_aal" } });
+  auth.mfa.listFactors.mockResolvedValue({ data: { totp: [] }, error: null });
+  await expect(requestPhoneCode("4025554821")).rejects.toThrow("enabled second factor");
+  auth.mfa.challengeAndVerify.mockResolvedValue({ error: new Error("Invalid authenticator code") });
+  await expect(verifyPhoneMfa("factor", "123456")).rejects.toThrow("Invalid authenticator code");
+});
+
+it("also requests MFA if Auth requires it while verifying the SMS", async () => {
+  auth.verifyOtp.mockResolvedValue({ error: { code: "insufficient_aal" } });
+  await expect(verifyPhoneCode("+14025554821", "654321")).rejects.toBeInstanceOf(PhoneMfaRequiredError);
+});
 
 it.each(["555-555-0100", "+15555550101", "15555550102"])("verifies the allowlisted dev-only fictional number %s", async (value) => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://pchowdsutookdorsprec.supabase.co");
