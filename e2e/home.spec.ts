@@ -62,6 +62,37 @@ test("category chips come from the categories and open a filtered search", async
   await expect(page).toHaveURL(/\/search\?cat=outdoors/);
 });
 
+test("category tiles stay compact at desktop width", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-1280");
+  await gotoHydrated(page, "/");
+  const tile = page.getByTestId("category-chips").getByRole("link").first();
+  await expect(tile).toBeVisible();
+  const bounds = await tile.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.width).toBeLessThanOrEqual(150);
+  expect(bounds!.height).toBeLessThanOrEqual(110);
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("category tiles display loaded photos", async ({ page }) => {
+  await gotoHydrated(page, "/");
+  const chips = page.getByTestId("category-chips");
+  const links = chips.getByRole("link");
+  await links.first().scrollIntoViewIfNeeded();
+  const photos = chips.locator("img");
+  await expect(photos).toHaveCount(await links.count());
+  await expect
+    .poll(() =>
+      photos.evaluateAll((images) =>
+        images.every(
+          (image) =>
+            image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
+});
+
 test("sections show real listings; Live bidding has only bidding listings", async ({ page }) => {
   await gotoHydrated(page, "/");
   for (const name of ["Near you", "Popular", "Live bidding"]) {
