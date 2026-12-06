@@ -72,12 +72,16 @@ export const NEXT_ACTION: Record<NextAction, string | null> = {
   none: null,
 };
 
-export function handoffSummary(handoff: "pickup" | "delivery", windows: HandoffWindow[]): string {
+export function handoffSummary(
+  handoff: "pickup" | "delivery",
+  windows: HandoffWindow[],
+  viewerTz?: string | null,
+): string {
   if (handoff === "pickup") return "Pickup";
   if (windows.length === 0) return "Delivery";
   const parts = windows.map(
     (w) =>
-      `${w.leg === "drop_off" ? "Drop-off" : "Return"} ${formatShortDate(w.date)}, ${formatWindow(w.start, w.end)}`,
+      `${w.leg === "drop_off" ? "Drop-off" : "Return"} ${formatShortDate(w.date)}, ${formatWindow(w.start, w.end, { tz: w.timezone, viewerTz, date: w.date })}`,
   );
   return `Delivery · ${parts.join(" · ")}`;
 }

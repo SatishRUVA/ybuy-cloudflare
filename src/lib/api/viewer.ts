@@ -3,7 +3,21 @@ import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
 import { avatarUrl, getMyProfile } from "./profile";
 import { isValidTimeZone, runtimeTimeZone } from "@/lib/time/format";
 
-let zoneSaved = false;
+const ZONE_KEY = "ybuy.timeZoneReported";
+
+/** At most once per browser session (and per page load if storage is blocked). */
+let zoneReported = false;
+function shouldReportZone(tz: string): boolean {
+  if (zoneReported) return false;
+  zoneReported = true;
+  try {
+    if (sessionStorage.getItem(ZONE_KEY) === tz) return false;
+    sessionStorage.setItem(ZONE_KEY, tz);
+  } catch {
+    // Storage unavailable: the module flag still limits it to once per page load.
+  }
+  return true;
+}
 
 /**
  * The current visitor as the header needs them. Unread counts have no endpoint yet
@@ -23,13 +37,10 @@ export async function getViewer(): Promise<Viewer> {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { status: "signed-out" };
 
-  // Times rule: emails use profiles.time_zone. The RPC only fills it when missing.
-  if (!zoneSaved) {
-    zoneSaved = true;
-    const tz = runtimeTimeZone();
-    if (isValidTimeZone(tz)) {
-      void Promise.resolve(supabase.rpc("set_my_time_zone", { p_time_zone: tz })).catch(() => undefined);
-    }
+  // Times rule: emails use profiles.time_zone. The RPC saves it when it changed (IANA only).
+  const tz = runtimeTimeZone();
+  if (isValidTimeZone(tz) && shouldReportZone(tz)) {
+    void Promise.resolve(supabase.rpc("set_my_time_zone", { p_time_zone: tz })).catch(() => undefined);
   }
 
   const profile = await getMyProfile();

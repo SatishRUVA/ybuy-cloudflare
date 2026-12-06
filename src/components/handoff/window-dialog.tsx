@@ -12,6 +12,7 @@ import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeliverySlots } from "@/lib/queries/use-booking";
 import { usePickupSlots } from "@/lib/queries/use-handoff";
+import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 import { errorMessage } from "./report-form";
 
 export type WindowChoice = { slotStart: string } | { deliverySlotId: string };
@@ -39,6 +40,7 @@ function Body({
   const [date, setDate] = useState(initialDate < today() ? today() : initialDate);
   const [self, setSelf] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<string | null>(null);
+  const viewerTz = useViewerTimeZone();
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const selfQ = usePickupSlots(listingId, date, mode === "self" && validDate);
   const deliveryQ = useDeliverySlots(listingId, date, date, mode === "delivery" && validDate);
@@ -80,7 +82,7 @@ function Body({
             <RadioCard
               key={s.id}
               value={s.id}
-              title={formatWindow(s.windowStart, s.windowEnd)}
+              title={formatWindow(s.windowStart, s.windowEnd, { tz: s.timezone, viewerTz, date: s.date })}
               disabled={s.full}
               unavailableLabel="Full"
               className="p-3"

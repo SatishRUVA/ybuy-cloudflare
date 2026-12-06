@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
-import { formatDateSpan, formatWindow } from "@/components/booking/format";
+import { formatDateSpan } from "@/components/booking/format";
+import { ListingWindow } from "@/components/booking/listing-window";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
@@ -107,7 +108,7 @@ function Handoff({ d }: { d: BookingDetail }) {
           {d.windows.map((w) => (
             <li key={`${w.leg}-${w.date}`} className="text-body-md text-foreground">
               {w.leg === "drop_off" ? "Drop-off" : "Return pickup"}: {formatDateSpan(w.date, w.date)},{" "}
-              {formatWindow(w.start, w.end)}
+              <ListingWindow start={w.start} end={w.end} date={w.date} tz={w.timezone} />
             </li>
           ))}
         </ul>

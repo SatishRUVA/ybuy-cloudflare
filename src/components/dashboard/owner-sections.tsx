@@ -1,4 +1,5 @@
 import { Banknote, CalendarCheck, CalendarClock, Gavel, LayoutList } from "lucide-react";
+import { HandoffSummary } from "@/components/booking/listing-window";
 import Link from "next/link";
 import { formatDateSpan } from "@/components/booking/format";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import {
   AUCTION_PHASE,
   BOOKING_STATUS,
   LISTING_STATUS,
-  handoffSummary,
 } from "@/lib/dashboard/format";
 import type {
   OwnerAuction,
@@ -161,7 +161,7 @@ export function OwnerBookingRow({ b }: { b: OwnerBooking }) {
           {formatDateSpan(b.startDate, b.endDate)} · {units}
           {b.publicCode ? ` · ${b.publicCode}` : ""}
         </p>
-        <p className="text-body-md text-muted-foreground">{handoffSummary(b.handoff, b.windows)}</p>
+        <p className="text-body-md text-muted-foreground"><HandoffSummary handoff={b.handoff} windows={b.windows} /></p>
         {["confirmed", "ready", "in_progress", "return_due", "overdue", "owner_review", "unresolved"].includes(b.status) ? (
           <Link
             href={`/bookings/${b.id}`}

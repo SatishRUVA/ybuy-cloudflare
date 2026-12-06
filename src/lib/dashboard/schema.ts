@@ -13,6 +13,8 @@ const Window = z.object({
   date: z.string(),
   start: z.string(),
   end: z.string(),
+  /** Listing zone; start/end are wall-clock times in it. */
+  timezone: z.string().nullable().optional(),
 });
 export type HandoffWindow = z.infer<typeof Window>;
 

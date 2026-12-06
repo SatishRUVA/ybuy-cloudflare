@@ -1,9 +1,10 @@
 import { CalendarClock, Heart } from "lucide-react";
+import { HandoffSummary } from "@/components/booking/listing-window";
 import Link from "next/link";
 import { formatDateSpan } from "@/components/booking/format";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
-import { BID_STATE, BOOKING_STATUS, NEXT_ACTION, handoffSummary } from "@/lib/dashboard/format";
+import { BID_STATE, BOOKING_STATUS, NEXT_ACTION } from "@/lib/dashboard/format";
 import type { RenterBid, RenterBooking, SavedItem } from "@/lib/dashboard/schema";
 import { formatCents, formatDailyRate } from "@/lib/search/format";
 import { MoneyFlagPills } from "./money-flags";
@@ -38,7 +39,7 @@ export function BookingCard({ b }: { b: RenterBooking }) {
           {formatDateSpan(b.startDate, b.endDate)} · {units}
           {b.publicCode ? ` · ${b.publicCode}` : ""}
         </p>
-        <p className="text-body-md text-muted-foreground">{handoffSummary(b.handoff, b.windows)}</p>
+        <p className="text-body-md text-muted-foreground"><HandoffSummary handoff={b.handoff} windows={b.windows} /></p>
         <p className="text-label-lg text-foreground tabular-nums">Total {formatCents(b.totalCents)}</p>
         {next ? <p className="text-body-md text-foreground">{next}</p> : null}
         {b.status === "pending_payment" && b.expiresAt ? (

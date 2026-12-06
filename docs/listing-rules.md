@@ -176,12 +176,13 @@ is not offered and the live screen says why. Renters keep booking other dates as
 
 - Store UTC. Display in the viewer's time zone (browser `Intl`) for renters, owners and staff.
 - Exception: pickup, return and handoff windows and owner handoff hours display in the listing's
-  time zone, with the zone abbreviation appended when it differs from the viewer's zone.
+  time zone, with the zone abbreviation appended when it differs from the viewer's zone. Window
+  payloads carry the listing's `timezone` for this.
 - Anything that may be read elsewhere shows a zone abbreviation: emails, admin/staff screens,
   Stripe `custom_text`, callback confirmations.
 - Admin and audit lists: local time, with the exact UTC timestamp in the tooltip.
 - Server-rendered text (emails, Stripe `custom_text`, notifications) uses `profiles.time_zone`
-  (saved from the browser on sign-in when missing; IANA names only), then the listing's zone,
+  (the browser reports its zone once per session and a change is saved; IANA names only), then the listing's zone,
   then America/Chicago, and always prints the abbreviation.
 - Calendar dates (`YYYY-MM-DD`: rental days, availability) have no zone and are never shifted.
 - All formatting goes through `src/lib/time/format.ts` (`<LocalTime>` / `<AdminTime>` in UI).
