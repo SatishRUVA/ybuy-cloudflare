@@ -5,6 +5,12 @@
 // Test-only control routes live under /__mock/*. Never used outside e2e.
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { domainToASCII } from "node:url";
+
+const require = createRequire(import.meta.url);
+const disposableDomains = new Set(require("disposable-email-domains").map((domain) => domainToASCII(domain)));
+const wildcardDomains = require("disposable-email-domains/wildcard.json");
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT ?? 55321);
 const SERVICE_KEY = process.env.MOCK_SERVICE_ROLE_KEY ?? "mock-service-role-key";
@@ -1980,8 +1986,16 @@ const server = createServer(async (req, res) => {
 
     if (p === "/auth/v1/otp") {
       const b = body();
+      if (b.gotrue_meta_security?.captcha_token !== "XXXX.DUMMY.TOKEN.XXXX") {
+        return json(res, 400, { code: "captcha_failed", msg: "CAPTCHA verification failed" });
+      }
       if (b.create_user === false && !findByEmail(b.email)) {
         return json(res, 400, { code: "user_not_found", msg: "User not found" });
+      }
+      const domain = domainToASCII(String(b.email).split("@").pop().toLowerCase());
+      if (!findByEmail(b.email) && (disposableDomains.has(domain) ||
+        wildcardDomains.some((wildcard) => domain === wildcard || domain.endsWith(`.${wildcard}`)))) {
+        return json(res, 400, { code: "hook_rejected", msg: "Please use a permanent email address." });
       }
       if (String(b.email).includes("ratelimit")) {
         return json(res, 429, {
@@ -2219,6 +2233,7 @@ const server = createServer(async (req, res) => {
     // ---------------- Public config (stand-in for get_app_config) ----------------
     if (p === "/rest/v1/rpc/get_app_config") {
       return json(res, 200, {
+        environment: "development",
         auth: {
           providers: [
             { id: "google", enabled: true },
@@ -2229,7 +2244,8 @@ const server = createServer(async (req, res) => {
           emailResendSeconds: 60,
         },
         legal: { termsVersion: "2026-11", termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
-        features: { bidMaxCap: false, bidStartFloor: false },
+        features: { bidMaxCap: false, bidStartFloor: false, aiListingDraft: false },
+        featureFlags: {},
         avatar: { maxInputBytes: 10 * 1024 * 1024, minEdgePx: 320, outputPx: 512, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
         places: { minChars: 3, debounceMs: 250, countries: ["us"] },
         listing: {

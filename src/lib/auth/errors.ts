@@ -3,6 +3,16 @@
  * confirm routes) or come from client calls; messages are the single source of user-facing copy.
  */
 export const AUTH_ERRORS = {
+  captcha_required: {
+    title: "Complete the security check",
+    description: "Please complete the security check and try again.",
+    tone: "error",
+  },
+  disposable_email: {
+    title: "Please use a permanent email address.",
+    description: "Disposable email addresses can't be used for new accounts.",
+    tone: "error",
+  },
   oauth_cancelled: {
     title: "Sign-in was cancelled",
     description: "No problem. Choose a sign-in option to try again.",
@@ -90,6 +100,7 @@ export function isAuthErrorCode(value: unknown): value is AuthErrorCode {
 /** Maps an OAuth error redirect (`?error=…&error_description=…`) to a code. */
 export function fromOAuthRedirect(error: string | null, description: string | null): AuthErrorCode {
   const desc = (description ?? "").toLowerCase();
+  if (desc.includes("please use a permanent email address")) return "disposable_email";
   if (error === "access_denied" || desc.includes("cancel") || desc.includes("denied")) {
     return "oauth_cancelled";
   }
@@ -107,6 +118,8 @@ export function fromSupabaseError(err: unknown): AuthErrorCode {
   const e = (err ?? {}) as SupabaseLikeError;
   const code = e.code ?? "";
   const msg = (e.message ?? "").toLowerCase();
+  if (msg.includes("please use a permanent email address")) return "disposable_email";
+  if (code === "captcha_failed") return "captcha_required";
   if (
     e.status === 429 ||
     code === "over_email_send_rate_limit" ||

@@ -7,6 +7,13 @@ const signOut = vi.fn(async () => undefined);
 const getUser = vi.fn();
 const verifyOtp = vi.fn();
 const config = vi.hoisted(() => ({ googleEnabled: true, isError: false }));
+vi.mock("@/components/auth/turnstile-check", async () => {
+  const { useEffect } = await import("react");
+  return { TurnstileCheck: ({ onToken }: { onToken: (token: string | null) => void }) => {
+    useEffect(() => onToken("captcha-token"), [onToken]);
+    return null;
+  } };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowserClient: () => ({ auth: { signOut, getUser, verifyOtp } }) }));
 vi.mock("@/lib/queries/use-app-config", () => ({
@@ -87,7 +94,7 @@ it("sends a Super Admin link back to the Super Admin sign-in", async () => {
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" next="/control/config" />);
   fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
   await waitFor(() => expect(sendStaffEmailCode).toHaveBeenCalledWith(
-    expect.anything(), "superadmin@demo.test", "/control/config", "control",
+    expect.anything(), "superadmin@demo.test", "/control/config", "control", "captcha-token",
   ));
 });
 

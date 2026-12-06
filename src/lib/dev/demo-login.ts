@@ -20,7 +20,10 @@ export async function handleDemoLogin(request: NextRequest): Promise<NextRespons
   const mock = publicEnv.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabase || !mock) return new NextResponse("Supabase is not configured", { status: 500 });
 
-  const sent = await supabase.auth.signInWithOtp({ email });
+  const sent = await supabase.auth.signInWithOtp({
+    email,
+    options: { captchaToken: "XXXX.DUMMY.TOKEN.XXXX" },
+  });
   if (sent.error) return new NextResponse(`Demo login failed: ${sent.error.message}`, { status: 500 });
   const mail = await fetch(`${mock}/__mock/last-email?to=${encodeURIComponent(email)}`);
   if (!mail.ok) return new NextResponse("Demo login needs `pnpm demo` (mock Supabase)", { status: 500 });

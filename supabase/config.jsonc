@@ -1,0 +1,31 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "stitch_ybuy_peer_rental_marketplace",
+  "auth": {
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": [
+      "http://localhost:3000/**",
+      "http://127.0.0.1:3000/**"
+    ],
+    "captcha": {
+      "enabled": true,
+      "provider": "turnstile",
+      "secret": "1x0000000000000000000000000000000AA"
+    },
+    "hook": {
+      "before_user_created": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/hook_block_disposable_email"
+      }
+    },
+    "email": {
+      "enable_confirmations": true
+    }
+  },
+  "db": {
+    "major_version": 17,
+    "seed": {
+      "enabled": false
+    }
+  }
+}
