@@ -111,6 +111,8 @@ export const DeliverySlotSchema = z.object({
   date: IsoDate,
   windowStart: z.string().regex(/^\d{2}:\d{2}$/),
   windowEnd: z.string().regex(/^\d{2}:\d{2}$/),
+  /** Listing zone; the window is wall-clock time in it. */
+  timezone: z.string().nullable().optional(),
   full: z.boolean(),
 });
 export type DeliverySlot = z.infer<typeof DeliverySlotSchema>;

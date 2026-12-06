@@ -11,6 +11,7 @@ import {
   zoneAbbreviation,
 } from "./format";
 import { formatSlotRange } from "@/lib/handoff/format";
+import { formatWindow } from "@/components/booking/format";
 
 const PT = "America/Los_Angeles";
 const CT = "America/Chicago";
@@ -27,6 +28,13 @@ describe("time helpers (docs/listing-rules.md, Times)", () => {
     const end = "2027-07-09T15:30:00Z";
     expect(formatSlotRange(start, end, CT, PT)).toBe("9am–10:30am CT");
     expect(formatSlotRange(start, end, CT, CT)).toBe("9am–10:30am");
+  });
+
+  it("owner handoff hours stay in listing wall-clock time, with CT for a viewer elsewhere", () => {
+    expect(formatWindow("09:00", "12:30", { tz: CT, viewerTz: PT, date: "2027-07-09" })).toBe("9am–12:30pm CT");
+    expect(formatWindow("09:00", "12:30", { tz: CT, viewerTz: CT, date: "2027-07-09" })).toBe("9am–12:30pm");
+    expect(formatWindow("09:00", "12:30", { tz: CT, viewerTz: null })).toBe("9am–12:30pm");
+    expect(formatWindow("09:00", "12:30")).toBe("9am–12:30pm");
   });
 
   it("crosses the spring DST boundary in the listing zone", () => {

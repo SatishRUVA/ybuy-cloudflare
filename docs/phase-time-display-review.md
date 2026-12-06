@@ -4,7 +4,7 @@
 - `src/lib/time/format.ts`: formatTime/Date/DateTime/Range/Relative/Utc, `tz` + `showZone` (`true`/`"auto"`), IANA validation, profile → listing → America/Chicago fallback. `useViewerTimeZone` (null during SSR).
 - `<LocalTime>` (SSR shows labelled UTC, client switches to the viewer zone, no hydration warnings) and `<AdminTime>` (local + zone, UTC tooltip; CSV copy exports UTC ISO). All admin portal tables/audit logs use it.
 - Handoff windows/deadlines, bids, payments, requests, reviews, disputes and help callbacks migrated; hard-coded "CT" removed.
-- Migration `20270106122000_profile_time_zone.sql`: `profiles.time_zone`, `set_my_time_zone` (fills only when null), email payloads gain `timeZone`, `listingTimeZone`, `holdExpiresAt`. `getViewer` saves the browser zone once per page session.
+- Migration `20270106122000_profile_time_zone.sql`: `profiles.time_zone`, `set_my_time_zone` (saves the browser zone when it differs, IANA-validated), email payloads gain `timeZone`, `listingTimeZone`, `holdExpiresAt`; handoff/delivery window payloads gain the listing `timezone`. `getViewer` reports the zone at most once per browser session (sessionStorage).
 - Emails: refund prints the hold end in the recipient zone + abbreviation; ops/support print desk time + exact UTC.
 
 **Tests**: `src/lib/time/format.test.ts`, `src/components/ui/local-time.test.tsx`, `src/lib/notifications/email.test.ts`.
@@ -16,4 +16,5 @@
 **Decisions**: Stripe `custom_text` is not used anywhere, so nothing to change.
 
 **Open questions**
-- Owner handoff hours / delivery windows (`HH:MI`, `formatWindow`) are already listing wall-clock, but the payloads carry no listing zone, so no abbreviation for viewers elsewhere.
+- Owner handoff hours / delivery windows (`HH:MI`) show the listing abbreviation when the viewer is elsewhere (`formatWindow`, `<ListingWindow>`, `<HandoffSummary>`); the e2e mock doesn't send `timezone` yet, so it shows none there.
+- Migration not run against a database in this session (local Supabase was down).
