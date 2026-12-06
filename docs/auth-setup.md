@@ -151,6 +151,7 @@ Locally put it in `.env.local` (git-ignored).
 - Bonus claims survive account deletion. The database grants configured `reward_signup_points` once for a confirmed email and phone, ledger reason `signup_verified`, in the confirmation transaction. Points are **rental credit only**, never owner payout or cash.
 - When `rewards_enabled` is off, eligibility reserves that phone without awarding points. Enabling the flag processes pending claims; a five-minute database cron also handles scheduled enablement. Deleted users never receive pending awards. A re-registered account cannot reuse a reserved/awarded phone for another bonus. Pending credit requires the claimant still to have that same verified phone; switching numbers does not transfer the reservation.
 - The UI allows three code attempts per send and resend after 60 seconds; Supabase/Twilio remain the authoritative SMS rate/verification controls. Messages stay available without a phone; call-backs require `auth.users.phone_confirmed_at`.
+- Accounts with enrolled MFA may require AAL2 for phone changes. The phone step asks for the existing authenticator code, upgrades the session through Supabase `challengeAndVerify`, and retries the pending SMS operation. MFA failures do not consume SMS attempts; no factors are enrolled, removed, or bypassed.
 
 ### CAPTCHA and disposable-address policy
 

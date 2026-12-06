@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { requestPhoneCode, verifyPhoneCode } from "@/lib/api/phone";
+import { PhoneMfaRequiredError, requestPhoneCode, verifyPhoneCode, verifyPhoneMfa } from "@/lib/api/phone";
 import type { AppConfig } from "@/lib/api/schemas/config";
 import { isDevTestOtpTarget } from "@/lib/auth/sms-config";
 import { queryKeys } from "@/lib/queries/keys";
@@ -24,6 +24,8 @@ export function PhoneVerification({
   const [phone, setPhone] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [authenticatorCode, setAuthenticatorCode] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const deadline = useRef(0);
@@ -43,6 +45,10 @@ export function PhoneVerification({
     return () => window.clearInterval(timer);
   }, [sentTo]);
 
+  useEffect(() => {
+    if (factorId) codeRef.current?.focus();
+  }, [factorId]);
+
   async function send() {
     setBusy(true);
     setError(null);
@@ -55,6 +61,7 @@ export function PhoneVerification({
       setAttempts(0);
       codeRef.current?.focus();
     } catch (cause) {
+      if (cause instanceof PhoneMfaRequiredError) setFactorId(cause.factorId);
       setError(cause instanceof Error ? cause.message : "Could not send the SMS. Try again.");
     } finally {
       setBusy(false);
@@ -74,8 +81,26 @@ export function PhoneVerification({
       ]);
       onDone?.();
     } catch (cause) {
-      setAttempts((n) => n + 1);
+      if (cause instanceof PhoneMfaRequiredError) setFactorId(cause.factorId);
+      else setAttempts((n) => n + 1);
       setError(cause instanceof Error ? cause.message : "Could not verify the code. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyAuthenticator() {
+    if (!factorId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await verifyPhoneMfa(factorId, authenticatorCode);
+      setFactorId(null);
+      setAuthenticatorCode("");
+      if (sentTo) await verify();
+      else await send();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not verify your authenticator. Try again.");
     } finally {
       setBusy(false);
     }
@@ -101,8 +126,17 @@ export function PhoneVerification({
           {!onSkip ? <Button variant="secondary" onClick={() => { setDone(false); setSentTo(null); setError(null); }}>Change phone</Button> : null}
         </>
       ) : (
-        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void (sentTo ? verify() : send()); }}>
-          {sentTo ? (
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void (factorId ? verifyAuthenticator() : sentTo ? verify() : send()); }}>
+          {factorId ? (
+            <>
+              <p className="text-body-md">Your account uses two-step verification. Enter your authenticator code to continue.</p>
+              <FormField label="Authenticator code" required>
+                {(p) => <Input {...p} ref={codeRef} value={authenticatorCode} onChange={(e) => { setAuthenticatorCode(e.target.value); setError(null); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />}
+              </FormField>
+              <Button type="submit" loading={busy} disabled={busy || !/^\d{6}$/.test(authenticatorCode)}>Verify authenticator</Button>
+              <Button type="button" variant="link" disabled={busy} onClick={() => { setFactorId(null); setAuthenticatorCode(""); setError(null); }}>Back to phone</Button>
+            </>
+          ) : sentTo ? (
             <>
               <p className="text-body-md">Enter the code sent to {sentTo}.</p>
               <FormField label="6-digit SMS code" required>
