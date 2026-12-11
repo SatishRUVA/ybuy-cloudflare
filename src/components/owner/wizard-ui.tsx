@@ -70,7 +70,7 @@ export function Hint({ className, children, ...props }: React.ComponentPropsWith
 
 export function ErrorText({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <p role="alert" className={cn("mt-1.5 text-body-md text-destructive", className)}>
+    <p role="alert" className={cn("mt-1.5 text-body-md text-destructive-foreground", className)}>
       {children}
     </p>
   );
@@ -127,7 +127,7 @@ export function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-body-md text-destructive">
+        <p id={errorId} className="text-body-md text-destructive-foreground">
           <span className="sr-only">Error: </span>
           {error}
         </p>

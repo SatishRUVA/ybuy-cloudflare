@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#0F5A43", "#2E8B6A", "#9ED3BC", "#E3F1EA", "#B76A1E", "#F2C48D"];
+const COLORS = ["#202B3C", "#F26A4F", "#E9A23B", "#ECEDF1", "#FBF0DC", "#C94A31"];
 const MS = 3200;
 
 /** A short burst of confetti from both sides. Draws nothing when the visitor prefers reduced motion. */

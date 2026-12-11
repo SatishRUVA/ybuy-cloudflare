@@ -103,7 +103,7 @@ export function FileUpload({
                 />
               ) : null}
               {it.error ? (
-                <p className="absolute inset-x-0 bottom-0 bg-destructive-container px-1.5 py-1 text-label-sm text-destructive">
+                <p className="absolute inset-x-0 bottom-0 bg-destructive-container px-1.5 py-1 text-label-sm text-destructive-foreground">
                   {it.error}
                 </p>
               ) : null}

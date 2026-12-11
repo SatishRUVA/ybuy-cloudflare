@@ -137,11 +137,11 @@ export function GlobalSearch({ compact = false }: { compact?: boolean }) {
               <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Searching…
             </div>
           ) : status === "refused" ? (
-            <div className="flex items-center gap-2 px-4 py-6 text-body-md text-destructive" role="alert">
+            <div className="flex items-center gap-2 px-4 py-6 text-body-md text-destructive-foreground" role="alert">
               <ShieldAlert aria-hidden="true" className="size-4" /> Re-authenticate to search.
             </div>
           ) : status === "error" ? (
-            <div className="px-4 py-6 text-body-md text-destructive" role="alert">
+            <div className="px-4 py-6 text-body-md text-destructive-foreground" role="alert">
               Search failed. Try again.
             </div>
           ) : results.length === 0 ? (

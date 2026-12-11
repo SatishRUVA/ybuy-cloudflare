@@ -214,7 +214,7 @@ function CallbackQueue({ onSelect }: { onSelect: (id: string) => void }) {
         <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="link" onClick={() => onSelect(item.id)}>{item.publicCode} · {item.topic}</Button>
-            {item.overdue ? <Badge className="bg-destructive text-white">Overdue</Badge> : null}
+            {item.overdue ? <Badge className="bg-destructive-foreground text-white">Overdue</Badge> : null}
           </div>
           <p>{item.customerName ?? "Customer"} · {formatWhen(item.start)} – {formatWhen(item.end)}</p>
           {phone?.id === item.id ? <p>Phone: <a className="text-primary underline" href={`tel:${phone.value}`}>{phone.value}</a></p> : (

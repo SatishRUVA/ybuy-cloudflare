@@ -120,7 +120,7 @@ function QuoteDetails({ quote }: { quote: Quote }) {
             <dd
               className={cn(
                 "text-body-md tabular-nums",
-                line.amountCents < 0 ? "text-success" : "text-foreground",
+                line.amountCents < 0 ? "text-success-foreground" : "text-foreground",
               )}
             >
               {signedAmount(line)}
@@ -287,7 +287,7 @@ export function BookingCard(props: BookingCardProps) {
         </div>
         {discount ? (
           <span
-            className="shrink-0 rounded-full bg-success-container px-2 py-0.5 text-label-sm text-success"
+            className="shrink-0 rounded-full bg-success-container px-2 py-0.5 text-label-sm text-success-foreground"
             data-testid="discount-badge"
           >
             {formatBps(discount.percentOffBps)} off {discount.minDays}+ days

@@ -14,11 +14,12 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:bg-primary-strong active:bg-primary-strong/90",
+        accent: "bg-accent-fill text-accent-fill-foreground hover:bg-accent-fill/90 active:brightness-95",
         secondary:
           "border border-border bg-card text-foreground hover:border-primary hover:text-primary active:bg-surface-low",
         tonal: "bg-selected text-selected-foreground hover:bg-surface-highest",
         ghost: "text-muted-foreground hover:bg-surface-low hover:text-foreground",
-        destructive: "bg-destructive text-white hover:bg-destructive-foreground active:brightness-95",
+        destructive: "bg-destructive-foreground text-white hover:bg-destructive-foreground/90 active:brightness-95",
         link: "h-auto min-h-11 px-0 text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -1,10 +1,8 @@
 @import "tailwindcss";
 
 /*
- * YBuy design tokens: the single source of truth.
- * Values come from design/stitch/ybuy_design_system.md, with the audit fixes (docs/phase-0-audit.md §2.2):
- *  - I5  spec shadows replace Tailwind defaults
- *  - I12 field boundary (--color-input) raised to ≥3:1; warning text uses --color-warning-foreground
+ * Marketplace design tokens: the single source of truth for customer-facing routes.
+ * Staff portals restore their own palette below via data-portal.
  * Tailwind's default palette, type scale, radii and shadows are reset so only these tokens exist.
  */
 @theme {
@@ -13,44 +11,50 @@
   --color-current: currentColor;
   --color-white: #ffffff;
 
-  --color-background: #faf8f4;
-  --color-foreground: #14201b;
+  --color-background: #faf8f5;
+  --color-foreground: #20242d;
+  --color-surface: #ffffff;
   --color-card: #ffffff;
-  --color-card-foreground: #14201b;
-  --color-surface-low: #f3f1ec;
-  --color-surface-high: #eae7e0;
-  --color-surface-highest: #dce2dd;
+  --color-card-foreground: #20242d;
+  --color-surface-low: #f4f1ec;
+  --color-surface-high: #f1ede7;
+  --color-surface-highest: #dcd6cd;
 
-  --color-primary: #0f5a43;
+  --color-primary: #202b3c;
   --color-primary-foreground: #ffffff;
-  --color-primary-strong: #003828;
-  --color-secondary: #256a52;
-  --color-secondary-foreground: #ffffff;
+  --color-primary-strong: #182333;
+  --color-secondary: #e9a23b;
+  --color-secondary-foreground: #20242d;
+  --color-accent: #f26a4f;
+  --color-accent-fill: #c94a31;
+  --color-accent-fill-foreground: #ffffff;
 
-  /* Selected = sage tint, always paired with a 2px primary border AND a check icon. */
-  --color-selected: #e3f1ea;
-  --color-selected-foreground: #0f5a43;
+  --color-selected: #ecedf1;
+  --color-selected-foreground: #202b3c;
 
-  /* Homepage hero (YBuy homepage redesign). Deep green field, soft copy and accents. */
-  --color-hero: #0c4a37;
-  --color-hero-muted: #cfe7db;
-  --color-hero-subtle: #9fc9b5;
-  --color-hero-accent: #8cd6b4;
+  --color-hero: #202b3c;
+  --color-hero-muted: #e5e8ed;
+  --color-hero-subtle: #c8ced6;
+  --color-hero-accent: #f26a4f;
 
-  --color-muted-foreground: #5b6a62;
-  --color-border: #dce2dd; /* decorative hairline (cards, dividers) */
-  --color-input: #8a978f; /* form-field boundary, 3.0:1 on white */
-  --color-ring: #0f5a43;
+  --color-muted-foreground: #5f6773;
+  --color-border: #e9e5df;
+  --color-input: #858b95; /* Form-field boundary remains at least 3:1 on white. */
+  --color-ring: #202b3c;
 
-  --color-success: #0f5a43;
-  --color-success-container: #e3f1ea;
-  --color-warning: #b76a1e; /* icons and borders only: 4.1:1 fails AA body text */
-  --color-warning-container: #fdf3e7;
-  --color-warning-foreground: #7a430d; /* warning text, 7.3:1 */
-  --color-destructive: #ba1a1a;
-  --color-destructive-container: #ffdad6;
-  --color-destructive-foreground: #93000a;
-  --color-scrim: rgb(20 32 27 / 0.48);
+  --color-success: #27856a;
+  --color-success-container: #e2f2ec;
+  --color-success-foreground: #1d6e53;
+  --color-warning: #b7791f;
+  --color-warning-container: #fbf0dc;
+  --color-warning-foreground: #8a5a12;
+  --color-destructive: #d14343;
+  --color-destructive-container: #fbe7e7;
+  --color-destructive-foreground: #b83636;
+  --color-info: #5268d8;
+  --color-info-container: #e8ebfb;
+  --color-info-foreground: #3f53be;
+  --color-scrim: rgb(32 36 45 / 0.48);
 
   --font-*: initial;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -108,21 +112,21 @@
   --text-price-md--font-weight: 600;
 
   --radius-*: initial;
-  --radius-sm: 0.5rem;
+  --radius-sm: 0.75rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.75rem;
-  --radius-3xl: 2rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1rem;
   --radius-full: 9999px;
 
   --shadow-*: initial;
-  --shadow-card: 0 2px 10px rgb(20 32 27 / 0.04);
-  --shadow-raised: 0 4px 16px rgb(20 32 27 / 0.08);
-  --shadow-sheet: 0 -4px 20px rgb(20 32 27 / 0.08);
+  --shadow-card: 0 2px 10px rgb(32 36 45 / 0.04);
+  --shadow-raised: 0 4px 16px rgb(32 36 45 / 0.08);
+  --shadow-sheet: 0 -4px 20px rgb(32 36 45 / 0.08);
   /* Listing wizard (public/ybuy-list-item-prototype.html). */
-  --shadow-segment: 0 1px 2px rgb(20 32 27 / 0.12);
-  --shadow-preview: 0 6px 24px rgb(20 32 27 / 0.06);
+  --shadow-segment: 0 1px 2px rgb(32 36 45 / 0.12);
+  --shadow-preview: 0 6px 24px rgb(32 36 45 / 0.06);
   --shadow-thumb: 0 1px 3px rgb(0 0 0 / 0.25);
   --shadow-bottom-sheet: 0 -8px 30px rgb(0 0 0 / 0.15);
   /* Homepage hero: the search panel, the story photo and the floating cards on it. */
@@ -272,6 +276,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
@@ -305,12 +310,58 @@ body:has([data-wizard-frame]) :is([data-site-header], [data-site-footer], [data-
   display: none;
 }
 
-/* Staff portals stay inside the app shell: only the Control center is monochrome. */
+/* Staff routes retain their pre-marketplace palette within the existing portal boundaries. */
 [data-portal] {
+  --color-background: #faf8f4;
+  --color-foreground: #14201b;
+  --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #14201b;
+  --color-surface-low: #f3f1ec;
+  --color-surface-high: #eae7e0;
+  --color-surface-highest: #dce2dd;
   --color-primary: #0f5a43;
+  --color-primary-foreground: #ffffff;
   --color-primary-strong: #003828;
   --color-secondary: #256a52;
+  --color-secondary-foreground: #ffffff;
+  --color-accent: #256a52;
+  --color-accent-fill: #0f5a43;
+  --color-accent-fill-foreground: #ffffff;
+  --color-selected: #e3f1ea;
+  --color-selected-foreground: #0f5a43;
+  --color-muted-foreground: #5b6a62;
+  --color-border: #dce2dd;
+  --color-input: #8a978f;
+  --color-success: #0f5a43;
+  --color-success-container: #e3f1ea;
+  --color-success-foreground: #0f5a43;
+  --color-warning: #b76a1e;
+  --color-warning-container: #fdf3e7;
+  --color-warning-foreground: #7a430d;
+  --color-destructive: #ba1a1a;
+  --color-destructive-container: #ffdad6;
+  --color-destructive-foreground: #93000a;
+  --color-info: #2563eb;
+  --color-info-container: #e6edfb;
+  --color-info-foreground: #1d4ed8;
+  --color-scrim: rgb(20 32 27 / 0.48);
+  --color-hero: #0c4a37;
+  --color-hero-muted: #cfe7db;
+  --color-hero-subtle: #9fc9b5;
+  --color-hero-accent: #8cd6b4;
   --color-ring: #0f5a43;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2rem;
+  --shadow-card: 0 2px 10px rgb(20 32 27 / 0.04);
+  --shadow-raised: 0 4px 16px rgb(20 32 27 / 0.08);
+  --shadow-sheet: 0 -4px 20px rgb(20 32 27 / 0.08);
+  --shadow-segment: 0 1px 2px rgb(20 32 27 / 0.12);
+  --shadow-preview: 0 6px 24px rgb(20 32 27 / 0.06);
 }
 
 [data-portal="control"] {
@@ -326,6 +377,13 @@ body:has([data-wizard-frame]) :is([data-site-header], [data-site-footer], [data-
   --color-warning: #4b5563;
   --color-warning-container: #f9fafb;
   --color-warning-foreground: #1f2937;
+  --color-accent: #9ca3af;
+  --color-accent-fill: #1f2937;
+  --color-accent-fill-foreground: #ffffff;
+  --color-success-foreground: #1f2937;
+  --color-info: #4b5563;
+  --color-info-container: #f9fafb;
+  --color-info-foreground: #1f2937;
   --color-hero: #111827;
   --color-hero-muted: #e5e7eb;
   --color-hero-subtle: #d1d5db;

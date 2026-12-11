@@ -139,7 +139,7 @@ export function BlockedCalendar({
                 closed
                   ? cn("cursor-default bg-transparent text-muted-foreground/55", isLocked && "line-through")
                   : blocked
-                    ? "cursor-pointer bg-blocked-stripes text-destructive line-through hover:shadow-[inset_0_0_0_2px_var(--color-primary)]"
+                    ? "cursor-pointer bg-blocked-stripes text-destructive-foreground line-through hover:shadow-[inset_0_0_0_2px_var(--color-primary)]"
                     : "cursor-pointer bg-selected text-foreground hover:shadow-[inset_0_0_0_2px_var(--color-primary)]",
                 day === today &&
                   "after:absolute after:bottom-1.25 after:left-1/2 after:size-1 after:-translate-x-1/2 after:rounded-full after:bg-current",

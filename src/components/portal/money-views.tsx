@@ -215,7 +215,7 @@ export function TransactionsView() {
               <span className="text-muted-foreground">
                 {notice.status} · {notice.attempts} attempts · {date(notice.createdAt)}
               </span>
-              {notice.lastError ? <span className="w-full text-destructive">{notice.lastError}</span> : null}
+              {notice.lastError ? <span className="w-full text-destructive-foreground">{notice.lastError}</span> : null}
             </li>
           ))}
         </ul>

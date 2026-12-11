@@ -125,12 +125,12 @@ export function PhotoCard({
       </div>
       <p id={statusId} role="status" className="text-body-md">
         {problem ? (
-          <span className="flex items-start gap-1.5 text-destructive">
+          <span className="flex items-start gap-1.5 text-destructive-foreground">
             <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {problemMessage(problem, limits)}
           </span>
         ) : upload.isSuccess ? (
-          <span className="text-success">Photo saved.</span>
+          <span className="text-success-foreground">Photo saved.</span>
         ) : null}
       </p>
     </section>

@@ -86,7 +86,7 @@ function PriceSummary({ quote }: { quote: Quote }) {
           <dd
             className={
               line.amountCents < 0
-                ? "text-body-md text-success tabular-nums"
+                ? "text-body-md text-success-foreground tabular-nums"
                 : "text-body-md text-foreground tabular-nums"
             }
           >

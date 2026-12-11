@@ -78,7 +78,7 @@ export function PhotoField({
         </label>
       ) : null}
       {problem ? (
-        <p role="alert" className="text-body-md text-destructive">
+        <p role="alert" className="text-body-md text-destructive-foreground">
           {problem}
         </p>
       ) : null}

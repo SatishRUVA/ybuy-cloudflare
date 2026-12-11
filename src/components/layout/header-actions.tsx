@@ -43,7 +43,7 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
   if (viewer.status === "signed-out") {
     return (
       <div className="flex items-center gap-2">
-        <Button asChild variant="secondary" size="sm" className="hidden sm:inline-flex">
+        <Button asChild variant="accent" size="sm" className="hidden sm:inline-flex">
           <Link href={signInUrl(LIST_ITEM_HREF)}>
             <Plus aria-hidden="true" />
             List item
@@ -91,7 +91,7 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
         label={unreadLabel("Notifications", notifications)}
         badgeCount={notifications}
       />
-      <Button asChild size="sm" className="hidden sm:inline-flex">
+      <Button asChild variant="accent" size="sm" className="hidden sm:inline-flex">
         <Link href={LIST_ITEM_HREF} prefetch={false}>
           <Plus aria-hidden="true" />
           List item

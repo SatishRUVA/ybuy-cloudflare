@@ -43,7 +43,7 @@ export function PayoutSetupButton({
         {label}
       </Button>
       {start.isError ? (
-        <p role="alert" className="text-body-md text-destructive">
+        <p role="alert" className="text-body-md text-destructive-foreground">
           {start.error.message}
         </p>
       ) : null}

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils/cn";
 const bannerVariants = cva("flex gap-3 text-body-md", {
   variants: {
     tone: {
-      success: "border-success/30 bg-success-container text-success",
+      success: "border-success/30 bg-success-container text-success-foreground",
       warning: "border-warning/40 bg-warning-container text-warning-foreground",
       error: "border-destructive/30 bg-destructive-container text-destructive-foreground",
       info: "border-border bg-card text-foreground",

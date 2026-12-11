@@ -19,7 +19,7 @@ export function CompletenessList({ checks }: { checks: Check[] }) {
           )}
           <span className="flex-1 text-body-lg text-foreground">{c.label}</span>
           <span
-            className={cn("text-label-md", c.done ? "text-success" : "text-warning-foreground")}
+            className={cn("text-label-md", c.done ? "text-success-foreground" : "text-warning-foreground")}
           >
             {c.done ? "Done" : c.optional ? "Optional" : "Pending"}
           </span>

@@ -31,7 +31,7 @@ export function StripeDashboardButton() {
         Open Stripe dashboard
       </Button>
       {error ? (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-destructive-foreground">
           {error}
         </p>
       ) : null}

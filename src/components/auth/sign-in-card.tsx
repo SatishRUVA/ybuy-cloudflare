@@ -136,7 +136,7 @@ export function SignInCard() {
         </>
       )}
 
-      <div className="flex gap-3 rounded-lg border border-success/30 bg-success-container p-4 text-body-md text-success">
+      <div className="flex gap-3 rounded-lg border border-success/30 bg-success-container p-4 text-body-md text-success-foreground">
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <p>Every neighbor has a verified email before any handoff.</p>
       </div>

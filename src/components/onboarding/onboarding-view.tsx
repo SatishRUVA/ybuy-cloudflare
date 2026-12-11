@@ -391,7 +391,7 @@ function OnboardingForm({
                 aria-describedby={errors.acceptTerms ? "terms-error" : undefined}
               />
               {errors.acceptTerms ? (
-                <p id="terms-error" className="text-body-md text-destructive">
+                <p id="terms-error" className="text-body-md text-destructive-foreground">
                   <span className="sr-only">Error:</span> {errors.acceptTerms.message}
                 </p>
               ) : null}

@@ -124,7 +124,7 @@ function usePrefersReducedMotion() {
 
 const toneClasses = {
   sage: "bg-selected text-primary",
-  sand: "bg-warning-container text-warning",
+  sand: "bg-warning-container text-warning-foreground",
 };
 
 /**
