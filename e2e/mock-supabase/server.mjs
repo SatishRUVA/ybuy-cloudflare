@@ -772,6 +772,20 @@ const CATALOG = [
   opensOn: i === 13 ? daysFromNow(30) : null,
   closesOn: i === 13 ? daysFromNow(60) : i === 14 ? daysFromNow(-5) : null,
   closed: i === 14,
+  ratingAvg: {
+    "Cordless drill": 4.7,
+    "Pressure washer": 4.9,
+    "Camping tent": 4.3,
+    "Pop-up canopy": 5,
+    "Camp stove kit": 4.8,
+  }[title] ?? null,
+  ratingCount: {
+    "Cordless drill": 6,
+    "Pressure washer": 3,
+    "Camping tent": 2,
+    "Pop-up canopy": 4,
+    "Camp stove kit": 10,
+  }[title] ?? 0,
 }));
 
 // ---- listing detail / quote fixtures (stand-ins for get_listing_detail / get_quote_inputs) ----
@@ -1465,6 +1479,8 @@ function searchCatalog(a) {
       price_asc: (x, y) => x.rate - y.rate,
       price_desc: (x, y) => y.rate - x.rate,
       newest: (x, y) => y.created - x.created,
+      rating: (x, y) =>
+        (y.ratingAvg ?? -1) - (x.ratingAvg ?? -1) || y.ratingCount - x.ratingCount,
     }[a.sort_by] ?? ((x, y) => x.dist - y.dist);
   rows.sort((x, y) => by(x, y) || x.dist - y.dist);
   const size = Math.min(a.page_size ?? PAGE_SIZE, 48);
@@ -1484,6 +1500,8 @@ function searchCatalog(a) {
     trip_fee_cents: l.delivery ? 1500 : null,
     bidding_enabled: l.bidding,
     photo_path: null,
+    rating_avg: l.ratingAvg,
+    rating_count: l.ratingCount,
     available_from: l.opensOn && l.opensOn > daysFromNow(0) ? l.opensOn : null,
     total_count: total,
   }));

@@ -6,8 +6,22 @@ import { z } from "zod";
  *
  *   q, lat, lng, from, to, min, max, dist, cat, delivery, bidding, sort, page, view
  */
-export const SORTS = ["relevance", "price_asc", "price_desc", "distance", "newest", "popular"] as const;
+export const SORTS = [
+  "relevance",
+  "price_asc",
+  "price_desc",
+  "distance",
+  "newest",
+  "popular",
+  "rating",
+] as const;
 export type SearchSort = (typeof SORTS)[number];
+export const SEARCH_SORT_OPTIONS: readonly SearchSort[] = [
+  "relevance",
+  "distance",
+  "price_asc",
+  "rating",
+];
 
 /** Radii offered in the UI. The server still enforces its configured maximum. */
 export const DISTANCE_CHOICES = [5, 10, 25, 50] as const;

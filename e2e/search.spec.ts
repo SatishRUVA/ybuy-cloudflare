@@ -25,6 +25,12 @@ test("shows results with the card details and a total", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await expect(cards(page)).toHaveCount(6);
   await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(page.getByRole("link", { name: "Saved (0)" })).toHaveAttribute("href", "/wishlist");
+  await expect(
+    page.getByRole("navigation", { name: "Search shortcuts" }).getByRole("link", {
+      name: "Requests",
+    }),
+  ).toHaveAttribute("href", "/requests");
   const first = cards(page).first();
   await expect(first.getByRole("link", { name: "Extension ladder" })).toBeVisible();
   await expect(first.getByText("$25/day")).toBeVisible();
@@ -101,10 +107,12 @@ test("distance and date filters narrow the results", async ({ page }) => {
 
 test("sorting and pagination update the URL", async ({ page }) => {
   await gotoHydrated(page, "/search");
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Price: high to low" }).click();
-  await expect(page).toHaveURL(/sort=price_desc/);
-  await expect(cards(page).first().getByRole("link", { name: "Bounce house" })).toBeVisible();
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Lowest price" }).click();
+  });
+  await expect(page).toHaveURL(/sort=price_asc/);
+  await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2/);
@@ -128,8 +136,10 @@ test("typing in the search box replaces history; applying filters pushes it", as
   await expect(cards(page)).toHaveCount(1);
   expect(await page.evaluate(() => history.length)).toBe(before);
 
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Price: low to high" }).click();
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Lowest price" }).click();
+  });
   await expect(page).toHaveURL(/sort=price_asc/);
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
   await page.goBack();
@@ -165,7 +175,7 @@ test("error state offers a retry", async ({ page, request }) => {
   await expect(cards(page).first()).toBeVisible();
 });
 
-test("map toggles on demand, in the URL, with approximate areas only", async ({ page }) => {
+test("top-rated sort and max price update results; map areas open a preview", async ({ page }) => {
   await page.route("https://tiles.openfreemap.org/**", (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
@@ -175,13 +185,39 @@ test("map toggles on demand, in the URL, with approximate areas only", async ({ 
   });
 
   await gotoHydrated(page, "/search");
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Top rated" }).click();
+    const maxPrice = scope.getByRole("slider", { name: "Max daily price" });
+    await expect(maxPrice).toBeEnabled();
+    await maxPrice.focus();
+    await maxPrice.press("Home");
+    const step = Number(await maxPrice.getAttribute("step") ?? "1");
+    for (let i = 0; i < Math.round(20 / step); i += 1) await maxPrice.press("ArrowRight");
+  });
+  await expect(page).toHaveURL(/max=20/);
+  await expect(page).toHaveURL(/sort=rating/);
+  await expect(cards(page).first().getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search items" }).fill("pop-up canopy");
+  await expect(page).toHaveURL(/q=pop-up/);
   await expect(cards(page).first()).toBeVisible();
   await expect(page.getByTestId("search-map")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Show map" }).click();
   await expect(page).toHaveURL(/view=map/);
   await expect(page.getByTestId("search-map")).toBeVisible();
-  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+  const canvas = page.locator(".maplibregl-canvas");
+  await expect(canvas).toBeVisible();
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error("Map canvas has no bounds");
+  await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
+  const preview = page.getByTestId("map-pin-preview");
+  await expect(preview).toBeVisible();
+  await expect(preview.getByRole("link", { name: "View" })).toHaveAttribute(
+    "href",
+    /\/listings\//,
+  );
   await expectNoA11yViolations(page);
 
   expect(bodies.join("")).not.toMatch(/address|street/i);

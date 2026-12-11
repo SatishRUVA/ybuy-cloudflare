@@ -19,6 +19,12 @@ prefer the portal action because it enforces the role check, guardrail and audit
 The portals never execute Stripe themselves — refunds beyond a staff limit become Super Admin
 approvals and Stripe calls stay server-side.
 
+## Phase 14: customer redesign (planned)
+
+| Id | Needed by | Endpoint (proposed) | Status |
+|---|---|---|---|
+| search-sort | Search filters (14c) | `GET /api/search?sort=relevance|distance|price_asc|rating&max=&dist=` | **Built in 14c.** Sort, max price, and distance are URL-backed; the server validates them and applies ordering/filtering in `search_listings`. |
+
 ## Content gaps (not API)
 
 | Id | Where | Note |

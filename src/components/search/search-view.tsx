@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveAuctionMap } from "@/lib/queries/use-auction";
 import { useSearchOptions, useSearchResults } from "@/lib/queries/use-search";
@@ -20,10 +19,8 @@ import { rememberDistance } from "@/lib/search/distance-storage";
 import {
   activeFilterCount,
   parseFilters,
-  SORTS,
   toSearchString,
   type SearchFilters,
-  type SearchSort,
 } from "@/lib/search/filters";
 import { cn } from "@/lib/utils/cn";
 import { FiltersPanel } from "./filters-panel";
@@ -35,15 +32,6 @@ const SearchMap = dynamic(() => import("./search-map"), {
   ssr: false,
   loading: () => <Skeleton className="size-full" />,
 });
-
-const SORT_LABELS: Record<SearchSort, string> = {
-  relevance: "Best match",
-  distance: "Nearest first",
-  price_asc: "Price: low to high",
-  price_desc: "Price: high to low",
-  newest: "Newest",
-  popular: "Most popular",
-};
 
 /** Filters live in the URL: shareable, reloadable, and the back button behaves. */
 function useUrlFilters() {
@@ -255,26 +243,42 @@ export function SearchView() {
     <PageContainer className="flex flex-col gap-5 py-6">
       <h1 className="sr-only">Search rentals</h1>
 
-      <form role="search" onSubmit={submitQuery} className="flex gap-2">
-        <Input
-          type="search"
-          name="q"
-          aria-label="Search items"
-          placeholder="Search tools, tents, cameras…"
-          value={queryText}
-          onChange={(e) => {
-            setQueryText(e.target.value);
-            clearTimeout(typingTimer.current);
-            const text = e.target.value;
-            typingTimer.current = setTimeout(() => applyQuery(text, "replace"), 400);
-          }}
-          maxLength={100}
-        />
-        <Button type="submit" size="md" aria-label="Search">
-          <Search aria-hidden="true" />
-          <span className="hidden sm:inline">Search</span>
-        </Button>
-      </form>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <form role="search" onSubmit={submitQuery} className="flex min-w-0 flex-1 gap-2">
+          <Input
+            type="search"
+            name="q"
+            aria-label="Search items"
+            placeholder="Search tools, tents, cameras…"
+            value={queryText}
+            onChange={(e) => {
+              setQueryText(e.target.value);
+              clearTimeout(typingTimer.current);
+              const text = e.target.value;
+              typingTimer.current = setTimeout(() => applyQuery(text, "replace"), 400);
+            }}
+            maxLength={100}
+          />
+          <Button type="submit" size="md" aria-label="Search">
+            <Search aria-hidden="true" />
+            <span className="hidden sm:inline">Search</span>
+          </Button>
+        </form>
+        <nav aria-label="Search shortcuts" className="flex items-center gap-1">
+          <Link
+            href="/wishlist"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-label-lg text-primary hover:underline"
+          >
+            Saved ({wishlist.savedCount})
+          </Link>
+          <Link
+            href="/requests"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-label-lg text-primary hover:underline"
+          >
+            Requests
+          </Link>
+        </nav>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -287,20 +291,6 @@ export function SearchView() {
             <MapIcon aria-hidden="true" />
             {showMap ? "Hide map" : "Show map"}
           </Button>
-        </div>
-        <div className="flex items-center gap-2 text-label-md text-muted-foreground">
-          <span aria-hidden="true">Sort by</span>
-          <Select
-            aria-label="Sort by"
-            className="min-h-11 w-auto min-w-44"
-            value={filters.sort ?? "relevance"}
-            onValueChange={(v) => {
-              const next = { ...filters, sort: v as SearchSort };
-              delete next.page;
-              apply(next);
-            }}
-            options={SORTS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}
-          />
         </div>
       </div>
 
@@ -353,7 +343,7 @@ export function SearchView() {
                         </Button>
                       ) : null}
                       <Button asChild variant="tonal">
-                        <Link href="/requests?tab=mine">Can&apos;t find it? Request an item</Link>
+                        <Link href="/requests?tab=mine">Post a request</Link>
                       </Button>
                     </div>
                   }

@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Select } from "@/components/ui/select";
 import { SwitchField } from "@/components/ui/switch";
-import { distanceOptions, type SearchFilters } from "@/lib/search/filters";
+import {
+  distanceOptions,
+  SEARCH_SORT_OPTIONS,
+  type SearchFilters,
+  type SearchSort,
+} from "@/lib/search/filters";
 import type { SearchOptions } from "@/lib/search/service";
 import { cn } from "@/lib/utils/cn";
 
@@ -37,11 +42,11 @@ export function FiltersPanel({
     onChange(next);
   };
 
-  const maxDollars = options ? Math.max(Math.ceil(options.maxDailyRateCents / 100), 1) : 100;
+  const maxDollars = options ? Math.max(Math.ceil(options.maxDailyRateCents / 100), 1) : 0;
   const priceStep = maxDollars > 100 ? 5 : 1;
-  const sliderValue = Math.min(value.max ?? maxDollars, maxDollars);
-  const radii = distanceOptions(options?.maxRadiusMiles);
-  const currentRadius = value.dist ?? options?.defaultRadiusMiles ?? 5;
+  const sliderValue = options ? Math.min(value.max ?? maxDollars, maxDollars) : 0;
+  const radii = options ? distanceOptions(options.maxRadiusMiles) : [];
+  const currentRadius = value.dist ?? options?.defaultRadiusMiles ?? 0;
 
   function locateMe() {
     if (!navigator.geolocation) {
@@ -67,6 +72,28 @@ export function FiltersPanel({
         <Button variant="link" size="sm" onClick={onReset}>
           Reset all
         </Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${uid}-sort`} className="text-label-lg text-foreground">
+          Sort by
+        </label>
+        <Select
+          id={`${uid}-sort`}
+          value={value.sort ?? "relevance"}
+          onValueChange={(sort) => set({ sort: sort as SearchSort })}
+          options={SEARCH_SORT_OPTIONS.map((sort) => ({
+            value: sort,
+            label:
+              sort === "relevance"
+                ? "Recommended"
+                : sort === "distance"
+                  ? "Nearest"
+                  : sort === "price_asc"
+                    ? "Lowest price"
+                    : "Top rated",
+          }))}
+        />
       </div>
 
       <fieldset className="flex flex-col gap-2">
@@ -119,6 +146,7 @@ export function FiltersPanel({
         <Select
           id={`${uid}-dist`}
           value={String(currentRadius)}
+          disabled={!options}
           onValueChange={(v) => set({ dist: Number(v) })}
           options={radii}
         />
