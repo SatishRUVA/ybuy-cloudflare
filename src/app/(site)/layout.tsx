@@ -6,18 +6,22 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SkipLink } from "@/components/layout/skip-link";
 import { LocationProvider } from "@/lib/location/location-context";
+import { CustomerMotionProvider } from "@/components/layout/customer-motion-provider";
+import { PageTransition } from "@/components/layout/page-transition";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <LocationProvider>
-      <SkipLink />
-      <SiteHeader devSlot={<DevSwitcherSlot />} />
-      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        {children}
-      </main>
-      <SiteFooter />
-      <MobileBottomNav />
-      <Suspense><HelpAssistant /></Suspense>
+      <CustomerMotionProvider>
+        <SkipLink />
+        <SiteHeader devSlot={<DevSwitcherSlot />} />
+        <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+          <PageTransition>{children}</PageTransition>
+        </main>
+        <SiteFooter />
+        <MobileBottomNav />
+        <Suspense><HelpAssistant /></Suspense>
+      </CustomerMotionProvider>
     </LocationProvider>
   );
 }

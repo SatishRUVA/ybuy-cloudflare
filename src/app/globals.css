@@ -444,3 +444,29 @@ body:has([data-wizard-frame]) :is([data-site-header], [data-site-footer], [data-
     .reward-celebration { animation: reward-fade 160ms linear !important; }
   }
 }
+
+[data-customer-site] :is(button:not(:disabled), a.inline-flex):active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-customer-site] :is(button:not(:disabled), a.inline-flex):active {
+    transform: none;
+  }
+  [data-customer-site],
+  [data-customer-site] *,
+  [data-customer-site] *::before,
+  [data-customer-site] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.toast-stack-position {
+  bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
+}
+@media (min-width: 48rem) {
+  .toast-stack-position {
+    bottom: 88px;
+  }
+}

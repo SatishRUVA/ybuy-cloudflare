@@ -2,7 +2,8 @@ import { CalendarX2, Gavel, LayoutList } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DashHeader, Pager, SectionNav } from "@/components/dashboard/dash-ui";
+import { DashHeader, Pager } from "@/components/dashboard/dash-ui";
+import { SectionNav } from "@/components/dashboard/section-nav";
 import {
   OwnerAuctionRow,
   OwnerBookingRow,

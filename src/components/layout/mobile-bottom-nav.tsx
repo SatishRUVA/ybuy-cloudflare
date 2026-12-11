@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import { isProtectedPath } from "@/lib/auth/routes";
+import { snappy, useReducedMotionPreference } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils/cn";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { bottomNav, isActive, showsBottomNav, withModeHome } from "./nav-config";
@@ -13,6 +15,7 @@ import { bottomNav, isActive, showsBottomNav, withModeHome } from "./nav-config"
  */
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const reducedMotion = useReducedMotionPreference();
   const { data: viewer } = useViewer();
   if (!showsBottomNav(pathname)) return null;
   const items = withModeHome(bottomNav, viewer?.status === "signed-in" ? viewer.mode : null);
@@ -39,13 +42,15 @@ export function MobileBottomNav() {
                   )}
                 >
                   {active ? (
-                    <span
+                    <motion.span
+                      layoutId="mobile-navigation-pill"
                       aria-hidden="true"
-                      className="absolute top-0 h-0.5 w-8 rounded-full bg-primary"
+                      className="absolute inset-x-1 top-1 bottom-1 rounded-xl bg-selected"
+                      transition={reducedMotion ? { duration: 0 } : snappy}
                     />
                   ) : null}
-                  <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.5 : 1.75} />
-                  <span className={cn(active && "font-semibold")}>{item.label}</span>
+                  <Icon aria-hidden="true" className="relative z-10 size-6" strokeWidth={active ? 2.5 : 1.75} />
+                  <span className={cn("relative z-10", active && "font-semibold")}>{item.label}</span>
                 </Link>
               </li>
             );

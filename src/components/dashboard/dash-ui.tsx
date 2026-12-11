@@ -26,38 +26,6 @@ export function Thumb({ path, alt = "", className }: { path: string | null; alt?
   );
 }
 
-export type NavItem = { id: string; label: string; count?: number; href: string };
-
-/** Server-routed tabs: each one is a link, so the data behind a tab is fetched by the server. */
-export function SectionNav({ label, items, current }: { label: string; items: NavItem[]; current: string }) {
-  return (
-    <nav aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border">
-      {items.map((item) => {
-        const active = item.id === current;
-        return (
-          <Link
-            key={item.id}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-label-lg whitespace-nowrap transition-colors",
-              "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full",
-              active
-                ? "text-primary after:bg-primary"
-                : "text-muted-foreground after:bg-transparent hover:text-foreground",
-            )}
-          >
-            {item.label}
-            {item.count !== undefined ? (
-              <span className="text-label-sm text-muted-foreground tabular-nums">{item.count}</span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 /** Previous / next links with "Page x of y". Renders nothing for a single page. */
 export function Pager({
   page,
