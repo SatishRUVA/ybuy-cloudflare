@@ -51,6 +51,7 @@ function reset() {
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
+    safety: { blocks: new Map(), listingOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
@@ -1448,7 +1449,7 @@ const ZIPS = {
   75038: { lat: 32.8734, lng: -96.968 },
 };
 
-function searchCatalog(a) {
+function searchCatalog(a, userId = null) {
   const q = (a.q ?? "").trim().toLowerCase();
   const zip = a.center_lat == null && a.zip_code ? ZIPS[a.zip_code] : null;
   if (a.center_lat == null && a.zip_code && !zip) return [];
@@ -1457,7 +1458,7 @@ function searchCatalog(a) {
     lng: a.center_lng ?? zip?.lng ?? CENTER.lng,
   };
   const radiusM = Math.min(a.radius_miles ?? 25, 100) * 1609.344;
-  let rows = CATALOG.filter((l) => !l.closed).map((l) => ({
+  let rows = CATALOG.filter((l) => !l.closed && !state.safety.blocks.get(userId)?.has(state.safety.listingOwners.get(l.id))).map((l) => ({
     ...l,
     dist: haversine(center.lat, center.lng, l.lat, l.lng),
   })).filter(
@@ -1723,6 +1724,12 @@ const server = createServer(async (req, res) => {
     if (p === "/__mock/health") return json(res, 200, { ok: true });
     if (p === "/__mock/search-fail")
       return ((state.searchFailures = body().count ?? 1), json(res, 200, { ok: true }));
+    if (p === "/__mock/safety") {
+      if (req.method === "GET") return json(res, 200, { reports: state.safety.reports });
+      for (const [listingId, ownerId] of Object.entries(body().listingOwners ?? {}))
+        state.safety.listingOwners.set(listingId, ownerId);
+      return json(res, 200, { ok: true });
+    }
     if (p === "/__mock/quote-fail")
       return ((state.quoteFailures = body().count ?? 1), json(res, 200, { ok: true }));
     if (p === "/__mock/units") {
@@ -2281,7 +2288,48 @@ const server = createServer(async (req, res) => {
     }
 
     if (p === "/rest/v1/rpc/list_reviews") {
-      return json(res, 200, { average: null, count: 0, items: [], ownerId: null, owner: null });
+      return json(res, 200, { average: null, count: 0, items: [], ownerId: state.safety.listingOwners.get(body().p_id) ?? null, owner: null });
+    }
+    if (p === "/rest/v1/rpc/public_profile") {
+      const user = state.users.get(body().p_id);
+      const profile = user && state.profiles.get(user.id);
+      if (!profile?.onboarding_completed_at) return json(res, 200, null);
+      const viewer = bearerUser(req);
+      const hidden = state.safety.blocks.get(viewer?.id)?.has(user.id);
+      return json(res, 200, {
+        id: user.id, firstName: profile.first_name, lastInitial: profile.last_name?.[0] ?? null,
+        avatarPath: profile.avatar_path, city: profile.city, memberSince: user.created_at,
+        emailVerified: Boolean(user.email_confirmed_at), owner: null, renter: null,
+        liveListings: hidden ? [] : CATALOG.filter((l) => !l.closed && state.safety.listingOwners.get(l.id) === user.id)
+          .map((l) => ({ id: l.id, title: l.title, dailyRateCents: l.rate, area: l.area, photoPath: null })),
+      });
+    }
+    const safetyRpc = /^\/rest\/v1\/rpc\/(blocked_pair_bookings|block_user|unblock_user|my_blocked_users|report_user)$/.exec(p);
+    if (safetyRpc) {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, pgError("unauthorized"));
+      const a = body();
+      const blocks = state.safety.blocks.get(user.id) ?? new Set();
+      state.safety.blocks.set(user.id, blocks);
+      if (safetyRpc[1] === "my_blocked_users") {
+        return json(res, 200, [...blocks].map((id) => {
+          const profile = state.profiles.get(id);
+          return { id, firstName: profile.first_name, lastInitial: profile.last_name?.[0] ?? null, avatarPath: profile.avatar_path };
+        }));
+      }
+      if (safetyRpc[1] === "report_user") {
+        state.safety.reports.push({ target_type: a.p_target_type, target_id: a.p_target_id, reason: a.p_reason, details: a.p_details });
+        return json(res, 200, { ok: true });
+      }
+      if (!state.profiles.has(a.p_user)) return json(res, 400, pgError("profile_not_found"));
+      if (safetyRpc[1] === "block_user") blocks.add(a.p_user);
+      if (safetyRpc[1] === "unblock_user") {
+        blocks.delete(a.p_user);
+        return json(res, 200, { ok: true });
+      }
+      const bookings = [...state.msg.threads.entries()].filter(([, thread]) => thread.otherUserId === a.p_user)
+        .map(([id, thread]) => ({ id, listingTitle: thread.listingTitle }));
+      return json(res, 200, { ok: true, blockedByViewer: blocks.has(a.p_user), bookings });
     }
     // ---------------- Public config (stand-in for get_app_config) ----------------
     if (p === "/rest/v1/rpc/get_app_config") {
@@ -2360,7 +2408,7 @@ const server = createServer(async (req, res) => {
         state.searchFailures -= 1;
         return json(res, 500, { message: "mock: search failure" });
       }
-      return json(res, 200, searchCatalog(body()));
+      return json(res, 200, searchCatalog(body(), bearerUser(req)?.id));
     }
 
     // ---------------- Listing detail and quotes ----------------
@@ -2700,7 +2748,7 @@ const server = createServer(async (req, res) => {
     // supabase/tests/messaging.test.ts and notifications.test.ts. ----
     if (p === "/__mock/messaging") {
       const b = body();
-      state.msg.threads.set(b.bookingId, { viewerRole: "renter", otherName: "Olivia", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      state.msg.threads.set(b.bookingId, { viewerRole: "renter", otherName: "Olivia", otherUserId: "00000000-0000-4000-8000-000000000001", listingTitle: "Folding tables", unread: 0, ...b.thread });
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/notifications") {
@@ -2712,9 +2760,12 @@ const server = createServer(async (req, res) => {
     if (p === "/__mock/messaging/reports") return json(res, 200, state.msg.reports);
     const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|send_message|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
     if (msgRpc) {
-      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
       const a = body();
       const th = state.msg.threads.get(a.target);
+      const blockedByViewer = th ? Boolean(state.safety.blocks.get(user.id)?.has(th.otherUserId)) : false;
+      const blocked = blockedByViewer || (th ? Boolean(state.safety.blocks.get(th.otherUserId)?.has(user.id)) : false);
       switch (msgRpc[1]) {
         case "get_viewer_unread":
           return json(res, 200, {
@@ -2728,6 +2779,9 @@ const server = createServer(async (req, res) => {
             viewerRole: th.viewerRole,
             otherRole: th.viewerRole === "renter" ? "owner" : "renter",
             otherName: th.otherName,
+            otherUserId: th.otherUserId,
+            blocked,
+            blockedByViewer,
             listingTitle: th.listingTitle,
             messages: th.messages ?? [],
             hasMore: false,
@@ -2737,6 +2791,7 @@ const server = createServer(async (req, res) => {
           return json(res, 200, null);
         case "send_message": {
           if (!th) return json(res, 400, pgError("thread_closed"));
+          if (blocked) return json(res, 400, pgError("blocked_pair"));
           const text = String(a.p_body ?? "").trim();
           if (!text) return json(res, 400, pgError("invalid_message"));
           const hidden = text.replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g, "[phone hidden]");

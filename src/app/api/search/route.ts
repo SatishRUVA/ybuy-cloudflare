@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAnonClient } from "@/lib/supabase/anon";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { parseFiltersStrict } from "@/lib/search/filters";
 import { searchListings } from "@/lib/search/service";
 
@@ -12,12 +13,14 @@ export async function GET(request: Request) {
   if (!parsed.ok) {
     return NextResponse.json({ error: "invalid_params", issues: parsed.issues }, { status: 400 });
   }
-  const client = getSupabaseAnonClient();
+  const sessionClient = await getSupabaseServerClient();
+  const user = sessionClient ? (await sessionClient.auth.getUser()).data.user : null;
+  const client = user ? sessionClient : getSupabaseAnonClient();
   if (!client) return NextResponse.json({ error: "search_unavailable" }, { status: 503 });
 
   try {
     const body = await searchListings(client, parsed.filters);
-    return NextResponse.json(body, { headers: { "cache-control": CACHE } });
+    return NextResponse.json(body, { headers: { "cache-control": user ? "private, no-store" : CACHE } });
   } catch (err) {
     console.error("[search] failed", err);
     return NextResponse.json({ error: "search_failed" }, { status: 502 });

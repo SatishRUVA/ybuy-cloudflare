@@ -1,13 +1,20 @@
-# Phase 14d review — blocked
+# Phase 14d review
 
-## Built and verified
-- The follow-up migration keeps message history readable after blocking, refuses new messages, returns open bookings for the block warning, and limits report details.
-- `pnpm q:unit:file supabase/tests/user-safety.test.ts`: 5 passed. The previously failing profile fixture also passed unchanged.
-- `pnpm q:unit:file src/lib/safety/schema.test.ts` and `pnpm q:unit:file src/components/account/account-view.test.tsx` passed. The safety action test passed after correcting a report-label locator.
-- `pnpm q:types` passed.
+## Built
+- Report people, listings, and messages to Trust & Safety; block or unblock people from profiles, threads, and account settings.
+- Database rules refuse new contact, bookings, and request replies between blocked people while preserving message history. Search hides blocked owners' listings and requests from the blocker. Block warnings list open bookings and link to Support.
+- Profiles show live listings, role-specific reviews, and verified email only. No age or ID badge is shown.
+- At 375px, manually checked profile, report and block dialogs, blocked thread, and blocked-people settings. Adjusted header overflow, touch targets, and the settings anchor.
 
-## Blocker and remaining work
-- The isolated mock-backed browser test timed out twice while the development server compiled: first waiting for sign-in options, then during the post-sign-in navigation. Stopped under the repeated-problem rule; the safety flow and updated messaging spec have not passed end-to-end.
-- `pnpm q:lint` failed on unescaped apostrophes in the unfinished safety components and on generated development-server files. The temporary server and generated files were removed after the run. Lint was not rerun.
-- API routes, profile, search, block/report dialogs, blocked-people UI, messaging changes, and mock/e2e changes remain uncommitted and require validation. Phase 14d is incomplete; API-gap rows remain Planned.
-- No verified age or Stripe Identity result exists; show neither badge.
+## Tests
+- `pnpm q:unit:file safety-actions.test.tsx account-view.test.tsx`
+- `pnpm q:unit:file safety\schema.test.ts`
+- `pnpm q:unit:file user-safety.test.ts`
+- `pnpm build:e2e`; `pnpm q:e2e:file safety.spec.ts`; `pnpm q:e2e:file messaging.spec.ts`
+- `pnpm q:types`; `pnpm q:lint`
+
+All passed. The first production build exposed a server-only import in a client component; the existing browser-safe avatar helper fixed it.
+
+## Decisions and open questions
+- Signed-out searches retain a short public cache. Signed-in searches use `getUser` and a private, uncached response so blocks apply; this adds an auth request and forgoes shared caching. `server.ts` has no `getClaims` helper.
+- No verified age or Stripe Identity result exists; add badges only when reliable sources are available.

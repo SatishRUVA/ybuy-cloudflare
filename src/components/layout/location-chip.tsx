@@ -21,7 +21,7 @@ export function LocationChip() {
           type="button"
           data-testid="location-chip"
           aria-label={`Location: ${label}. Change location`}
-          className="inline-flex min-h-11 max-w-28 items-center sm:max-w-44 gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected"
+          className="inline-flex min-h-11 min-w-0 max-w-20 items-center gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected sm:max-w-44"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary" />
           <span className="truncate" aria-hidden="true">

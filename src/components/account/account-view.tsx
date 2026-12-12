@@ -19,6 +19,7 @@ import { useAuthUser } from "@/lib/queries/use-profile";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { PhoneVerification } from "@/components/onboarding/phone-verification";
 import { PointsBalance } from "./points-balance";
+import { BlockedPeople } from "./blocked-people";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
 const h2 = "text-title-lg text-foreground";
@@ -275,6 +276,7 @@ export function AccountView({ email, providers, returnTo = "" }: { email: string
         <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
       </section>
       <RecentPlacesSection />
+      <BlockedPeople />
       <PayoutsSection />
       <DeleteSection />
     </div>

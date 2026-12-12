@@ -60,7 +60,7 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
   const due = viewer.unpaidBalanceCents;
   return (
     <div className="flex items-center gap-2">
-      <Link href="/account" prefetch={false} className="rounded-full hover:bg-selected">
+      <Link href="/account" prefetch={false} className="hidden rounded-full hover:bg-selected sm:inline-flex">
         <PointsBalance userId={viewer.user.id} compact />
       </Link>
       {due > 0 ? (

@@ -48,6 +48,14 @@ export const PublicProfileSchema = z.object({
   avatarPath: z.string().nullable(),
   city: z.string().nullable(),
   memberSince: z.string(),
+  emailVerified: z.boolean(),
+  liveListings: z.array(z.object({
+    id: z.uuid(),
+    title: z.string(),
+    dailyRateCents: z.number().int(),
+    area: z.string().nullable(),
+    photoPath: z.string().nullable(),
+  })),
   owner: Stat.nullable(),
   renter: Stat.nullable(),
 });

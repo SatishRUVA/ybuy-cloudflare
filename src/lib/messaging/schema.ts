@@ -17,6 +17,9 @@ export const ThreadSchema = z.object({
   otherRole: z.enum(["renter", "owner"]),
   otherName: z.string().nullable(),
   listingTitle: z.string().nullable(),
+  otherUserId: z.uuid(),
+  blocked: z.boolean(),
+  blockedByViewer: z.boolean(),
   messages: z.array(MessageSchema),
   hasMore: z.boolean(),
 });

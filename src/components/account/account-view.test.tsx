@@ -22,7 +22,7 @@ vi.mock("@/components/onboarding/phone-verification", () => ({
 vi.mock("@/lib/api/profile", () => ({ updateMyProfile: mocks.update }));
 vi.mock("@/lib/location/location-context", () => ({ useLocation: () => ({ recent: [], clearRecent: vi.fn() }) }));
 vi.mock("@/lib/api/call", () => ({
-  apiCall: vi.fn(async () => ({ blockers: {}, canDelete: true })),
+  apiCall: vi.fn(async (path: string) => path === "/api/account/blocked" ? [] : { blockers: {}, canDelete: true }),
   ApiError: class extends Error {},
   errorText: () => "Error",
 }));

@@ -1,11 +1,13 @@
 "use client";
 
-import { Flag } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { BlockButton } from "@/components/safety/block-button";
+import { ReportButton } from "@/components/safety/report-button";
 import { containsPhoneNumber } from "@/lib/messaging/redact";
 import type { ChatMessage, Thread } from "@/lib/messaging/schema";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
@@ -14,11 +16,11 @@ const ROLE_LABEL = { renter: "Renter", owner: "Owner" } as const;
 
 type Row = { id: number; sender_id: string; body: string; redacted: boolean; created_at: string };
 
-async function call<T>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; message: string }> {
+async function call<T>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; message: string; code?: string }> {
   try {
     const res = await fetch(url, { cache: "no-store", ...init });
-    const body = (await res.json().catch(() => ({}))) as { message?: string };
-    return res.ok ? { ok: true, data: body as T } : { ok: false, message: body.message ?? "Something went wrong." };
+    const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+    return res.ok ? { ok: true, data: body as T } : { ok: false, message: body.message ?? "Something went wrong.", code: body.error };
   } catch {
     return { ok: false, message: "Check your connection and try again." };
   }
@@ -31,7 +33,6 @@ export function MessageThread({ bookingId, userId }: { bookingId: string; userId
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [reported, setReported] = useState<Set<number>>(new Set());
   const endRef = useRef<HTMLLIElement>(null);
   const roleRef = useRef<Thread["viewerRole"]>("renter");
 
@@ -97,21 +98,12 @@ export function MessageThread({ bookingId, userId }: { bookingId: string; userId
       body: JSON.stringify({ body: draft }),
     });
     setSending(false);
-    if (!r.ok) return setError(r.message);
+    if (!r.ok) {
+      if (r.code === "blocked_pair") setThread((current) => current ? { ...current, blocked: true } : current);
+      return setError(r.message);
+    }
     add(r.data);
     setDraft("");
-  }
-
-  async function report(id: number) {
-    const reason = window.prompt("What's wrong with this message?");
-    if (!reason?.trim()) return;
-    const r = await call(`/api/messages/${id}/report`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ reason }),
-    });
-    if (r.ok) setReported((s) => new Set(s).add(id));
-    else setError(r.message);
   }
 
   if (!thread) {
@@ -123,6 +115,11 @@ export function MessageThread({ bookingId, userId }: { bookingId: string; userId
       <p className="text-body-md text-muted-foreground">
         Messages stay on YBuy. Phone numbers are hidden. You are the {ROLE_LABEL[thread.viewerRole].toLowerCase()}.
       </p>
+      <details className="rounded-lg border border-border bg-card p-4">
+        <summary className="min-h-11 cursor-pointer text-label-lg">Safety options</summary>
+        <p className="mb-2 text-body-md">Report an individual message below or block this person.</p>
+        <BlockButton userId={thread.otherUserId} name={thread.otherName ?? other} onBlocked={() => setThread({ ...thread, blocked: true, blockedByViewer: true })} />
+      </details>
       <ul className="flex max-h-96 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4" aria-live="polite">
         {messages.length === 0 ? <li className="text-body-md text-muted-foreground">No messages yet. Say hello.</li> : null}
         {messages.map((m) => (
@@ -133,22 +130,20 @@ export function MessageThread({ bookingId, userId }: { bookingId: string; userId
             </p>
             {m.redacted ? <span className="text-body-sm text-muted-foreground">A phone number was hidden.</span> : null}
             {!m.mine ? (
-              <button
-                type="button"
-                onClick={() => void report(m.id)}
-                disabled={reported.has(m.id)}
-                className="inline-flex min-h-11 items-center gap-1 text-body-sm text-muted-foreground hover:text-foreground"
-              >
-                <Flag aria-hidden="true" className="size-4" />
-                {reported.has(m.id) ? "Reported" : "Report"}
-              </button>
+              <ReportButton targetType="message" targetId={String(m.id)} label="Report message" />
             ) : null}
           </li>
         ))}
         <li ref={endRef} aria-hidden="true" />
       </ul>
       {error ? <Banner tone="error" title={error} /> : null}
-      <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
+      {thread.blocked ? (
+        <Banner tone="info" title="You can't contact this person." description={
+          thread.blockedByViewer
+            ? <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account#blocked">Unblock this person</Link>
+            : "Messages are off. Contact Support if you need help with your booking."
+        } />
+      ) : <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
         <label htmlFor="message-body" className="text-label-lg text-foreground">
           Message the {other.toLowerCase()}
         </label>
@@ -159,7 +154,7 @@ export function MessageThread({ bookingId, userId }: { bookingId: string; userId
         <Button type="submit" disabled={sending || !draft.trim()} className="self-end">
           Send
         </Button>
-      </form>
+      </form>}
     </section>
   );
 }

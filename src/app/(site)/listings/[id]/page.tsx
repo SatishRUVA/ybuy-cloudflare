@@ -8,6 +8,7 @@ import { BidDatesCard } from "@/components/listing/bid-dates-card";
 import { ListingGallery } from "@/components/listing/gallery";
 import { ListingTabs } from "@/components/listing/listing-tabs";
 import { OwnerCard } from "@/components/listing/owner-card";
+import { ListingReport } from "@/components/safety/listing-report";
 import { Banner } from "@/components/ui/banner";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
@@ -193,6 +194,7 @@ export default async function ListingPage({ params }: Props) {
             {!closed && listing.biddingEnabled ? <BidDatesCard listingId={listing.id} /> : null}
           </header>
           {listing.owner ? <OwnerCard owner={listing.owner} ownerId={reviews.ownerId} rating={reviews.owner} /> : null}
+          {!closed ? <ListingReport listingId={listing.id} ownerId={reviews.ownerId} /> : null}
           <ListingTabs listing={listing} reviews={reviews} />
         </div>
         {closed ? null : (

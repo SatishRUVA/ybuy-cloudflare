@@ -65,16 +65,19 @@ test("reports the other person's message, not your own", async ({ page, request 
   await waitForHeader(page);
 
   const thread = page.getByTestId("thread");
-  page.once("dialog", (d) => void d.accept("Rude"));
-  await thread.getByRole("button", { name: "Report" }).click();
-  await expect(thread.getByRole("button", { name: "Reported" })).toBeDisabled();
-  const reports = (await (await request.get(`${MOCK}/__mock/messaging/reports`)).json()) as { reason: string }[];
-  expect(reports).toEqual([{ messageId: 1, reason: "Rude" }]);
+  await thread.getByRole("button", { name: "Report message" }).click();
+  await page.getByLabel(/Details/).fill("Rude");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(thread.getByText("Report sent to Trust & Safety.")).toBeVisible();
+  const { reports } = (await (await request.get(`${MOCK}/__mock/safety`)).json()) as {
+    reports: { target_type: string; target_id: string; details: string }[];
+  };
+  expect(reports).toContainEqual({ target_type: "message", target_id: "1", reason: "scam_fraud", details: "Rude" });
 
   await page.getByLabel("Message the owner").fill("Thanks");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(thread.getByTestId("message")).toHaveCount(2);
-  await expect(thread.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
+  await expect(thread.getByRole("button", { name: "Report message" })).toHaveCount(1);
 });
 
 test("a booking without a thread shows the closed message", async ({ page, request }) => {
