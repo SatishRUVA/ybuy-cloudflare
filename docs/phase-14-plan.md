@@ -56,7 +56,7 @@ pale tints. Use base colours for icons, borders and fills only.
 ## Remaining sessions (planned Dec 11, 2026)
 
 Done: 14a, 14a-fix, 14b, 14c, 14d, 14e, 14f-1. One Copilot chat per row, strongest model, fresh chat each time.
-Each chat: read CLAUDE.md + the previous review doc only; if the tree has passing uncommitted work, commit it
+Each chat: read CLAUDE.md, docs/phase-14-decisions.md and the previous review doc only; if the tree has passing uncommitted work, commit it
 first; one commit at the end; never end with passing work uncommitted; write docs/phase-<id>-review.md with the
 docs/ui-motion-rules.md checklist ticked.
 
@@ -66,7 +66,7 @@ docs/ui-motion-rules.md checklist ticked.
 | 2 | 14f-2b Dialog + approval | Quote API, Extend dialog (return window preselect, price lines, What happens), request API, owner Approve/Decline + notification, $0/waived confirm | Unit tests + e2e instant $0/waived extend and owner decline |
 | 3a | 14f-2c-a Payments DB | docs/phase-14f-2c-spec.md "Session 3a" only | The 3a DB test list in the spec |
 | 3b | 14f-2c-b Payments app | docs/phase-14f-2c-spec.md "Session 3b" only | 3b tests + e2e paid extend (Stripe mock) |
-| 4 | 14f-3 Pickup checklist | At-pickup card before the PIN (check item, condition photos via photo-field, give PIN); Running late 375px/keyboard/reduced-motion/contrast fixes | e2e checklist → PIN; review checklist ticked |
+| 4 | 14f-3 Pickup checklist | At-pickup card before the PIN (decisions §5); chat-photo EXIF fix (A1); api-gaps booking-late (A2); Running late checks (A3) | e2e checklist → PIN; review checklist ticked |
 | 5 | 14g-1 Receipt | `/bookings/[id]/receipt` from money_ledger (all lines incl. extensions, waivers, refunds, card last 4, public code), print styles | Unit tests for line building incl. extension/waiver; e2e print view |
 | 6 | 14g-2 Account money | Account → Receipts list, Tax forms (Connect tax-info status + link; no thresholds/advice) | Unit + e2e |
 | 7 | 14h + home | `/safety` page (content in src/lib/help), links from Help/footer; signed-out home polish (listings first on phones, 3 truthful trust points, How renting works) | e2e safety + home at 375px |
