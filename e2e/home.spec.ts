@@ -4,6 +4,41 @@ import { gotoHydrated, pickRange, resetMock } from "./helpers";
 
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 
+const customerRoutes = [
+  "/",
+  "/sign-in",
+  "/search",
+  "/safety",
+  "/requests",
+  "/payments/due",
+  "/wishlist",
+  "/users/user-1",
+  "/bookings/booking-1/success",
+  "/bookings/booking-1/receipt",
+  "/bookings/booking-1/messages",
+  "/owner/listings/listing-1/live",
+  "/owner/listings/listing-1/edit",
+  "/bookings/booking-1/confirm/pickup",
+  "/owner/listings/listing-1/bidding",
+  "/bookings/booking-1/cancelled",
+  "/owner/listings/new",
+  "/owner/earnings",
+  "/bookings/booking-1",
+  "/activity",
+  "/account",
+  "/book/listing-1/review",
+  "/owner/become",
+  "/bids",
+  "/onboarding",
+  "/help",
+  "/legal/terms",
+  "/legal/privacy",
+  "/notifications",
+  "/messages",
+  "/listings/listing-1",
+  "/listings/listing-1/bid",
+];
+
 /** Which section a request belongs to, from its URL filters. */
 const kind = (url: string) =>
   url.includes("bidding=1") ? "bidding" : url.includes("sort=distance") ? "near" : "popular";
@@ -192,18 +227,65 @@ test("signed-out home puts listings first on phones and explains renting", async
   }
 });
 
-test("signed-out home reading order matches its responsive layout", async ({ page }) => {
+test("signed-out home keeps one reading order and adapts the visual order", async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await gotoHydrated(page, "/");
     const near = section(page, "Near you");
     await expect(near.getByRole("article").first()).toBeVisible();
     await expect(page.getByText("Email verification", { exact: true })).toBeVisible();
-    const listingFirst = await near.evaluate((node) => {
+    const heroPrecedesListings = await near.evaluate((node) => {
       const hero = document.getElementById("home-hero-heading");
       if (!hero) throw new Error("Home hero not found");
-      return Boolean(node.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return Boolean(hero.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
-    expect(listingFirst).toBe(width === 375);
+    expect(heroPrecedesListings).toBe(true);
+    const nearBox = await near.boundingBox();
+    const heroBox = await page.getByRole("region", { name: "Someone on your street already owns it." }).boundingBox();
+    expect(nearBox).not.toBeNull();
+    expect(heroBox).not.toBeNull();
+    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
   }
 });
+
+for (const width of [375, 1280]) {
+  for (const route of customerRoutes) {
+    test(`${route} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `${route} overflows at ${width}px`).toBe(false);
+
+      if (width === 375) {
+        const undersized = await page
+          .locator("button:visible, input:visible, textarea:visible, [role=button]:visible, nav a:visible")
+          .evaluateAll((elements) =>
+            elements.flatMap((element) => {
+              const rect = element.getBoundingClientRect();
+              if (rect.width >= 44 && rect.height >= 44) return [];
+              const label =
+                element.getAttribute("aria-label") ||
+                element.textContent?.trim().replace(/\s+/g, " ").slice(0, 40) ||
+                element.tagName.toLowerCase();
+              return [`${label} (${Math.round(rect.width)}x${Math.round(rect.height)})`];
+            }),
+          );
+        expect(undersized, `${route} has targets below 44px`).toEqual([]);
+      }
+
+      await page.keyboard.press("Tab");
+      const focusVisible = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (!(element instanceof HTMLElement) || !element.matches(":focus-visible")) return false;
+        const style = getComputedStyle(element);
+        return (
+          (style.outlineStyle !== "none" && style.outlineWidth !== "0px") ||
+          style.boxShadow !== "none"
+        );
+      });
+      expect(focusVisible, `${route} has no visible keyboard focus at ${width}px`).toBe(true);
+    });
+  }
+}

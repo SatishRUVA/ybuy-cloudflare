@@ -28,14 +28,6 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
   const options = useSearchOptions();
   const auth = useAuthUser();
   const signedOut = auth.isSuccess && !auth.data;
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 639px)");
-    const update = () => setPhone(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
   // Read after mount: sessionStorage isn't available during SSR, and a different first render
   // would cause a hydration mismatch in the badge.
@@ -54,7 +46,7 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
       : `Near you · ${radius}`;
 
   const hero = (
-    <div key="hero">
+    <div key="hero" className={signedOut ? "order-2 sm:order-1" : "order-1"}>
       <HomeHero
         badge={badge}
         location={location}
@@ -64,12 +56,15 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
     </div>
   );
   const categories = (
-    <PageContainer key="categories">
+    <PageContainer key="categories" className={signedOut ? "order-3 sm:order-2" : "order-2"}>
       <CategoryTiles />
     </PageContainer>
   );
   const listings = (
-      <PageContainer key="listings" className="flex flex-col gap-12">
+      <PageContainer
+        key="listings"
+        className={signedOut ? "order-1 flex flex-col gap-12 sm:order-3" : "order-3 flex flex-col gap-12"}
+      >
         <ListingSection
           id="near"
           initial={initial?.near}
@@ -102,7 +97,9 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
   return (
     <div className="flex flex-col gap-12 pb-16 lg:gap-16">
       <LocationPrompt open={askOpen} onClose={() => setAskOpen(false)} />
-      {signedOut && phone ? [listings, hero, categories] : [hero, categories, listings]}
+      {hero}
+      {categories}
+      {listings}
 
       <PageContainer>
         <HowItWorks signedOut={signedOut} />
