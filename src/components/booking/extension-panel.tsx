@@ -47,6 +47,7 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
   const [notice, setNotice] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approve" | "decline" | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmationTimedOut, setConfirmationTimedOut] = useState(false);
 
   const loadPending = useCallback(async (): Promise<PendingExtensionResponse | null | undefined> => {
     try {
@@ -70,23 +71,39 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
 
   useEffect(() => {
     if (!confirming) return;
+    let active = true;
+    let checking = false;
+    const expiresAt = Date.now() + 30000;
     const timer = window.setInterval(() => {
+      if (checking || Date.now() >= expiresAt) return;
+      checking = true;
       void loadPending().then((next) => {
+        if (!active) return;
+        router.refresh();
         if (next === null) {
           setConfirming(false);
-          router.refresh();
-          router.replace(`/bookings/${bookingId}`);
         }
+      }).finally(() => {
+        checking = false;
       });
     }, 2000);
-    return () => window.clearInterval(timer);
-  }, [bookingId, confirming, loadPending, router]);
+    const deadline = window.setTimeout(() => {
+      active = false;
+      setConfirming(false);
+      setConfirmationTimedOut(true);
+    }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.clearTimeout(deadline);
+    };
+  }, [confirming, loadPending, router]);
 
   useEffect(() => {
-    if (!pending?.approvalRequired || pending.approved) return;
+    if (confirming || !pending?.approvalRequired || pending.approved) return;
     const timer = window.setInterval(() => { void loadPending(); }, 2000);
     return () => window.clearInterval(timer);
-  }, [loadPending, pending?.approved, pending?.approvalRequired]);
+  }, [confirming, loadPending, pending?.approved, pending?.approvalRequired]);
 
   useEffect(() => {
     if (!open || !endDate) return;
@@ -200,7 +217,11 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
 
   return (
     <section aria-label="Rental extension" className="flex flex-col items-start gap-3">
-      {confirming ? <Banner tone="warning" title="Confirming your payment…" /> : null}
+      {confirming ? <div role="status"><Banner tone="warning" title="Confirming payment…" /></div> : null}
+      {confirmationTimedOut ? (
+        <Banner tone="warning" title="Payment is still being confirmed."
+          description="Check this booking again later or contact Support if it doesn't update." />
+      ) : null}
       {notice ? <Banner tone="success" title={notice} /> : null}
       {error && !open ? <Banner tone="error" title={error} /> : null}
       {pending ? (

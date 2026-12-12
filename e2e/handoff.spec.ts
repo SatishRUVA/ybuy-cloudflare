@@ -227,12 +227,13 @@ test("owner approves a paid extension before Checkout and the webhook updates th
   await page.getByRole("button", { name: "Pay $43.00" }).click();
   await expect(page.getByTestId("stripe-amount")).toHaveText("Pay $43.00");
   await page.getByRole("button", { name: "Pay", exact: true }).click();
+  await expect(page.getByRole("status").getByText("Confirming payment…")).toBeVisible();
   await expect(page.getByText(/Mar 10.*Mar 12/)).toBeVisible();
   await expect(page.getByText(/Mar 10.*Mar 13/)).toHaveCount(0);
   const delivery = await request.post(`${MOCK}/__mock/stripe/deliver`);
   expect(await delivery.json()).toEqual({ delivered: 1 });
-  await page.reload();
   await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+  await expect(page.getByText("Confirming payment…")).toHaveCount(0);
   const stripe = await (await request.get(`${MOCK}/__mock/stripe/state`)).json() as {
     deliveries: { status: number; body: { outcome: string } }[];
   };
