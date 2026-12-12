@@ -96,3 +96,11 @@ docs/ui-motion-rules.md checklist ticked.
   `respond_booking_extension` must not call confirm for `charge` extensions; it only approves and notifies the renter
   to pay.
 - Keep the patched-function regression test updated for every function session 3 patches.
+
+### Notes from the 14f-2c-a audit (apply in session 3b, before the app work)
+- `booking_owner_net_cents` now only subtracts refunds whose `payment_intent_id` equals the original booking payment.
+  Before Phase 14 it subtracted every refund row on the booking (including refunds of other payments, e.g. fee
+  charges or hold captures). Preserve the old behaviour exactly: subtract all refund rows `where r.extension_id is null`.
+  Add a payouts test with a non-extension refund on a second payment intent to prove the rental share is unchanged.
+- Refund after an extension payout was already sent: reuse the existing transfer-reversal path the rental share uses
+  (reverse up to the refund's `owner_cents` from that extension's transfer). Test it.
