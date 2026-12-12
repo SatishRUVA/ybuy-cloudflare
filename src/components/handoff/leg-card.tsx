@@ -12,7 +12,9 @@ import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
 import type { HandoffLeg, HandoffState, LegAction } from "@/lib/handoff/types";
 import { useHandoffAction } from "@/lib/queries/use-handoff";
 import { EnterPin, ShowPin } from "./pin-panel";
+import { PhotoField } from "./photo-field";
 import { ReportForm, errorMessage } from "./report-form";
+import { usePhotos } from "./use-photos";
 import { WindowDialog } from "./window-dialog";
 
 const has = (leg: HandoffLeg, a: LegAction) => leg.actions.includes(a);
@@ -47,6 +49,72 @@ function noShowCopy(state: HandoffState, leg: HandoffLeg) {
   return "The renter didn't show up. You keep the rental and service fee (and any delivery you attempted). Protection, installation and the unused return leg are refunded to the renter, and the security hold is released.";
 }
 
+function PickupChecklist({
+  bookingId,
+  leg,
+  photoMax,
+  issuePin,
+}: {
+  bookingId: string;
+  leg: HandoffLeg;
+  photoMax: { min: number; max: number };
+  issuePin: boolean;
+}) {
+  const [itemWorks, setItemWorks] = useState(false);
+  const [photosSkipped, setPhotosSkipped] = useState(false);
+  const photos = usePhotos(bookingId, photoMax.max);
+  const photosComplete = photos.photos.length > 0 || photosSkipped;
+
+  return (
+    <section aria-labelledby={`pickup-checklist-${leg.id}`} className="flex flex-col gap-3 rounded-lg border border-border bg-surface-low p-3" data-testid="pickup-checklist">
+      <h4 id={`pickup-checklist-${leg.id}`} className="text-label-lg text-foreground">
+        Before you show your PIN
+      </h4>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-md text-foreground">
+        <input type="checkbox" checked={itemWorks} onChange={(event) => setItemWorks(event.target.checked)} />
+        <span>1. Check the item works</span>
+      </label>
+      <div className="flex flex-col gap-2">
+        <PhotoField
+          label="2. Add photos of its condition"
+          hint="Photos are optional, but can help document the handoff."
+          photos={photos.photos}
+          busy={photos.busy}
+          problem={photos.problem}
+          max={photoMax.max}
+          onAdd={photos.add}
+          onRemove={photos.remove}
+        />
+        {photosComplete ? (
+          <p role="status" className="text-body-sm text-muted-foreground">
+            {photos.photos.length > 0 ? "Photos added" : "Photos skipped"}
+          </p>
+        ) : (
+          <Button variant="link" className="min-h-11 self-start" onClick={() => setPhotosSkipped(true)}>
+            Skip photos
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-label-lg text-foreground">3. Give your PIN</p>
+        {itemWorks && photosComplete ? (
+          issuePin ? (
+            <ShowPin bookingId={bookingId} leg={leg} />
+          ) : (
+            <p role="status" className="text-body-md text-muted-foreground">
+              Once you&apos;ve arrived, you can show your PIN.
+            </p>
+          )
+        ) : (
+          <p role="status" className="text-body-md text-muted-foreground">
+            Complete steps 1 and 2 to show your PIN.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function LegCard({
   bookingId,
   listingId,
@@ -74,6 +142,7 @@ export function LegCard({
   const when = leg.windowStart && leg.windowEnd ? formatSlotFull(leg.windowStart, leg.windowEnd, tz, viewerTz) : "No window chosen yet";
   const at = (iso: string) => formatTime(iso, { tz: viewerTz ?? tz });
   const done = leg.status === "completed";
+  const renterPickup = state.role === "renter" && leg.leg === "pickup" && !done;
   const error = dialog ? null : errorMessage(action.error);
   const initialDate = (leg.windowStart ?? new Date().toISOString()).slice(0, 10);
   const r = leg.reschedule;
@@ -166,7 +235,11 @@ export function LegCard({
             <MapPinCheck aria-hidden="true" className="size-5" /> I&apos;ve arrived
           </Button>
         ) : null}
-        {has(leg, "issue_pin") ? <ShowPin bookingId={bookingId} leg={leg} /> : null}
+        {renterPickup ? (
+          <PickupChecklist bookingId={bookingId} leg={leg} photoMax={photoMax} issuePin={has(leg, "issue_pin")} />
+        ) : has(leg, "issue_pin") ? (
+          <ShowPin bookingId={bookingId} leg={leg} />
+        ) : null}
         {has(leg, "verify_pin") ? <EnterPin bookingId={bookingId} leg={leg} /> : null}
         {has(leg, "fallback") ? (
           <Button variant="link" onClick={() => setDialog("fallback")} className="self-start">

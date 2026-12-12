@@ -45,7 +45,7 @@ export function PhotoField({
                 type="button"
                 onClick={() => onRemove(p.path)}
                 aria-label={`Remove photo ${i + 1}`}
-                className="absolute top-1 right-1 inline-flex size-8 items-center justify-center rounded-full bg-scrim text-white"
+                className="absolute top-1 right-1 inline-flex size-11 items-center justify-center rounded-full bg-scrim text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
@@ -60,7 +60,7 @@ export function PhotoField({
             accept="image/jpeg,image/png,image/webp"
             capture="environment"
             multiple
-            className="sr-only"
+            className="peer sr-only"
             data-testid="photo-input"
             aria-labelledby={id}
             disabled={busy}
@@ -70,7 +70,11 @@ export function PhotoField({
               e.target.value = "";
             }}
           />
-          <Button asChild variant="secondary">
+          <Button
+            asChild
+            variant="secondary"
+            className="min-h-11 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+          >
             <span>
               <Camera aria-hidden="true" className="size-5" /> {busy ? "Uploading…" : photos.length === 0 ? "Add photos" : "Add more"}
             </span>

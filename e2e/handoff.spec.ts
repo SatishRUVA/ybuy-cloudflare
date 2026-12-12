@@ -222,6 +222,41 @@ test("sends a running-late update", async ({ page, request }) => {
   await expect(page.getByTestId("message").getByText("Running 30 minutes late. Traffic is slow.")).toBeVisible();
 });
 
+test("running-late dialog supports keyboard and reduced motion at 375px", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+
+  const trigger = page.getByRole("button", { name: "Running late" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Let them know" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("radio").first()).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByRole("radio").first()).toBeChecked();
+  expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  for (const label of await dialog.locator("fieldset label").all()) {
+    const box = await label.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  }
+  for (const button of await dialog.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  }
+  await expectNoA11yViolations(page);
+
+  await dialog.getByRole("button", { name: "Send update" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Your update was sent.")).toBeVisible();
+});
+
 test("renter arrives, shows the PIN, then accepts the condition", async ({ page, request }) => {
   const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
   await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
@@ -236,9 +271,17 @@ test("renter arrives, shows the PIN, then accepts the condition", async ({ page,
   await expect(panel.getByTestId("leg-pickup-window")).toContainText(/\d/);
   // Return actions aren't offered before the pickup is done; the PIN needs an arrival first.
   await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
+  const checklist = panel.getByTestId("pickup-checklist");
+  await expect(checklist).toBeVisible();
+  await expect(checklist.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   await panel.getByRole("button", { name: "I've arrived" }).click();
+  await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
+  await checklist.getByLabel("1. Check the item works").check();
+  await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
+  await checklist.getByRole("button", { name: "Skip photos" }).click();
+  await expect(checklist.getByText("Photos skipped")).toBeVisible();
   await panel.getByRole("button", { name: "Show my PIN" }).click();
   await expect(panel.getByTestId("pin-code")).toHaveText("123456");
   await expect(panel.getByRole("img", { name: "QR code with your PIN" })).toBeVisible();

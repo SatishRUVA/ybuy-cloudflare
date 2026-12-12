@@ -13,6 +13,7 @@ import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { avatarUrl } from "@/lib/api/profile";
+import { ImagePrepError, prepareListingPhoto } from "@/lib/images/compress";
 import { groupMessages } from "@/lib/messaging/group";
 import { containsPhoneNumber } from "@/lib/messaging/redact";
 import type { ChatMessage, Thread } from "@/lib/messaging/schema";
@@ -121,22 +122,34 @@ export function MessageThread({ bookingId, userId, online, typing, onTyping, onB
 
   async function attach(file: File | undefined) {
     if (!file || !thread || sending) return;
-    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type];
-    if (!extension) { setError("Choose a JPG, PNG or WebP photo."); return; }
-    if (file.size > thread.photoMaxBytes) { setError("That photo is too large. Choose a smaller photo."); return; }
     setSending(true);
     setError(null);
     try {
+      const blob = await prepareListingPhoto(
+        file,
+        { maxBytes: thread.photoMaxBytes, minEdgePx: 200, acceptedTypes: ["image/jpeg", "image/png", "image/webp"] },
+        1600,
+      );
+      const extension = blob.type === "image/jpeg" ? "jpg" : "webp";
       const supabase = await loadSupabaseBrowserClient();
       if (!supabase) throw new Error("Storage unavailable");
       const path = `${bookingId}/${userId}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("message-photos").upload(path, file, { contentType: file.type, upsert: false });
+      const { error: uploadError } = await supabase.storage.from("message-photos").upload(path, blob, { contentType: blob.type, upsert: false });
       if (uploadError) throw uploadError;
       setSending(false);
       await send({ photoPath: path });
-    } catch {
+    } catch (error) {
       setSending(false);
-      setError("The photo couldn't be uploaded. Check your connection and try again.");
+      setError(
+        error instanceof ImagePrepError
+          ? {
+              type: "Choose a JPG, PNG or WebP photo.",
+              too_large: "That photo is too large. Choose a smaller photo.",
+              too_small: "That photo is too small.",
+              unreadable: "We couldn't read that photo. Try another one.",
+            }[error.problem]
+          : "The photo couldn't be uploaded. Check your connection and try again.",
+      );
     }
   }
 
