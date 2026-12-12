@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { AMOUNTS, book, buildSnapshot, confirm, isoDate, LISTING, openDb, OTHER, OWNER, RENTER, slot, type Db } from "./helpers/handoff-db";
+import { claim, deduction, payoutsOn } from "./helpers/money-db";
 
 let snapshot: File | Blob;
 let t: Db;
@@ -19,6 +20,37 @@ async function priceReservationAsFree(id: string) {
         idempotency_key = 'test:' || id, approval_required = false where id = $1`, [id]);
 }
 
+async function paidReservation(bookingId: string, end: number, approvalRequired = false) {
+  await asReservationOwner();
+  const e = await t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
+    [bookingId, isoDate(end), slot(end, 9)],
+  );
+  await t.as("superuser");
+  await t.db.query(`update public.booking_extensions
+    set rental_cents = 500, service_fee_cents = 150, total_cents = 650, charge_class = 'charge',
+        idempotency_key = 'extension:' || id, approval_required = $2 where id = $1`, [e.id, approvalRequired]);
+  return e.id;
+}
+
+async function finishBooking(id: string) {
+  await t.as("superuser");
+  await t.db.exec("set session_replication_role = replica");
+  await t.db.query("update public.bookings set status = 'owner_review', review_ends_at = now() - interval '1 hour' where id = $1", [id]);
+  await t.db.exec("set session_replication_role = origin");
+  await t.db.query("update public.bookings set status = 'completed' where id = $1", [id]);
+}
+
+async function applyExtension(id: string, charge: string | null, amount = 650, fee: number | null = null) {
+  await t.as("service_role");
+  return t.one<{ outcome: string; refundId?: string }>(
+    "select public.apply_extension_payment($1::jsonb) as r", [{
+      id: `cs_${id}`, metadata: { kind: "extension", extension_id: id },
+      payment_status: "paid", payment_intent: `pi_${id}`, charge_id: charge, amount_total: amount, fee_cents: fee,
+    }],
+  );
+}
+
 it("keeps extension holds in every patched stock, capacity, and booking guard function", async () => {
   const expected: Array<[string, string]> = [
     ["public.listing_units_available(uuid,date,date)", "booking_reserved_last_day"],
@@ -27,6 +59,18 @@ it("keeps extension holds in every patched stock, capacity, and booking guard fu
     ["public.create_booking_unchecked(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,public.delivery_type,text,text,text,uuid,uuid,timestamptz,timestamptz)", "delivery_slot_used"],
     ["public.respond_reschedule(uuid,boolean)", "delivery_slot_used"],
     ["public.bookings_before_write()", "booking_extensions"],
+    ["public.payout_schedule_booking(public.bookings)", "payout_schedule_extensions"],
+    ["public.booking_money_check(uuid)", "o.kind = 'extension'"],
+    ["public.booking_money_check(uuid)", "r.payment_intent_id = pay.payment_intent_id"],
+    ["public.confirm_booking_extension(uuid)", "e.paid_at is null"],
+    ["public.release_booking_extension(uuid)", "extension_payment_in_progress"],
+    ["public.respond_booking_extension(uuid,uuid,boolean)", "Approved. Pay by"],
+    ["public.record_extra_charge_fee(text,text,integer,text)", "ext public.booking_extensions"],
+    ["public.apply_stripe_money_event(text,text,timestamp with time zone,jsonb)", "extension"],
+    ["public.apply_dispute_event(text,jsonb)", "booking_extensions"],
+    ["public.payout_reconcile_candidates(integer)", "extensionsMissingCharge"],
+    ["public.claim_due_transfers(integer)", "extension_gross"],
+    ["public.owner_transfers_dispute_guard()", "owner_transfer_disputed"],
   ];
   for (const [signature, reference] of expected) {
     expect(await t.one<string>("select pg_get_functiondef($1::regprocedure) as r", [signature])).toContain(reference);
@@ -328,6 +372,11 @@ it("confirms waived instant extensions from snapshot prices and records the owne
   await t.db.query("update public.listing_pricing set daily_rate_cents = 1 where listing_id = $1", [LISTING]);
   const id = await book(t, { amounts: { rentalCents: 2, totalCents: 279 } });
   await confirm(t, id);
+  await t.as("superuser");
+  const pi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+  await t.as("service_role");
+  await t.db.query("select public.record_charge_fee($1, 'ch_original_waived', 0)", [pi]);
+  await t.as("superuser");
   await t.db.query("update public.listing_pricing set daily_rate_cents = 900 where listing_id = $1", [LISTING]);
   await t.as("authenticated", RENTER);
   const quote = await t.one<{ rentalCents: number; totalCents: number; chargeClass: string; approvalRequired: boolean }>(
@@ -345,7 +394,7 @@ it("confirms waived instant extensions from snapshot prices and records the owne
   )).toBe(3);
   expect(await t.one<number>(
     "select public.booking_owner_net_cents(b) as r from public.bookings b where b.id = $1", [id],
-  )).toBe(3);
+  )).toBe(2);
   expect(await t.one<{ ok: boolean }>("select public.booking_money_check($1) as r", [id])).toMatchObject({ ok: true });
   await t.as("authenticated", RENTER);
   const next = await t.one<{ rentalCents: number }>(
@@ -359,7 +408,10 @@ it("confirms waived instant extensions from snapshot prices and records the owne
   await t.db.query("update public.bookings set status = 'completed' where id = $1", [id]);
   expect(await t.one<{ gross_cents: number; source_charge_id: string | null }>(
     "select to_jsonb(o) as r from public.owner_transfers o where booking_id = $1 and kind = 'rental_share'", [id],
-  )).toMatchObject({ gross_cents: 3, source_charge_id: null });
+  )).toMatchObject({ gross_cents: 2, source_charge_id: "ch_original_waived" });
+  expect(await t.one<{ gross_cents: number; source_charge_id: string | null; awaiting_fee: boolean }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where booking_id = $1 and kind = 'extension'", [id],
+  )).toMatchObject({ gross_cents: 1, source_charge_id: null, awaiting_fee: false });
   expect(await t.one<{ ok: boolean }>("select public.booking_money_check($1) as r", [id])).toMatchObject({ ok: true });
 });
 
@@ -380,6 +432,239 @@ it("confirms an instant zero-cost extension after re-tiering the original snapsh
     "select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, 0) as r",
     [id, isoDate(10), slot(10, 10)],
   )).toMatchObject({ status: "confirmed" });
+});
+
+it("confirms paid extensions once and schedules separate transfers at the original rental payout time", async () => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  await t.as("superuser");
+  const pi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+  await t.as("service_role");
+  await t.db.query("select public.record_charge_fee($1, 'ch_original', 0)", [pi]);
+  const first = await paidReservation(id, 6);
+  expect((await applyExtension(first, "ch_extension_1", 650, 20)).outcome).toBe("confirmed");
+  expect((await applyExtension(first, "ch_extension_1")).outcome).toBe("already_applied");
+  await t.as("superuser");
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(6));
+  expect(await t.one<number>(
+    "select count(*)::int as r from public.money_ledger where booking_id = $1 and kind in ('extension_rental', 'extension_service_fee') and to_jsonb(money_ledger)::text like '%ch_extension_1%'",
+    [id],
+  )).toBe(2);
+  expect(await t.one<number>(
+    "select count(*)::int as r from public.money_ledger where booking_id = $1 and kind = 'stripe_fee' and amount_cents = -20", [id],
+  )).toBe(1);
+  expect(await t.one<number>("select count(*)::int as r from public.owner_transfers where booking_id = $1", [id])).toBe(0);
+  const second = await paidReservation(id, 7);
+  expect((await applyExtension(second, "ch_extension_2")).outcome).toBe("confirmed");
+  await finishBooking(id);
+  const shares = await t.one<Array<{ kind: string; source_charge_id: string; awaiting_fee: boolean; eligible_at: string }>>(
+    "select jsonb_agg(to_jsonb(o) order by o.kind, o.source_charge_id) as r from public.owner_transfers o where booking_id = $1",
+    [id],
+  );
+  expect(shares).toHaveLength(3);
+  expect(shares.filter((s) => s.kind === "extension")).toMatchObject([
+    { source_charge_id: "ch_extension_1", awaiting_fee: false },
+    { source_charge_id: "ch_extension_2", awaiting_fee: false },
+  ]);
+  expect(shares.find((s) => s.kind === "rental_share")?.source_charge_id).toBe("ch_original");
+  expect(new Set(shares.map((s) => s.eligible_at)).size).toBe(1);
+  expect(await t.one<{ ok: boolean }>("select public.booking_money_check($1) as r", [id])).toMatchObject({ ok: true });
+});
+
+it("holds an extension payout with a missing charge and backfills it from a later payment event", async () => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, null)).outcome).toBe("confirmed");
+  await finishBooking(id);
+  expect(await t.one<{ status: string; source_charge_id: string | null; awaiting_fee: boolean }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where kind = 'extension' and booking_id = $1", [id],
+  )).toMatchObject({ status: "accruing", source_charge_id: null, awaiting_fee: false });
+  await t.as("service_role");
+  expect(await t.one<{ extensionsMissingCharge: Array<{ extensionId: string }> }>(
+    "select public.payout_reconcile_candidates(50) as r",
+  )).toMatchObject({ extensionsMissingCharge: [{ extensionId: extension }] });
+  await t.db.query("select public.apply_stripe_money_event('evt_ext_charge', 'payment_intent.succeeded', now(), $1::jsonb)", [{
+    id: `pi_${extension}`, latest_charge: "ch_delayed", metadata: { kind: "extension", extension_id: extension },
+  }]);
+  await t.as("superuser");
+  expect(await t.one<{ status: string; source_charge_id: string }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where kind = 'extension' and booking_id = $1", [id],
+  )).toMatchObject({ status: "scheduled", source_charge_id: "ch_delayed" });
+  expect((await claim(t)).some((row) => row.sourceChargeId === "ch_delayed")).toBe(true);
+});
+
+it("refuses short checkout holds and protects open checkouts from either party", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  await t.as("superuser");
+  await t.db.query("update public.booking_extensions set expires_at = now() + interval '34 minutes' where id = $1", [extension]);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.begin_extension_checkout($1, 'cs_short', now() + interval '30 minutes')",
+    /extension_hold_too_short/, [extension]);
+  await t.as("superuser");
+  await t.db.query("update public.booking_extensions set expires_at = now() + interval '90 minutes' where id = $1", [extension]);
+  await t.as("authenticated", RENTER);
+  await t.db.query("select public.begin_extension_checkout($1, 'cs_open', now() + interval '60 minutes')", [extension]);
+  await t.fails("select public.release_booking_extension($1)", /extension_payment_in_progress/, [extension]);
+  await t.as("authenticated", OWNER);
+  await t.fails("select public.release_booking_extension($1)", /extension_payment_in_progress/, [extension]);
+  await t.as("superuser");
+  await t.db.query("update public.booking_extensions set checkout_expires_at = now() - interval '1 minute' where id = $1", [extension]);
+  await t.as("authenticated", OWNER);
+  expect(await t.one<{ status: string }>("select public.release_booking_extension($1) as r", [extension]))
+    .toMatchObject({ status: "released" });
+});
+
+it("keeps a paid request pending after owner approval until payment", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6, true);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.begin_extension_checkout($1, 'cs_unapproved', now() + interval '30 minutes')",
+    /extension_approval_required/, [extension]);
+  await t.as("authenticated", OWNER);
+  expect(await t.one<{ status: string }>("select public.respond_booking_extension($1, $2, true) as r", [id, extension]))
+    .toMatchObject({ status: "pending" });
+  await t.as("superuser");
+  expect(await t.one<{ status: string; approved: boolean; paid: boolean }>(
+    "select jsonb_build_object('status', status, 'approved', approved_at is not null, 'paid', paid_at is not null) as r from public.booking_extensions where id = $1",
+    [extension],
+  )).toMatchObject({ status: "pending", approved: true, paid: false });
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(5));
+});
+
+it.each(["expired", "mismatch"] as const)("queues an idempotent refund and notifies the renter for %s payment", async (reason) => {
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  if (reason === "expired") {
+    await t.as("superuser");
+    await t.db.query("update public.booking_extensions set expires_at = now() - interval '1 minute' where id = $1", [extension]);
+  }
+  const result = await applyExtension(extension, "ch_refund", reason === "mismatch" ? 700 : 650);
+  expect(result.outcome).toBe("refund_required");
+  expect((await applyExtension(extension, "ch_refund", reason === "mismatch" ? 700 : 650)).refundId).toBe(result.refundId);
+  await t.as("superuser");
+  expect(await t.one<number>("select count(*)::int as r from public.payment_refunds where id = $1", [result.refundId])).toBe(1);
+  expect(await t.one<{ owner_cents: number; extension_rental_cents: number; extension_id: string }>(
+    "select to_jsonb(r) as r from public.payment_refunds r where id = $1", [result.refundId],
+  )).toMatchObject({ owner_cents: 500, extension_rental_cents: 500, extension_id: extension });
+  expect(await t.one<number>(
+    "select count(*)::int as r from public.notifications where user_id = $1 and payload->>'event' = 'extension_refunded' and payload->>'extensionId' = $2",
+    [RENTER, extension],
+  )).toBe(1);
+  if (reason === "mismatch") {
+    expect(await t.one<number>("select count(*)::int as r from public.ops_alerts where kind = 'extension_amount_mismatch' and booking_id = $1", [id])).toBe(1);
+  }
+});
+
+it("pauses extension payouts for a dispute against the extension charge", async () => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, "ch_disputed_extension")).outcome).toBe("confirmed");
+  await finishBooking(id);
+  await t.as("service_role");
+  await t.db.query("select public.apply_dispute_event('charge.dispute.created', $1::jsonb)", [{
+    id: "dp_extension", payment_intent: `pi_${extension}`, charge: "ch_disputed_extension", status: "needs_response",
+  }]);
+  await t.as("superuser");
+  expect(await t.one<{ status: string; paused_reason: string }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where booking_id = $1 and kind = 'extension'", [id],
+  )).toMatchObject({ status: "paused", paused_reason: "dispute" });
+  expect(await t.one<string>(
+    "select status as r from public.owner_transfers where booking_id = $1 and kind = 'rental_share'", [id],
+  )).toBe("scheduled");
+  const originalPi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+  await t.as("service_role");
+  await t.db.query("select public.apply_dispute_event('charge.dispute.closed', $1::jsonb)", [{
+    id: "dp_extension", payment_intent: `pi_${extension}`, charge: "ch_disputed_extension", status: "won",
+  }]);
+  await t.db.query("select public.apply_dispute_event('charge.dispute.created', $1::jsonb)", [{
+    id: "dp_original", payment_intent: originalPi, status: "needs_response",
+  }]);
+  await t.as("superuser");
+  expect(await t.one<number>(
+    "select count(*)::int as r from public.owner_transfers where booking_id = $1 and status = 'paused' and paused_reason = 'dispute'", [id],
+  )).toBe(2);
+});
+
+it.each(["refunded", "cancelled"] as const)("cancels the extension transfer if the booking is %s", async (reason) => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, "ch_booking_refund")).outcome).toBe("confirmed");
+  await finishBooking(id);
+  if (reason === "refunded") {
+    await t.db.query("update public.booking_payments set status = 'refunded' where booking_id = $1", [id]);
+  } else {
+    await t.db.exec("set session_replication_role = replica");
+    await t.db.query("update public.bookings set status = 'cancelled' where id = $1", [id]);
+    await t.db.exec("set session_replication_role = origin");
+  }
+  await claim(t);
+  expect(await t.one<string>(
+    "select status as r from public.owner_transfers where booking_id = $1 and kind = 'extension'", [id],
+  )).toBe("cancelled");
+});
+
+it("limits extension refund owner amounts and only cancels that extension's payout", async () => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  await t.as("superuser");
+  const pi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+  await t.as("service_role");
+  await t.db.query("select public.record_charge_fee($1, 'ch_original_refund_test', 0)", [pi]);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, "ch_extension_refund_test")).outcome).toBe("confirmed");
+  await finishBooking(id);
+  await t.fails(
+    `insert into public.payment_refunds (booking_id, payment_intent_id, amount_cents, reason, owner_cents, extension_id)
+     values ($1, $2, 650, 'test', 501, $3)`, /payment_refunds_extension_owner_check/,
+    [id, `pi_${extension}`, extension],
+  );
+  await t.db.query(
+    `insert into public.payment_refunds (booking_id, payment_intent_id, amount_cents, reason, owner_cents, extension_id)
+     values ($1, $2, 650, 'test', 500, $3)`, [id, `pi_${extension}`, extension],
+  );
+  const due = await claim(t);
+  expect(due.map((row) => row.sourceChargeId)).toEqual(["ch_original_refund_test"]);
+  expect(await t.one<string>(
+    "select status as r from public.owner_transfers where booking_id = $1 and kind = 'extension'", [id],
+  )).toBe("cancelled");
+  expect(await t.one<number>("select public.booking_owner_net_cents(b) as r from public.bookings b where b.id = $1", [id])).toBe(1000);
+});
+
+it("reduces a partially refunded extension payout and restores deductions from a failed transfer", async () => {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, "ch_partial")).outcome).toBe("confirmed");
+  await finishBooking(id);
+  const deductionId = await deduction(t, 400);
+  const [first] = await claim(t);
+  expect(first).toMatchObject({ amountCents: 100, sourceChargeId: "ch_partial" });
+  await t.as("service_role");
+  await t.db.query("select public.record_transfer_result($1, null, false, 'retry', true)", [first!.id]);
+  await t.as("superuser");
+  await t.db.query(
+    `insert into public.payment_refunds (booking_id, payment_intent_id, amount_cents, reason, owner_cents, extension_id)
+     values ($1, $2, 400, 'partial', 400, $3)`, [id, `pi_${extension}`, extension],
+  );
+  await t.db.query("update public.owner_transfers set next_attempt_at = now() - interval '1 minute' where id = $1", [first!.id]);
+  expect(await claim(t)).toEqual([]);
+  expect(await t.one<{ gross_cents: number; deducted_cents: number; amount_cents: number }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where id = $1", [first!.id],
+  )).toMatchObject({ gross_cents: 100, deducted_cents: 100, amount_cents: 0 });
+  expect(await t.one<number>("select remaining_cents as r from public.owner_deductions where id = $1", [deductionId])).toBe(300);
 });
 
 it("does not reserve or confirm a paid extension before payment is available", async () => {
