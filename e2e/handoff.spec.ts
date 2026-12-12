@@ -280,8 +280,7 @@ test("renter arrives, shows the PIN, then accepts the condition", async ({ page,
   await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
   await checklist.getByLabel("1. Check the item works").check();
   await expect(panel.getByRole("button", { name: "Show my PIN" })).toHaveCount(0);
-  await checklist.getByRole("button", { name: "Skip photos" }).click();
-  await expect(checklist.getByText("Photos skipped")).toBeVisible();
+  await checklist.getByLabel("2. Check it matches the owner's condition photos").check();
   await panel.getByRole("button", { name: "Show my PIN" }).click();
   await expect(panel.getByTestId("pin-code")).toHaveText("123456");
   await expect(panel.getByRole("img", { name: "QR code with your PIN" })).toBeVisible();

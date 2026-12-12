@@ -99,10 +99,10 @@ shows a countdown to the hold expiry while unpaid ("Pay by 3:40 PM"). Cancel dur
 with "Finish or close the payment page first."
 
 ### Session 4: pickup checklist + fixes
-- Checklist card on the renter's pickup leg, before the PIN is shown: 1) "Check the item works", 2) "Add photos of
-  its condition" (reuse `src/components/handoff/photo-field.tsx` + `use-photos.ts`), 3) "Give your PIN". The PIN
-  stays hidden until 1 and 2 are ticked; photos are encouraged but not required (a "Skip photos" link records that).
-  Ticks are local UI state; photos use the existing handoff photo upload.
+- Checklist card on the renter's pickup leg, before the PIN is shown: 1) "Check the item works", 2) "Check it matches
+  the owner's condition photos", 3) "Give your PIN". The PIN stays hidden until 1 and 2 are ticked (local UI state).
+  Before pickup only the owner records condition (`pickup_condition`); the renter adds photos right after pickup when
+  accepting or flagging the condition (`respond_condition`). Never upload photos that aren't passed to the server.
 - A1: re-encode chat photos before upload using the same pipeline as handoff photos
   (`prepareListingPhoto` from `src/lib/images/compress.ts`), which drops EXIF. Add a unit test that the uploaded
   blob is the re-encoded one.
