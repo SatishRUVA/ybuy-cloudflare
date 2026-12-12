@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PrintReceiptButton } from "@/components/booking/print-receipt-button";
 import { PageContainer } from "@/components/layout/page-container";
 import { signInUrl } from "@/lib/auth/redirect";
-import { bookingLines, extensionLines } from "@/lib/receipt/lines";
+import { bookingLines, extensionLines, refundLabel, totalPaidLine } from "@/lib/receipt/lines";
 import { getReceipt } from "@/lib/receipt/service";
 import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,6 +31,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const paidDate = receipt.paidAt
     ? new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(receipt.paidAt))
     : null;
+  const totalPaid = totalPaidLine(receipt);
+  const cardName = receipt.cardBrand
+    ? receipt.cardBrand.charAt(0).toUpperCase() + receipt.cardBrand.slice(1)
+    : "Card";
 
   return <PageContainer className="max-w-3xl py-8" >
     <article data-receipt className="flex flex-col gap-6 text-foreground">
@@ -47,7 +51,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <p className="text-body-md">Owner {receipt.ownerName}</p>
         <p className="text-body-md">Rental dates: {receipt.startDate} – {receipt.endDate}</p>
         {paidDate ? <p className="text-body-md">Paid {paidDate}</p> : null}
-        {receipt.cardLast4 ? <p className="text-body-md">Card ending {receipt.cardLast4}</p> : null}
+        {receipt.cardLast4 ? <p className="text-body-md">{cardName} ending {receipt.cardLast4}</p> : null}
       </section>
       <section aria-labelledby="price-heading" className="flex flex-col gap-3">
         <h2 id="price-heading" className="text-title-lg">Booking breakdown</h2>
@@ -64,15 +68,34 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <Row label="Extension total" value={extension.chargeClass === "waived" ? "No charge" : formatCents(extension.totalCents)} total />
         </dl>
       </section>)}
+      {receipt.unconfirmedExtensionPayments.length > 0 ? <section aria-labelledby="unconfirmed-heading" className="flex flex-col gap-3">
+        <h2 id="unconfirmed-heading" className="text-title-lg">Extension refunds</h2>
+        {receipt.unconfirmedExtensionPayments.map((payment) => {
+          const refund = receipt.refunds.find((r) => r.id === payment.refundId && r.status === "created");
+          return <dl key={payment.id} className="flex flex-col gap-2">
+            <Row label="Extension payment (not confirmed)" value={formatCents(payment.amountCents)} />
+            {refund ? <Row label="Refunded" value={formatCents(-refund.amountCents)} /> : null}
+          </dl>;
+        })}
+      </section> : null}
+      {receipt.charges.length > 0 ? <section aria-labelledby="charges-heading" className="flex flex-col gap-3">
+        <h2 id="charges-heading" className="text-title-lg">Charges after the rental</h2>
+        {receipt.charges.map((charge) => <dl key={charge.id} className="flex flex-col gap-2">
+          <Row label={charge.kind === "late_fee" ? "Late fee" : "Damage"} value={formatCents(charge.amountCents)} />
+          {charge.fromHoldCents > 0 ? <Row label="From your hold" value={formatCents(charge.fromHoldCents)} /> : null}
+          {charge.cardCents > 0 ? <Row label="Charged to your card" value={formatCents(charge.cardCents)} /> : null}
+        </dl>)}
+      </section> : null}
       {receipt.balancePayments.length > 0 ? <section aria-labelledby="balance-heading" className="flex flex-col gap-3">
         <h2 id="balance-heading" className="text-title-lg">Balance payments</h2>
         <dl className="flex flex-col gap-2">{receipt.balancePayments.map((payment) => <Row key={payment.id} label="Balance payment" value={formatCents(payment.amountCents)} />)}</dl>
       </section> : null}
-      {receipt.refunds.length > 0 ? <section aria-labelledby="refund-heading" className="flex flex-col gap-3">
+      {receipt.refunds.some((refund) => refund.status === "pending" || !refund.unconfirmedExtension) ? <section aria-labelledby="refund-heading" className="flex flex-col gap-3">
         <h2 id="refund-heading" className="text-title-lg">Refunds</h2>
-        <dl className="flex flex-col gap-2">{receipt.refunds.filter((refund) => refund.status === "created").map((refund) => <Row key={refund.id} label="Refund" value={formatCents(-refund.amountCents)} />)}</dl>
-        {receipt.refunds.filter((refund) => refund.status === "pending").map((refund) => <p key={refund.id} className="text-body-md">Refund of {formatCents(refund.amountCents)} on the way</p>)}
+        <dl className="flex flex-col gap-2">{receipt.refunds.filter((refund) => refund.status === "created" && !refund.unconfirmedExtension).map((refund) => <Row key={refund.id} label={refundLabel(refund.kind)} value={formatCents(-refund.amountCents)} />)}</dl>
+        {receipt.refunds.filter((refund) => refund.status === "pending").map((refund) => <p key={refund.id} className="text-body-md">{refundLabel(refund.kind)} of {formatCents(refund.amountCents)} on the way</p>)}
       </section> : null}
+      <dl><Row label={totalPaid.label} value={formatCents(totalPaid.cents)} total /></dl>
     </article>
   </PageContainer>;
 }

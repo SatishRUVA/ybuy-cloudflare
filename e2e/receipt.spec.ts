@@ -6,25 +6,45 @@ const OTHER = "80000000-0000-4000-8000-000000000002";
 const receipt = {
   id: BOOKING, publicCode: "YB-1234", item: "Folding tables", ownerName: "Olivia",
   startDate: "2027-03-10", endDate: "2027-03-13", paidAt: "2027-03-01T12:00:00Z",
-  cardLast4: "1234", holdCents: 15000, holdCaptured: false,
+  cardLast4: "1234", cardBrand: "visa", holdCents: 15000, holdCaptured: false,
   breakdown: { rentalCents: 5000, discountCents: 500, serviceFeeCents: 500, deliveryCents: 0,
     installationCents: 0, protectionCents: 0, taxCents: 390, totalCents: 5390 },
   extensions: [{ id: OTHER, originalEndDate: "2027-03-12", newEndDate: "2027-03-13",
     rentalCents: 25, serviceFeeCents: 5, totalCents: 30, chargeClass: "waived" }],
-  refunds: [{ id: "80000000-0000-4000-8000-000000000003", amountCents: 200, status: "created" },
-    { id: "80000000-0000-4000-8000-000000000004", amountCents: 100, status: "pending" }],
+  unconfirmedExtensionPayments: [{ id: "80000000-0000-4000-8000-000000000006",
+    refundId: "80000000-0000-4000-8000-000000000007", amountCents: 800 }],
+  charges: [{ id: "80000000-0000-4000-8000-000000000008", kind: "late_fee",
+    amountCents: 1500, fromHoldCents: 1000, cardCents: 500 }],
+  refunds: [{ id: "80000000-0000-4000-8000-000000000003", amountCents: 200, status: "created",
+    kind: "booking", unconfirmedExtension: false },
+    { id: "80000000-0000-4000-8000-000000000004", amountCents: 100, status: "pending",
+      kind: "charge", unconfirmedExtension: false },
+    { id: "80000000-0000-4000-8000-000000000007", amountCents: 800, status: "created",
+      kind: "extension", unconfirmedExtension: true }],
   balancePayments: [{ id: "80000000-0000-4000-8000-000000000005", amountCents: 300, createdAt: "2027-03-02T00:00:00Z" }],
+  totalPaidCents: 6990,
 };
 
 test("shows the receipt and prints only its content", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await resetMock(request);
   const { id } = await seedUser(request, { email: "renter@example.com", onboarded: true });
   await request.post(`${MOCK}/__mock/receipt`, { data: { userId: id, receipts: { [BOOKING]: receipt } } });
   await signInWithEmailCode(page, request, "renter@example.com", `/bookings/${BOOKING}/receipt`);
   await expect(page.getByRole("heading", { name: "Receipt", exact: true })).toBeVisible();
-  await expect(page.getByText("Card ending 1234")).toBeVisible();
+  await expect(page.getByText("Visa ending 1234")).toBeVisible();
   await expect(page.getByText("No charge")).toBeVisible();
-  await expect(page.getByText("Refund of $1.00 on the way")).toBeVisible();
+  await expect(page.getByText("Charge refund of $1.00 on the way")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Charges after the rental" })).toBeVisible();
+  await expect(page.getByText("From your hold")).toBeVisible();
+  await expect(page.getByText("Charged to your card")).toBeVisible();
+  await expect(page.getByText("Extension payment (not confirmed)")).toBeVisible();
+  await expect(page.getByText("Refunded", { exact: true })).toBeVisible();
+  await expect(page.getByText("Total paid")).toBeVisible();
+  await expect(page.getByText("$69.90")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
   await expect(page.getByText("-$2.00")).toHaveCount(1);
   await expect(page.getByText("$3.00", { exact: true })).toBeVisible();
   await page.evaluate(() => { window.print = () => { document.body.dataset.printCalled = "yes"; }; });

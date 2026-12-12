@@ -18,3 +18,17 @@ export function extensionLines(e: Receipt["extensions"][number]) {
     { label: "Service fee", cents: e.serviceFeeCents },
   ];
 }
+
+export function totalPaidLine(receipt: Receipt) {
+  return { label: "Total paid", cents: receipt.totalPaidCents };
+}
+
+export function refundLabel(kind: Receipt["refunds"][number]["kind"]) {
+  switch (kind) {
+    case "booking": return "Booking refund";
+    case "extension": return "Extension refund";
+    case "charge": return "Charge refund";
+    case "hold": return "Hold refund";
+    case "other": return "Refund";
+  }
+}

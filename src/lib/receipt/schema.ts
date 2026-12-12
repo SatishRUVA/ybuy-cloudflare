@@ -11,6 +11,7 @@ export const ReceiptSchema = z.object({
   endDate: z.iso.date(),
   paidAt: z.string().nullable(),
   cardLast4: z.string().regex(/^\d{4}$/).nullable(),
+  cardBrand: z.string().nullable(),
   breakdown: z.object({
     rentalCents: cents,
     discountCents: cents,
@@ -32,16 +33,31 @@ export const ReceiptSchema = z.object({
     totalCents: cents,
     chargeClass: z.enum(["zero", "waived", "charge"]),
   })),
+  unconfirmedExtensionPayments: z.array(z.object({
+    id: z.uuid(),
+    refundId: z.uuid(),
+    amountCents: cents,
+  })),
+  charges: z.array(z.object({
+    id: z.uuid(),
+    kind: z.enum(["late_fee", "damage"]),
+    amountCents: cents,
+    fromHoldCents: cents,
+    cardCents: cents,
+  })),
   refunds: z.array(z.object({
     id: z.uuid(),
     amountCents: cents,
     status: z.enum(["created", "pending"]),
+    kind: z.enum(["booking", "extension", "charge", "hold", "other"]),
+    unconfirmedExtension: z.boolean(),
   })),
   balancePayments: z.array(z.object({
     id: z.uuid(),
     amountCents: z.number().int(),
     createdAt: z.string(),
   })),
+  totalPaidCents: z.number().int(),
 });
 
 export type Receipt = z.infer<typeof ReceiptSchema>;
