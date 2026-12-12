@@ -89,6 +89,61 @@ it("tracks unread per user and clears on read", async () => {
   expect(await t.one<unknown[]>("select public.list_threads() as r")).toHaveLength(1);
 });
 
+it("records recipient read receipts without marking the reader's own messages", async () => {
+  const id = await paid();
+  const sent = await send(RENTER, id, "hello");
+  await send(OWNER, id, "reply");
+  const thread = await t.one<{ threadId: string; messages: { id: number; readAt: string | null }[] }>(
+    "select public.list_messages($1) as r", [id],
+  );
+  expect(thread.messages.map((m) => m.readAt)).toEqual([null, null]);
+  await t.db.query("select public.mark_message_thread_read($1)", [thread.threadId]);
+  const after = await t.one<{ messages: { id: number; readAt: string | null }[] }>(
+    "select public.list_messages($1) as r", [id],
+  );
+  expect(after.messages.find((m) => m.id === sent.id)?.readAt).toBeTruthy();
+  expect(after.messages[1]?.readAt).toBeNull();
+  await t.as("authenticated", OTHER);
+  await t.fails("select public.mark_message_thread_read($1)", /booking_not_found/, [thread.threadId]);
+});
+
+it("limits private typing presence to unblocked thread parties", async () => {
+  const id = await paid();
+  await send(RENTER, id, "hello");
+  const thread = await t.one<{ threadId: string }>("select public.list_messages($1) as r", [id]);
+  const topic = `thread:${thread.threadId}`;
+  expect(await t.one<boolean>("select public.message_presence_allowed($1) as r", [topic])).toBe(true);
+  await t.as("authenticated", OTHER);
+  expect(await t.one<boolean>("select public.message_presence_allowed($1) as r", [topic])).toBe(false);
+  await t.as("authenticated", OWNER);
+  await t.db.query("select public.block_user($1)", [RENTER]);
+  expect(await t.one<boolean>("select public.message_presence_allowed($1) as r", [topic])).toBe(false);
+});
+
+it("allows only booking parties to attach their own uploaded photos and refuses blocked sends", async () => {
+  const id = await paid();
+  const path = `${id}/${RENTER}/photo.webp`;
+  await t.as("authenticated", RENTER);
+  await t.db.query("insert into storage.objects (bucket_id, name) values ('message-photos', $1)", [path]);
+  const photo = await t.one<{ photoPath: string }>("select public.send_message_photo($1, $2) as r", [id, path]);
+  expect(photo.photoPath).toBe(path);
+  await t.as("authenticated", OTHER);
+  expect((await t.db.query("select 1 from storage.objects where bucket_id = 'message-photos'")).rows).toHaveLength(0);
+  await t.fails("select public.send_message_photo($1, $2)", /booking_not_found/, [id, path]);
+  await t.as("authenticated", OWNER);
+  await t.fails("select public.send_message_photo($1, $2)", /invalid_request/, [id, path]);
+  await t.db.query("select public.block_user($1)", [RENTER]);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.send_message_photo($1, $2)", /blocked_pair/, [id, path]);
+  await expect(t.db.query("insert into storage.objects (bucket_id, name) values ('message-photos', $1)", [`${id}/${RENTER}/other.webp`])).rejects.toThrow();
+});
+
+it("keeps the photo bucket size limit in sync with platform config", async () => {
+  await t.as("superuser");
+  await t.db.exec("update public.platform_config set message_photo_max_bytes = 4000000");
+  expect(await t.one<number>("select file_size_limit as r from storage.buckets where id = 'message-photos'")).toBe(4000000);
+});
+
 it("reports a message once, not your own, and RLS limits reads to the parties", async () => {
   const id = await paid();
   const m = await send(RENTER, id, "rude words");

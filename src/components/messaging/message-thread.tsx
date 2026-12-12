@@ -1,20 +1,25 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { ImagePlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { BlockButton } from "@/components/safety/block-button";
 import { ReportButton } from "@/components/safety/report-button";
+import { Avatar } from "@/components/ui/avatar";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { ImageWithFallback } from "@/components/ui/image-with-fallback";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { avatarUrl } from "@/lib/api/profile";
+import { groupMessages } from "@/lib/messaging/group";
 import { containsPhoneNumber } from "@/lib/messaging/redact";
 import type { ChatMessage, Thread } from "@/lib/messaging/schema";
 import { loadSupabaseBrowserClient } from "@/lib/supabase/lazy";
 
 const ROLE_LABEL = { renter: "Renter", owner: "Owner" } as const;
-
-type Row = { id: number; sender_id: string; body: string; redacted: boolean; created_at: string };
+const QUICK_REPLIES = ["On my way", "Running 10 min late", "Here now", "Thanks!"];
 
 async function call<T>(url: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; message: string; code?: string }> {
   try {
@@ -26,135 +31,184 @@ async function call<T>(url: string, init?: RequestInit): Promise<{ ok: true; dat
   }
 }
 
-/** One thread per booking. Role labels only; the server hides phone numbers. Live via Realtime under RLS. */
-export function MessageThread({ bookingId, userId }: { bookingId: string; userId: string }) {
+function ChatPhoto({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    void loadSupabaseBrowserClient().then(async (supabase) => {
+      if (!supabase) throw new Error("Storage unavailable");
+      const { data, error: downloadError } = await supabase.storage.from("message-photos").download(path);
+      if (downloadError) throw downloadError;
+      if (active) {
+        objectUrl = URL.createObjectURL(data);
+        setUrl(objectUrl);
+      }
+    }).catch(() => { if (active) setError(true); });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [path]);
+  if (error) return <p role="alert">Photo unavailable. Reload to try again.</p>;
+  if (!url) return <p role="status">Loading photo...</p>;
+  return <Image src={url} alt="Photo sent in this conversation" width={320} height={240} unoptimized className="h-auto max-h-80 max-w-full rounded-lg object-contain" />;
+}
+
+export function MessageThread({ bookingId, userId, online, typing, onTyping, onBlocked, onThreadLoaded }: {
+  bookingId: string;
+  userId: string;
+  online: boolean;
+  typing: boolean;
+  onTyping: (threadId: string, value: boolean) => void;
+  onBlocked: (threadId: string) => void;
+  onThreadLoaded: (thread: Pick<Thread, "threadId" | "otherUserId" | "blocked">) => void;
+}) {
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const endRef = useRef<HTMLLIElement>(null);
-  const roleRef = useRef<Thread["viewerRole"]>("renter");
+  const endRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const refresh = useCallback(async () => {
+    const result = await call<Thread>(`/api/bookings/${bookingId}/messages`);
+    if (!result.ok) { setError(result.message); return; }
+    setThread(result.data);
+    setMessages(result.data.messages);
+    onThreadLoaded(result.data);
+  }, [bookingId, onThreadLoaded]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
-    void call<Thread>(`/api/bookings/${bookingId}/messages`).then((r) => {
-      if (!r.ok) return setError(r.message);
-      roleRef.current = r.data.viewerRole;
-      setThread(r.data);
-      setMessages(r.data.messages);
-    });
-  }, [bookingId]);
-
-  const add = useCallback((m: ChatMessage) => setMessages((cur) => (cur.some((x) => x.id === m.id) ? cur : [...cur, m])), []);
-
-  useEffect(() => {
-    if (!thread) return;
-    let cancelled = false;
-    let cleanup: (() => void) | undefined;
+    if (!thread?.threadId) return;
+    let active = true;
+    let cleanup = () => {};
     void loadSupabaseBrowserClient().then((supabase) => {
-      if (!supabase || cancelled) return;
-      const channel = supabase
-        .channel(`thread:${thread.threadId}`)
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${thread.threadId}` },
-          (payload) => {
-            const row = payload.new as Row;
-            const mine = row.sender_id === userId;
-            const viewer = roleRef.current;
-            add({
-              id: row.id,
-              body: row.body,
-              redacted: row.redacted,
-              createdAt: row.created_at,
-              mine,
-              role: mine ? viewer : viewer === "renter" ? "owner" : "renter",
-              senderName: null,
-            });
-            if (!mine) void call(`/api/bookings/${bookingId}/messages`);
-          },
-        )
+      if (!supabase || !active) return;
+      const channel = supabase.channel(`message-events:${thread.threadId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `thread_id=eq.${thread.threadId}` }, () => void refresh())
         .subscribe();
-      cleanup = () => void supabase.removeChannel(channel);
+      cleanup = () => { void supabase.removeChannel(channel); };
     });
-    return () => {
-      cancelled = true;
-      cleanup?.();
-    };
-  }, [thread, userId, bookingId, add]);
+    return () => { active = false; cleanup(); };
+  }, [thread?.threadId, refresh]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end" });
-  }, [messages.length]);
+  useEffect(() => { endRef.current?.scrollIntoView?.({ block: "end" }); }, [messages.length]);
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!draft.trim() || sending) return;
+  async function send(payload: { body: string } | { photoPath: string }) {
+    if (sending || thread?.blocked) return;
     setSending(true);
     setError(null);
-    const r = await call<ChatMessage>(`/api/bookings/${bookingId}/messages`, {
+    const result = await call<ChatMessage>(`/api/bookings/${bookingId}/messages`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body: draft }),
+      body: JSON.stringify(payload),
     });
     setSending(false);
-    if (!r.ok) {
-      if (r.code === "blocked_pair") setThread((current) => current ? { ...current, blocked: true } : current);
-      return setError(r.message);
+    if (!result.ok) {
+      if (result.code === "blocked_pair" && thread) {
+        setThread({ ...thread, blocked: true });
+        onBlocked(thread.threadId);
+      }
+      setError(result.message);
+      return;
     }
-    add(r.data);
-    setDraft("");
+    setMessages((current) => current.some((message) => message.id === result.data.id) ? current : [...current, result.data]);
+    if ("body" in payload) setDraft("");
+    if (thread) onTyping(thread.threadId, false);
   }
 
-  if (!thread) {
-    return error ? <Banner tone="error" title="Messages unavailable" description={error} /> : <Skeleton className="h-64 w-full" />;
+  async function attach(file: File | undefined) {
+    if (!file || !thread || sending) return;
+    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type];
+    if (!extension) { setError("Choose a JPG, PNG or WebP photo."); return; }
+    if (file.size > thread.photoMaxBytes) { setError("That photo is too large. Choose a smaller photo."); return; }
+    setSending(true);
+    setError(null);
+    try {
+      const supabase = await loadSupabaseBrowserClient();
+      if (!supabase) throw new Error("Storage unavailable");
+      const path = `${bookingId}/${userId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("message-photos").upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      setSending(false);
+      await send({ photoPath: path });
+    } catch {
+      setSending(false);
+      setError("The photo couldn't be uploaded. Check your connection and try again.");
+    }
   }
+
+  if (!thread) return error ? <Banner tone="error" title="Messages unavailable" description={error} /> : <Skeleton className="h-64 w-full" />;
   const other = ROLE_LABEL[thread.otherRole];
+  const groups = groupMessages(messages);
   return (
-    <section aria-label={`Messages with the ${other.toLowerCase()}`} className="flex flex-col gap-4" data-testid="thread">
-      <p className="text-body-md text-muted-foreground">
-        Messages stay on YBuy. Phone numbers are hidden. You are the {ROLE_LABEL[thread.viewerRole].toLowerCase()}.
-      </p>
-      <details className="rounded-lg border border-border bg-card p-4">
-        <summary className="min-h-11 cursor-pointer text-label-lg">Safety options</summary>
+    <section aria-label={`Messages with the ${other.toLowerCase()}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="thread">
+      <header className="flex flex-wrap items-center gap-3 border-b border-border p-3">
+        <Avatar name={thread.otherName ?? other} src={avatarUrl(thread.otherAvatarPath)} decorative />
+        <div className="min-w-0 flex-1">
+          <p className="text-title-md">{thread.otherName ?? other}</p>
+          <p className="text-body-sm text-muted-foreground">{online ? "Active now" : other}</p>
+        </div>
+        <Link href={`/bookings/${bookingId}`} className="flex min-h-11 items-center gap-2 rounded-lg border border-border p-2 text-label-md">
+          <span className="relative size-11 shrink-0 overflow-hidden rounded-md"><ImageWithFallback src={thread.listingPhotoPath} alt="" fill sizes="44px" className="object-cover" /></span>
+          <span>{thread.listingTitle}<span className="block text-body-sm text-muted-foreground">{thread.startDate} – {thread.endDate}</span></span>
+        </Link>
+      </header>
+      <details className="mx-3 rounded-lg border border-border bg-card px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-label-lg">Safety options</summary>
         <p className="mb-2 text-body-md">Report an individual message below or block this person.</p>
-        <BlockButton userId={thread.otherUserId} name={thread.otherName ?? other} onBlocked={() => setThread({ ...thread, blocked: true, blockedByViewer: true })} />
+        <BlockButton userId={thread.otherUserId} name={thread.otherName ?? other} onBlocked={() => { setThread({ ...thread, blocked: true, blockedByViewer: true }); onBlocked(thread.threadId); }} />
       </details>
-      <ul className="flex max-h-96 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4" aria-live="polite">
-        {messages.length === 0 ? <li className="text-body-md text-muted-foreground">No messages yet. Say hello.</li> : null}
-        {messages.map((m) => (
-          <li key={m.id} className={m.mine ? "flex flex-col items-end gap-1" : "flex flex-col items-start gap-1"} data-testid="message">
-            <span className="text-label-md text-muted-foreground">{m.mine ? "You" : ROLE_LABEL[m.role]}</span>
-            <p className={m.mine ? "max-w-prose rounded-lg bg-selected px-3 py-2 text-selected-foreground" : "max-w-prose rounded-lg bg-surface-low px-3 py-2 text-foreground"}>
-              {m.body}
-            </p>
-            {m.redacted ? <span className="text-body-sm text-muted-foreground">A phone number was hidden.</span> : null}
-            {!m.mine ? (
-              <ReportButton targetType="message" targetId={String(m.id)} label="Report message" />
-            ) : null}
-          </li>
-        ))}
-        <li ref={endRef} aria-hidden="true" />
-      </ul>
-      {error ? <Banner tone="error" title={error} /> : null}
+      <div role="log" aria-live="polite" className="min-h-32 flex-1 space-y-3 overflow-y-auto p-3">
+        <p className="text-center text-body-sm text-muted-foreground">Booking {thread.bookingStatus.replaceAll("_", " ")} · {thread.startDate} – {thread.endDate}</p>
+        {groups.length === 0 ? <p className="text-body-md text-muted-foreground">No messages yet. Say hello.</p> : null}
+        {groups.map((group, index) => {
+          const first = group.messages[0]!;
+          const last = group.messages[group.messages.length - 1]!;
+          return (
+            <div key={first.id}>
+              {index === 0 || groups[index - 1]?.day !== group.day ? <p className="my-3 text-center text-body-sm text-muted-foreground">{new Date(first.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</p> : null}
+              <div className={first.mine ? "flex flex-col items-end gap-1" : "flex flex-col items-start gap-1"}>
+                <span className="text-label-md text-muted-foreground">{first.mine ? "You" : ROLE_LABEL[first.role]}</span>
+                {group.messages.map((message) => (
+                  <div key={message.id} data-testid="message" className={message.mine ? "max-w-prose rounded-lg bg-selected px-3 py-2 text-selected-foreground" : "max-w-prose rounded-lg bg-surface-low px-3 py-2 text-foreground"}>
+                    <span className="sr-only">{message.mine ? "You" : ROLE_LABEL[message.role]}</span>
+                    {message.photoPath ? <ChatPhoto path={message.photoPath} /> : <p>{message.body}</p>}
+                    {message.redacted ? <p className="text-body-sm text-muted-foreground">A phone number was hidden.</p> : null}
+                    {!message.mine ? <ReportButton targetType="message" targetId={String(message.id)} label="Report message" /> : null}
+                  </div>
+                ))}
+                <span className="text-body-sm text-muted-foreground">{new Date(last.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}{last.mine ? ` · ${last.readAt ? "Seen" : "Delivered"}` : ""}</span>
+              </div>
+            </div>
+          );
+        })}
+        {typing && !thread.blocked ? <p role="status" className="text-body-sm text-muted-foreground">{thread.otherName ?? other} is typing...</p> : null}
+        <div ref={endRef} />
+      </div>
+      {error ? <div className="px-3"><Banner tone="error" title={error} /></div> : null}
       {thread.blocked ? (
-        <Banner tone="info" title="You can't contact this person." description={
-          thread.blockedByViewer
-            ? <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account#blocked">Unblock this person</Link>
-            : "Messages are off. Contact Support if you need help with your booking."
-        } />
-      ) : <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
-        <label htmlFor="message-body" className="text-label-lg text-foreground">
-          Message the {other.toLowerCase()}
-        </label>
-        <Textarea id="message-body" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} />
-        {containsPhoneNumber(draft) ? (
-          <p className="text-body-sm text-muted-foreground">Phone numbers are hidden before sending.</p>
-        ) : null}
-        <Button type="submit" disabled={sending || !draft.trim()} className="self-end">
-          Send
-        </Button>
-      </form>}
+        <div className="p-3"><Banner tone="info" title="You can't contact this person." description={thread.blockedByViewer
+          ? <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account#blocked">Unblock this person</Link>
+          : "Messages are off. Contact Support if you need help with your booking."} /></div>
+      ) : (
+        <div className="space-y-2 border-t border-border p-3">
+          <div className="flex flex-wrap gap-2">{QUICK_REPLIES.map((reply) => <Button key={reply} variant="secondary" disabled={sending} onClick={() => void send({ body: reply })}>{reply}</Button>)}</div>
+          <form onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void send({ body: draft }); }} className="flex items-end gap-2">
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose a photo" onChange={(event) => { void attach(event.target.files?.[0]); event.target.value = ""; }} />
+            <Button type="button" variant="secondary" disabled={sending} aria-label="Send a photo" onClick={() => fileRef.current?.click()}><ImagePlus aria-hidden="true" /></Button>
+            <label htmlFor="message-body" className="sr-only">Message the {other.toLowerCase()}</label>
+            <Textarea id="message-body" rows={1} value={draft} onChange={(event) => { setDraft(event.target.value); onTyping(thread.threadId, Boolean(event.target.value.trim())); }} onBlur={() => onTyping(thread.threadId, false)} onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (draft.trim()) void send({ body: draft }); }
+            }} maxLength={thread.messageMaxChars} className="max-h-40 min-h-11 flex-1 [field-sizing:content]" />
+            <Button type="submit" disabled={sending || !draft.trim()}>Send</Button>
+          </form>
+          {containsPhoneNumber(draft) ? <p className="text-body-sm text-muted-foreground">Phone numbers are hidden before sending.</p> : null}
+          <p className="text-body-sm text-muted-foreground">Phone numbers are hidden. Keep payments on YBuy.</p>
+        </div>
+      )}
     </section>
   );
 }

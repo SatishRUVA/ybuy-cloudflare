@@ -5,6 +5,8 @@ export const MessageSchema = z.object({
   body: z.string(),
   redacted: z.boolean(),
   createdAt: z.string(),
+  readAt: z.string().nullable(),
+  photoPath: z.string().nullable(),
   mine: z.boolean(),
   role: z.enum(["renter", "owner"]),
   senderName: z.string().nullable(),
@@ -16,7 +18,14 @@ export const ThreadSchema = z.object({
   viewerRole: z.enum(["renter", "owner"]),
   otherRole: z.enum(["renter", "owner"]),
   otherName: z.string().nullable(),
+  otherAvatarPath: z.string().nullable(),
   listingTitle: z.string().nullable(),
+  listingPhotoPath: z.string().nullable(),
+  bookingStatus: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  photoMaxBytes: z.number().int().positive(),
+  messageMaxChars: z.number().int().positive(),
   otherUserId: z.uuid(),
   blocked: z.boolean(),
   blockedByViewer: z.boolean(),
@@ -27,15 +36,25 @@ export type Thread = z.infer<typeof ThreadSchema>;
 
 export const InboxItemSchema = z.object({
   bookingId: z.uuid(),
+  threadId: z.uuid(),
   listingTitle: z.string(),
   otherRole: z.enum(["renter", "owner"]),
+  otherUserId: z.uuid(),
+  otherName: z.string().nullable(),
+  otherAvatarPath: z.string().nullable(),
+  listingPhotoPath: z.string().nullable(),
+  blocked: z.boolean(),
   lastAt: z.string().nullable(),
   lastBody: z.string().nullable(),
+  lastMine: z.boolean().nullable(),
   unread: z.number().int(),
 });
 export type InboxItem = z.infer<typeof InboxItemSchema>;
 
-export const SendBodySchema = z.strictObject({ body: z.string().min(1).max(10000) });
+export const SendBodySchema = z.union([
+  z.strictObject({ body: z.string().min(1).max(10000) }),
+  z.strictObject({ photoPath: z.string().min(1).max(1000) }),
+]);
 export const ReportBodySchema = z.strictObject({ reason: z.string().trim().min(1).max(1000) });
 
 export const UnreadSchema = z.object({

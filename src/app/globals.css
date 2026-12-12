@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+@media (max-width: 767px) {
+  body:has([data-message-conversation="true"]) [data-site-header],
+  body:has([data-message-conversation="true"]) [data-site-footer],
+  body:has([data-message-conversation="true"]) [data-mobile-nav],
+  body:has([data-message-conversation="true"]) [data-help-trigger] {
+    display: none;
+  }
+  body:has([data-message-conversation="true"]) [data-message-conversation="true"] {
+    height: 100dvh;
+    min-height: 0;
+  }
+}
+
 /*
  * Marketplace design tokens: the single source of truth for customer-facing routes.
  * Staff portals restore their own palette below via data-portal.

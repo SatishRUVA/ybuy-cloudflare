@@ -2748,7 +2748,13 @@ const server = createServer(async (req, res) => {
     // supabase/tests/messaging.test.ts and notifications.test.ts. ----
     if (p === "/__mock/messaging") {
       const b = body();
-      state.msg.threads.set(b.bookingId, { viewerRole: "renter", otherName: "Olivia", otherUserId: "00000000-0000-4000-8000-000000000001", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      state.msg.threads.set(b.bookingId, { threadId: "90000000-0000-4000-8000-000000000001", viewerRole: "renter", otherName: "Olivia", otherUserId: "00000000-0000-4000-8000-000000000001", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/messaging/seen") {
+      const th = state.msg.threads.get(body().bookingId);
+      if (!th) return json(res, 404, { error: "thread not found" });
+      for (const message of th.messages ?? []) if (message.mine) message.readAt = new Date().toISOString();
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/notifications") {
@@ -2758,7 +2764,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/messaging/reports") return json(res, 200, state.msg.reports);
-    const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|send_message|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
+    const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|mark_message_thread_read|send_message|send_message_photo|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
     if (msgRpc) {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
@@ -2775,27 +2781,51 @@ const server = createServer(async (req, res) => {
         case "list_messages":
           if (!th) return json(res, 400, pgError("thread_closed"));
           return json(res, 200, {
-            threadId: "90000000-0000-4000-8000-000000000001",
+            threadId: th.threadId,
             viewerRole: th.viewerRole,
             otherRole: th.viewerRole === "renter" ? "owner" : "renter",
             otherName: th.otherName,
+            otherAvatarPath: null,
             otherUserId: th.otherUserId,
             blocked,
             blockedByViewer,
             listingTitle: th.listingTitle,
-            messages: th.messages ?? [],
+            listingPhotoPath: null,
+            bookingStatus: "confirmed",
+            startDate: "2099-01-01",
+            endDate: "2099-01-03",
+            photoMaxBytes: 3000000,
+            messageMaxChars: 2000,
+            messages: (th.messages ?? []).map((message) => ({ readAt: null, photoPath: null, ...message })),
             hasMore: false,
           });
         case "mark_thread_read":
           if (th) th.unread = 0;
           return json(res, 200, null);
+        case "mark_message_thread_read": {
+          const target = [...state.msg.threads.values()].find((thread) => thread.threadId === a.p_thread);
+          if (!target) return json(res, 400, pgError("booking_not_found"));
+          target.unread = 0;
+          for (const message of target.messages ?? []) if (!message.mine) message.readAt ??= new Date().toISOString();
+          return json(res, 200, null);
+        }
         case "send_message": {
           if (!th) return json(res, 400, pgError("thread_closed"));
           if (blocked) return json(res, 400, pgError("blocked_pair"));
           const text = String(a.p_body ?? "").trim();
           if (!text) return json(res, 400, pgError("invalid_message"));
           const hidden = text.replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g, "[phone hidden]");
-          const m = { id: (th.messages ?? []).length + 1, body: hidden, redacted: hidden !== text, createdAt: new Date().toISOString(), mine: true, role: th.viewerRole, senderName: "You" };
+          const m = { id: (th.messages ?? []).length + 1, body: hidden, redacted: hidden !== text, createdAt: new Date().toISOString(), readAt: null, photoPath: null, mine: true, role: th.viewerRole, senderName: "You" };
+          th.messages = [...(th.messages ?? []), m];
+          return json(res, 200, m);
+        }
+        case "send_message_photo": {
+          if (!th) return json(res, 400, pgError("thread_closed"));
+          if (blocked) return json(res, 400, pgError("blocked_pair"));
+          if (!state.objects.has(`message-photos/${a.p_path}`)) return json(res, 400, pgError("invalid_request"));
+          const m = { id: (th.messages ?? []).length + 1, body: "Photo", redacted: false,
+            createdAt: new Date().toISOString(), readAt: null, photoPath: a.p_path,
+            mine: true, role: th.viewerRole, senderName: "You" };
           th.messages = [...(th.messages ?? []), m];
           return json(res, 200, m);
         }
@@ -2803,7 +2833,14 @@ const server = createServer(async (req, res) => {
           state.msg.reports.push({ messageId: a.p_message, reason: a.p_reason });
           return json(res, 200, null);
         case "list_threads":
-          return json(res, 200, []);
+          return json(res, 200, [...state.msg.threads.entries()].filter(([, thread]) => thread.messages?.length).map(([bookingId, thread]) => {
+            const last = thread.messages.at(-1);
+            return { bookingId, threadId: thread.threadId, listingTitle: thread.listingTitle,
+              otherRole: thread.viewerRole === "renter" ? "owner" : "renter", otherUserId: thread.otherUserId,
+              otherName: thread.otherName, otherAvatarPath: null, listingPhotoPath: null,
+              blocked: Boolean(state.safety.blocks.get(user.id)?.has(thread.otherUserId) || state.safety.blocks.get(thread.otherUserId)?.has(user.id)),
+              lastAt: last.createdAt, lastBody: last.body, lastMine: last.mine, unread: thread.unread };
+          }));
         case "list_notifications":
           return json(res, 200, { items: state.msg.notes });
         case "mark_notifications_read": {
@@ -3346,12 +3383,19 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": obj.type ?? "image/webp" });
       return res.end(obj.bytes);
     }
-    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence|dispute-evidence)\/(.+)$/.exec(p);
+    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence|dispute-evidence|message-photos)\/(.+)$/.exec(p);
     if (privateUpload && (req.method === "POST" || req.method === "PUT")) {
       if (!bearerUser(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "denied" });
       const key = `${privateUpload[1]}/${decodeURIComponent(privateUpload[2])}`;
       state.objects.set(key, filePart(raw, req.headers["content-type"]));
       return json(res, 200, { Key: key, Id: randomUUID() });
+    }
+    const privatePhoto = /^\/storage\/v1\/object\/(?:authenticated\/)?message-photos\/(.+)$/.exec(p);
+    if (privatePhoto && req.method === "GET" && bearerUser(req)) {
+      const obj = state.objects.get(`message-photos/${decodeURIComponent(privatePhoto[1])}`);
+      if (!obj) return json(res, 404, { message: "Object not found" });
+      res.writeHead(200, { "content-type": obj.type ?? "image/png" });
+      return res.end(obj.bytes);
     }
     const upload = /^\/storage\/v1\/object\/(avatars)\/(.+)$/.exec(p);
     if (upload && (req.method === "POST" || req.method === "PUT")) {

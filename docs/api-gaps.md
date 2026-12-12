@@ -26,7 +26,7 @@ approvals and Stripe calls stay server-side.
 | search-sort | Search filters (14c) | `GET /api/search?sort=relevance|distance|price_asc|rating&max=&dist=` | **Built in 14c.** Sort, max price, and distance are URL-backed; the server validates them and applies ordering/filtering in `search_listings`. |
 | user-blocks | Profile, messages, requests (14d) | `POST/DELETE /api/users/:id/block`, `GET /api/account/blocked`; DB-enforced in messaging, booking and request RPCs | Built in 14d |
 | user-reports | Profile, listing, chat (14d) | `POST /api/reports` `{target_type, target_id, reason, details}` → Trust & Safety queue | Built in 14d |
-| message-receipts | Messenger (14e) | `read_at` on messages + `POST /api/messages/:threadId/read`; typing via Realtime presence | Planned |
+| message-receipts | Messenger (14e) | `read_at` on messages + `POST /api/messages/:threadId/read`; typing via Realtime presence | Built in 14e |
 | booking-extend | Booking detail (14f) | `POST /api/bookings/:id/extend` `{new_end}` → quote, owner approval or instant, Stripe charge, ledger | Planned |
 | booking-late | Booking detail (14f) | `POST /api/bookings/:id/late` `{minutes, note}` → message + notification | Planned |
 | booking-receipt | Receipt page, Account (14g) | `GET /api/bookings/:id/receipt` built from `money_ledger` | Planned |

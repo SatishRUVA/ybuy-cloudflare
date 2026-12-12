@@ -1,7 +1,7 @@
 import { HandoffError } from "@/lib/handoff/service";
 import { readBody, withSession } from "@/lib/handoff/route";
 import { SendBodySchema } from "@/lib/messaging/schema";
-import { listMessages, markThreadRead, sendMessage } from "@/lib/messaging/service";
+import { listMessages, markThreadRead, sendMessage, sendMessagePhoto } from "@/lib/messaging/service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -33,7 +33,9 @@ export async function POST(request: Request, { params }: Ctx) {
     async (db) => {
       const parsed = SendBodySchema.safeParse(await readBody(request));
       if (!parsed.success) throw new HandoffError("invalid_message");
-      return sendMessage(db, id, parsed.data.body);
+      return "body" in parsed.data
+        ? sendMessage(db, id, parsed.data.body)
+        : sendMessagePhoto(db, id, parsed.data.photoPath);
     },
     "message send",
   );
