@@ -84,13 +84,13 @@ it("shows paid receipt links and Stripe tax-form information when a payout accou
   };
   render(<AccountView email={null} providers={[]} receipts={manyReceipts} payoutAccount={payoutAccount} />);
 
-  expect(screen.getByRole("link", { name: /^Folding table 1Reference.*$/ })).toHaveAttribute("href", `/bookings/${manyReceipts.items[0]?.id}/receipt`);
+  expect(screen.getByRole("link", { name: "Receipt for Folding table 1, paid Mar 1, 2027" })).toHaveAttribute("href", `/bookings/${manyReceipts.items[0]?.id}/receipt`);
   expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/account?receiptsPage=2");
   expect(screen.getByRole("heading", { name: "Tax forms" })).toBeVisible();
   expect(screen.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
   expect(screen.getByText("Stripe needs more information")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/connect");
+  expect(screen.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/become");
 });
 
 it("does not show tax forms when there is no payout account", () => {

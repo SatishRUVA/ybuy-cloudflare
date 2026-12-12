@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { LocalTime } from "@/components/ui/local-time";
 import { apiCall, ApiError, errorText } from "@/lib/api/call";
 import { updateMyProfile } from "@/lib/api/profile";
 import { useLocation } from "@/lib/location/location-context";
@@ -116,12 +117,16 @@ function ReceiptsSection({ receipts, returnTo }: { receipts: PaidReceiptPage; re
               <li key={receipt.id}>
                 <Link
                   href={`/bookings/${receipt.id}/receipt`}
+                  aria-labelledby={`receipt-label-${receipt.id}`}
                   className="flex min-h-11 flex-col justify-center gap-1 rounded-md border border-border p-3 text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
+                  <span id={`receipt-label-${receipt.id}`} className="sr-only">
+                    Receipt for {receipt.item}, paid <LocalTime iso={receipt.paidAt} variant="date" year />
+                  </span>
                   <span className="text-label-lg">{receipt.item}</span>
                   <span className="text-body-sm text-muted-foreground">
                     Reference {receipt.publicCode ?? receipt.id.slice(0, 8)} · {date(`${receipt.startDate}T00:00:00Z`)}
-                    {" – "}{date(`${receipt.endDate}T00:00:00Z`)} · Paid {date(receipt.paidAt)}
+                    {" – "}{date(`${receipt.endDate}T00:00:00Z`)} · Paid <LocalTime iso={receipt.paidAt} year />
                   </span>
                 </Link>
               </li>
@@ -160,7 +165,7 @@ function TaxFormsSection({ payoutAccount }: { payoutAccount: PayoutAccount }) {
           tone="warning"
           title="Stripe needs more information"
           description={
-            <Link href="/owner/connect" className="inline-flex min-h-11 items-center text-primary hover:underline">
+            <Link href="/owner/become" className="inline-flex min-h-11 items-center text-primary hover:underline">
               Continue payout setup
             </Link>
           }
@@ -196,7 +201,7 @@ function PayoutsSection({ hasPayoutAccount }: { hasPayoutAccount: boolean }) {
           tone="info"
           title="You haven't finished payout setup yet."
           description={
-            <Link href="/owner/connect" className="text-primary hover:underline">
+            <Link href="/owner/become" className="text-primary hover:underline">
               Set up payouts
             </Link>
           }
