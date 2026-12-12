@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, stagger, useAnimate } from "motion/react";
+import { motion, stagger, useAnimate } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useReducedMotionPreference } from "@/lib/ui/motion";
@@ -30,18 +30,15 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   }, [animate, pathname, reducedMotion, scope]);
 
   return (
-    <AnimatePresence initial={false} mode="popLayout">
-      <motion.div
-        ref={scope}
-        key={pathname}
-        initial={reducedMotion ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-        transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
-        className="min-w-0"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      ref={scope}
+      key={pathname}
+      initial={reducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+      className="min-w-0"
+    >
+      {children}
+    </motion.div>
   );
 }
