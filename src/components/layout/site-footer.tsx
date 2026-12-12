@@ -21,7 +21,7 @@ const groups = [
     heading: "Support",
     links: [
       { href: "/help", label: "Help center" },
-      { href: "/help#safety", label: "Safety" },
+      { href: "/safety", label: "Safety" },
       { href: "/help#security", label: "Security" },
     ],
   },

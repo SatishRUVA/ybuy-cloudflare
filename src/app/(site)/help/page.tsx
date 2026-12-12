@@ -28,6 +28,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <header>
         <h1 className="text-headline-lg text-foreground">Help center</h1>
         <p className="text-body-lg text-muted-foreground">Quick answers, and a way to reach us.</p>
+        <Link href="/safety" className="inline-flex min-h-11 items-center text-primary hover:underline">
+          Safety on YBuy
+        </Link>
       </header>
       <nav aria-label="Help topics" className="flex flex-wrap gap-2">
         {FAQ.map((s) => (

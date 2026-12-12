@@ -1,4 +1,4 @@
-import { CreditCard, Lock, ShieldCheck, Star } from "lucide-react";
+import { CreditCard, Lock, MailCheck, ShieldCheck, Star } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -17,15 +17,21 @@ const STEPS = [
   },
 ];
 
+const VISITOR_STEPS = [
+  { title: "Find it nearby", body: "Browse rentals and choose the item and dates you need." },
+  { title: "Book and pay on YBuy", body: "Review your booking and pay by card at checkout." },
+  { title: "Pick up with a PIN", body: "Check the item and use your handoff PIN to confirm pickup." },
+];
+
 /** How renting works: three steps, no numbers that the database owns. */
-export function HowItWorks() {
+export function HowItWorks({ signedOut = false }: { signedOut?: boolean }) {
   return (
     <section aria-labelledby="home-how-heading" className="flex flex-col gap-6">
       <h2 id="home-how-heading" className="text-headline-lg text-foreground">
         How renting works
       </h2>
       <ol className="grid list-none grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
-        {STEPS.map((step, i) => (
+        {(signedOut ? VISITOR_STEPS : STEPS).map((step, i) => (
           <li key={step.title} className="flex flex-col gap-2.5 border-t-2 border-primary pt-4">
             <span className="text-label-lg font-bold text-primary">{i + 1}</span>
             <strong className="text-title-lg text-foreground">{step.title}</strong>
@@ -122,14 +128,20 @@ const TRUST = [
   },
 ];
 
+const VISITOR_TRUST = [
+  { icon: MailCheck, title: "Email verification", body: "Confirm your email when setting up your account." },
+  { icon: CreditCard, title: "Card payments at checkout", body: "Owners receive payouts through Stripe." },
+  { icon: ShieldCheck, title: "Optional damage protection", body: "See protection details in your quote when available." },
+];
+
 /** Why it's safe: four reassurances under the owner band. */
-export function TrustRow() {
+export function TrustRow({ signedOut = false }: { signedOut?: boolean }) {
   return (
     <section
       aria-label="Why it's safe"
-      className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+      className={`grid grid-cols-1 gap-6 sm:grid-cols-2 ${signedOut ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
     >
-      {TRUST.map(({ icon: Icon, title, body }) => (
+      {(signedOut ? VISITOR_TRUST : TRUST).map(({ icon: Icon, title, body }) => (
         <div key={title} className="flex items-start gap-3.5">
           <span className="grid size-11 shrink-0 place-items-center rounded-md bg-selected text-primary">
             <Icon aria-hidden="true" className="size-5" />

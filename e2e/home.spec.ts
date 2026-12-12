@@ -167,3 +167,43 @@ test("home page does not overflow horizontally", async ({ page }) => {
   );
   expect(overflow).toBe(false);
 });
+
+test("signed-out home puts listings first on phones and explains renting", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, "/");
+    const near = section(page, "Near you");
+    await expect(near.getByRole("article").first()).toBeVisible();
+    const hero = section(page, "Someone on your street already owns it.");
+    const nearBox = await near.boundingBox();
+    const heroBox = await hero.boundingBox();
+    expect(nearBox).not.toBeNull();
+    expect(heroBox).not.toBeNull();
+    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
+    for (const text of [
+      "Email verification",
+      "Card payments at checkout",
+      "Optional damage protection",
+      "Find it nearby",
+      "Book and pay on YBuy",
+      "Pick up with a PIN",
+    ]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+});
+
+test("signed-out home reading order matches its responsive layout", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, "/");
+    const near = section(page, "Near you");
+    await expect(near.getByRole("article").first()).toBeVisible();
+    await expect(page.getByText("Email verification", { exact: true })).toBeVisible();
+    const listingFirst = await near.evaluate((node) => {
+      const hero = document.getElementById("home-hero-heading");
+      if (!hero) throw new Error("Home hero not found");
+      return Boolean(node.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(listingFirst).toBe(width === 375);
+  }
+});

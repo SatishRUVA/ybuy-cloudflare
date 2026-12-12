@@ -7,6 +7,7 @@ import { useLocation } from "@/lib/location/location-context";
 import { placeName } from "@/lib/location/places";
 import { useHomeLocation } from "@/lib/queries/use-home";
 import { useSearchOptions } from "@/lib/queries/use-search";
+import { useAuthUser } from "@/lib/queries/use-profile";
 import { storedDistance } from "@/lib/search/distance-storage";
 import type { SearchResponse } from "@/lib/search/service";
 import { CategoryTiles } from "./category-tiles";
@@ -25,6 +26,16 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
     if (saved && place) document.title = `Rentals near ${placeName(place)} · YBuy`;
   }, [saved, place]);
   const options = useSearchOptions();
+  const auth = useAuthUser();
+  const signedOut = auth.isSuccess && !auth.data;
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const update = () => setPhone(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
   // Read after mount: sessionStorage isn't available during SSR, and a different first render
   // would cause a hydration mismatch in the badge.
@@ -42,22 +53,23 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
       ? `Nearby · ${radius}`
       : `Near you · ${radius}`;
 
-  return (
-    <div className="flex flex-col gap-12 pb-16 lg:gap-16">
+  const hero = (
+    <div key="hero">
       <HomeHero
         badge={badge}
         location={location}
         radiusMiles={radiusMiles}
         onRadiusChange={setRadiusMiles}
       />
-      <LocationPrompt open={askOpen} onClose={() => setAskOpen(false)} />
-
-      <PageContainer>
-        <CategoryTiles />
-      </PageContainer>
-
-      <PageContainer className="flex flex-col gap-12">
-
+    </div>
+  );
+  const categories = (
+    <PageContainer key="categories">
+      <CategoryTiles />
+    </PageContainer>
+  );
+  const listings = (
+      <PageContainer key="listings" className="flex flex-col gap-12">
         <ListingSection
           id="near"
           initial={initial?.near}
@@ -85,9 +97,15 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
           emptyText="No live bidding right now"
         />
       </PageContainer>
+  );
+
+  return (
+    <div className="flex flex-col gap-12 pb-16 lg:gap-16">
+      <LocationPrompt open={askOpen} onClose={() => setAskOpen(false)} />
+      {signedOut && phone ? [listings, hero, categories] : [hero, categories, listings]}
 
       <PageContainer>
-        <HowItWorks />
+        <HowItWorks signedOut={signedOut} />
       </PageContainer>
 
       <PageContainer>
@@ -95,7 +113,7 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
       </PageContainer>
 
       <PageContainer>
-        <TrustRow />
+        <TrustRow signedOut={signedOut} />
       </PageContainer>
     </div>
   );
