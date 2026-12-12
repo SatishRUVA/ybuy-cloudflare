@@ -192,6 +192,12 @@ config). Delivery and the refundable hold are unchanged.
   rows (`extension_rental`, `extension_service_fee`), one Stripe charge with an idempotency key per
   extension. Receipts show "Extension (+N days)" as its own line and never re-add the original rental.
   The owner keeps the full extension rental, as with any booking.
+- **Return window:** the Extend dialog asks for a return window on the new date (pickup hours or delivery
+  return slots, same rules as booking). It preselects the same time as the original return when that window
+  is free; otherwise nothing is preselected. The new window is reserved in the extend RPC under the same
+  lock as availability. The original window is released only when the extension is confirmed (payment
+  webhook, $0/waived confirmation, or owner approval); if the extension is declined, expires or the payment
+  fails, the new window is released and the original stays.
 - **Small or zero totals:** if the extension total (rental + service fee) is $0, it is confirmed
   server-side at once (availability and owner approval still apply) with no Stripe call. If it is above $0
   but below the Stripe minimum (`stripe_min_charge_cents` in config, 50 for USD), YBuy waives it: the

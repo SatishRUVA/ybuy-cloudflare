@@ -51,3 +51,23 @@ pale tints. Use base colours for icons, borders and fills only.
 - Accessibility floor: 44px touch targets on phones, visible focus, 4.5:1 text, no horizontal scroll at 375px, tables become cards on phones.
 - Compliance items (terms checkbox, legal footer, data export, cookie consent, review policy, DMCA) are NOT in this phase; they're tracked in `docs/launch-checklist.md` §5a.
 - Run only the tests you touch, then `pnpm q:types` and `pnpm q:lint` once.
+
+
+## Remaining sessions (planned Dec 11, 2026)
+
+Done: 14a, 14a-fix, 14b, 14c, 14d, 14e, 14f-1. One Copilot chat per row, strongest model, fresh chat each time.
+Each chat: read CLAUDE.md + the previous review doc only; if the tree has passing uncommitted work, commit it
+first; one commit at the end; never end with passing work uncommitted; write docs/phase-<id>-review.md with the
+docs/ui-motion-rules.md checklist ticked.
+
+| # | Session | Scope (only this) | Done when |
+|---|---|---|---|
+| 1 | 14f-2a Hold the days | `booking_extensions` table + RLS; pending extensions count toward stock and return-slot capacity; RPCs request / confirm / release; expiry from config | DB tests: overlap refused, slot taken refused, confirm frees original window, release keeps it, double confirm idempotent |
+| 2 | 14f-2b Dialog + approval | Quote API, Extend dialog (return window preselect, price lines, What happens), request API, owner Approve/Decline + notification, $0/waived confirm | Unit tests + e2e instant $0/waived extend and owner decline |
+| 3 | 14f-2c Payments | Stripe charge (idempotency = extension id), webhook confirm, failure/expiry release, ledger rows (extension_rental, extension_service_fee, extension_waiver), owner payout share | DB + webhook tests; e2e paid extend (Stripe mock) |
+| 4 | 14f-3 Pickup checklist | At-pickup card before the PIN (check item, condition photos via photo-field, give PIN); Running late 375px/keyboard/reduced-motion/contrast fixes | e2e checklist → PIN; review checklist ticked |
+| 5 | 14g-1 Receipt | `/bookings/[id]/receipt` from money_ledger (all lines incl. extensions, waivers, refunds, card last 4, public code), print styles | Unit tests for line building incl. extension/waiver; e2e print view |
+| 6 | 14g-2 Account money | Account → Receipts list, Tax forms (Connect tax-info status + link; no thresholds/advice) | Unit + e2e |
+| 7 | 14h + home | `/safety` page (content in src/lib/help), links from Help/footer; signed-out home polish (listings first on phones, 3 truthful trust points, How renting works) | e2e safety + home at 375px |
+| 8 | 14i-1 Motion + UI sweep | Fix 14b conflicts with docs/ui-motion-rules.md (no stagger on re-render, nothing > 500 ms, toast stack, success check, button states); 375px sweep of all customer screens | Rules checklist ticked for every screen; types + lint |
+| 9 | 14i-2 Wrap-up | Missing e2e (happy paths 14c–14h, refusals for blocked users), docs/launch-checklist §6 test script, docs/api-gaps rows, Phase 14 summary + Phase 15 follow-ups | `pnpm q:types`, `pnpm q:lint`; then the owner runs `pnpm check` + `pnpm check:e2e`, pushes, opens the PR |

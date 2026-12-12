@@ -111,6 +111,52 @@ it("classifies zero, waived, and chargeable extension totals without changing th
   expect(await amounts(40, 10)).toMatchObject({ chargeCents: 50, waivedCents: 0, ownerShareCents: 40 });
 });
 
+it("locks an extension only for its renter while the booking is open and dates fit", async () => {
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    expect(await t.one<boolean>(
+      "select has_function_privilege($1, 'public.lock_rental_extension(uuid,date)', 'execute') as r", [role],
+    )).toBe(false);
+  }
+  const id = await book(t);
+  const check = () => t.one<string>(
+    "select (public.lock_rental_extension($1, $2::date)).id as r", [id, isoDate(6)],
+  );
+  const claims = async (id: string) => {
+    await t.as("superuser");
+    await t.db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: id })]);
+  };
+  await claims(RENTER);
+  await expect(check()).rejects.toThrow(/not_allowed/);
+  await confirm(t, id);
+  await claims(OWNER);
+  await expect(check()).rejects.toThrow(/booking_not_found/);
+  await claims(RENTER);
+  expect(await check()).toBe(id);
+  await t.fails(
+    "select public.lock_rental_extension($1, $2::date)", /invalid_dates/, [id, isoDate(500)],
+  );
+  await t.db.query("update public.listings set opens_on = $2::date, closes_on = $3::date where id = $1",
+    [LISTING, isoDate(1), isoDate(4)]);
+  await expect(check()).rejects.toThrow(/outside_window/);
+});
+
+it("refuses extension dates blocked or reserved by another booking", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  await t.db.query("update public.listing_pricing set quantity = 1 where listing_id = $1", [LISTING]);
+  const next = await book(t, { start: 5, end: 7, renter: OTHER });
+  await confirm(t, next);
+  await t.as("superuser");
+  await t.db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: RENTER })]);
+  await t.fails("select public.lock_rental_extension($1, $2::date)", /dates_unavailable/, [id, isoDate(7)]);
+  await t.db.query("update public.bookings set status = 'cancelled' where id = $1", [next]);
+  await t.db.query(
+    "insert into public.listing_availability (listing_id, starts_on, ends_on, kind) values ($1, $2::date, $2::date, 'blocked')",
+    [LISTING, isoDate(5)],
+  );
+  await t.fails("select public.lock_rental_extension($1, $2::date)", /dates_unavailable/, [id, isoDate(7)]);
+});
+
 it("keeps the first auction close price for later offers", async () => {
   const auction = await t.one<string>(
     `insert into public.auctions (listing_id, owner_id, start_date, end_date, quantity, starting_price_cents,
