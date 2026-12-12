@@ -9,7 +9,7 @@ import { Spinner } from "./spinner";
  * sm 44px (minimum tap target), md 48px, lg 52px (primary / sticky CTA).
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 select-none active:scale-[0.98] motion-reduce:active:scale-100 relative disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0",
+  "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 select-none active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary relative disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

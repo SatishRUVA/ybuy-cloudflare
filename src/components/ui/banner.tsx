@@ -3,6 +3,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { SuccessCheck } from "./success-check";
 
 const bannerVariants = cva("flex gap-3 text-body-md", {
   variants: {
@@ -62,7 +63,11 @@ export function Banner({
       role={t === "error" ? "alert" : "status"}
       className={cn(bannerVariants({ tone, layout }), className)}
     >
-      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 sm:mt-0" />
+      {t === "success" && !icon ? (
+        <SuccessCheck className="mt-0.5 size-5 shrink-0 sm:mt-0" />
+      ) : (
+        <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 sm:mt-0" />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-title-md">

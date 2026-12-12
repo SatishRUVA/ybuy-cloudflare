@@ -32,7 +32,16 @@ beforeEach(() => {
   mocks.cancel.mockReset().mockResolvedValue(undefined);
   mocks.publish.mockReset();
   mocks.receipt.mockReset().mockResolvedValue(granted).mockResolvedValueOnce(before);
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal("matchMedia", vi.fn((media: string): MediaQueryList => ({
+    matches: false,
+    media,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  })));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 

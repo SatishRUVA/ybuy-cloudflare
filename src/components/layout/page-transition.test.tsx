@@ -3,7 +3,10 @@ import { PageTransition } from "./page-transition";
 
 const route = vi.hoisted(() => ({ pathname: "/search" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
-vi.mock("@/lib/ui/motion", () => ({ useReducedMotionPreference: () => false }));
+vi.mock("@/lib/ui/motion", () => ({
+  soft: { type: "spring", stiffness: 220, damping: 24 },
+  useReducedMotionPreference: () => false,
+}));
 
 it("renders only the incoming page during a route change", () => {
   const { rerender } = render(<PageTransition><div>Search page</div></PageTransition>);

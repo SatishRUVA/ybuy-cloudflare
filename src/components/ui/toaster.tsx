@@ -1,11 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { useCallback, useEffect, useRef } from "react";
+import { CircleAlert, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Toaster as Sonner, toast, useSonner, type Action, type ToastT } from "sonner";
 import { snappy, useReducedMotionPreference } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils/cn";
+import { SuccessCheck } from "./success-check";
 
 function isAction(value: ToastT["action"] | ToastT["cancel"]): value is Action {
   return Boolean(value && typeof value === "object" && "label" in value && "onClick" in value);
@@ -16,12 +18,43 @@ function renderToastValue(value: ToastT["title"] | ToastT["description"]) {
 }
 
 function MotionToast({ item, reducedMotion }: { item: ToastT; reducedMotion: boolean }) {
+  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startedAt = useRef(0);
+  const remaining = useRef(0);
+  const hover = useRef(false);
+  const focused = useRef(false);
+  const dismiss = useCallback(() => toast.dismiss(item.id), [item.id]);
+  const schedule = useCallback((duration: number) => {
+    startedAt.current = Date.now();
+    timeout.current = setTimeout(dismiss, duration);
+  }, [dismiss]);
+  const pause = useCallback(() => {
+    if (timeout.current === null) return;
+    clearTimeout(timeout.current);
+    timeout.current = null;
+    remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt.current));
+  }, []);
+  const resume = useCallback(() => {
+    if (timeout.current !== null || remaining.current <= 0) return;
+    schedule(remaining.current);
+  }, [schedule]);
+  useEffect(() => {
+    const duration = item.duration ?? 4_000;
+    if (item.type === "loading" || !Number.isFinite(duration)) return;
+    remaining.current = duration;
+    schedule(duration);
+    return () => {
+      if (timeout.current !== null) clearTimeout(timeout.current);
+      timeout.current = null;
+    };
+  }, [item.duration, item.type, schedule]);
+
   const title = renderToastValue(item.title);
   const description = renderToastValue(item.description);
   const icon =
     item.icon ??
     (item.type === "success" ? (
-      <CircleCheck className="size-5" />
+      <SuccessCheck className="size-5" />
     ) : item.type === "warning" ? (
       <TriangleAlert className="size-5" />
     ) : item.type === "error" ? (
@@ -42,6 +75,23 @@ function MotionToast({ item, reducedMotion }: { item: ToastT; reducedMotion: boo
       aria-atomic="true"
       data-testid={item.testId}
       style={item.style}
+      onMouseEnter={() => {
+        hover.current = true;
+        pause();
+      }}
+      onMouseLeave={() => {
+        hover.current = false;
+        if (!focused.current) resume();
+      }}
+      onFocusCapture={() => {
+        focused.current = true;
+        pause();
+      }}
+      onBlurCapture={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        focused.current = false;
+        if (!hover.current) resume();
+      }}
       className={cn(
         "flex w-full items-center gap-3 rounded-lg bg-foreground px-4 py-3 text-white shadow-raised",
         item.className,
@@ -160,10 +210,12 @@ export function Toaster() {
       <Sonner
         className={staffRoute ? undefined : "hidden"}
         position="bottom-right"
+        duration={staffRoute ? 4_000 : Number.POSITIVE_INFINITY}
+        visibleToasts={3}
         offset={{ bottom: 88, right: 16 }}
         mobileOffset={{ bottom: 88 }}
         icons={{
-          success: <CircleCheck aria-hidden="true" className="size-5" />,
+          success: <SuccessCheck className="size-5" />,
           warning: <TriangleAlert aria-hidden="true" className="size-5" />,
           error: <CircleAlert aria-hidden="true" className="size-5" />,
           info: <Info aria-hidden="true" className="size-5" />,
