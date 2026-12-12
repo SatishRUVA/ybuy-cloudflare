@@ -71,3 +71,15 @@ docs/ui-motion-rules.md checklist ticked.
 | 7 | 14h + home | `/safety` page (content in src/lib/help), links from Help/footer; signed-out home polish (listings first on phones, 3 truthful trust points, How renting works) | e2e safety + home at 375px |
 | 8 | 14i-1 Motion + UI sweep | Fix 14b conflicts with docs/ui-motion-rules.md (no stagger on re-render, nothing > 500 ms, toast stack, success check, button states); 375px sweep of all customer screens | Rules checklist ticked for every screen; types + lint |
 | 9 | 14i-2 Wrap-up | Missing e2e (happy paths 14c–14h, refusals for blocked users), docs/launch-checklist §6 test script, docs/api-gaps rows, Phase 14 summary + Phase 15 follow-ups | `pnpm q:types`, `pnpm q:lint`; then the owner runs `pnpm check` + `pnpm check:e2e`, pushes, opens the PR |
+
+### Notes from the 14f-2a audit (apply in sessions 2 and 3)
+- Session 2: add money columns to `booking_extensions` (rental, service fee, total, charge class, idempotency key) in a
+  new migration. Request-mode holds must last the owner approval window from config, not `extension_hold_minutes`
+  (60 min). Owner Decline = `release_booking_extension`. Add a DB test that the functions 14f-2a patched at runtime
+  (`listing_units_available`, `listing_unavailable_days`, `get_delivery_slots`, `create_booking_unchecked`,
+  `respond_reschedule`, `bookings_before_write`) still contain `booking_reserved_last_day` / `delivery_slot_used`, so a
+  later migration can't silently drop the extension holds.
+- Session 3: the Stripe payment must finish before the hold expires: Checkout/PaymentIntent lifetime shorter than
+  `expires_at`, and the renter can't start paying with less than a safe margin left. If a payment succeeds but
+  `confirm_booking_extension` refuses (expired, released by the owner, booking changed), refund it automatically with an
+  idempotency key and tell the renter. Owners can't release a hold while its payment is in progress.
