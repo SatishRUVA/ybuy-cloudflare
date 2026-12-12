@@ -196,6 +196,42 @@ Use live mode with two real accounts (A owns, B rents) and small amounts. Tick e
 17. Mobile: run steps 3-4 on a phone (iOS Safari and Android Chrome).
 18. Lighthouse on the homepage and a listing (mobile): compare with api-gaps `perf` and `bundle`.
 
+### Phase 14: dev site with Stripe test mode
+
+Use the deployed dev site and Stripe **test mode**, not live keys or real cards. Use separate owner A
+and renter B, test listings with open return windows, and Stripe test cards. Check that the dev Stripe
+webhook is enabled. Keep the booking references for checking receipts and refunds.
+
+1. **Instant extension:** B starts an active rental on an instant-book listing, chooses Extend rental,
+   a later date and an available return window, then confirms a zero or waived quote. **See:** the quote
+   and any waiver before confirming; the booking shows the new return date and window afterwards.
+2. **Paid extension:** B requests a chargeable extension and pays at test Checkout; for a request-mode
+   listing, have A approve it before B pays. Return to the booking without reloading. **See:** the
+   request waits for approval where applicable, then "Confirming payment..." until the webhook processes
+   payment; the return date updates on its own. Closing Checkout without paying must not extend it.
+3. **Extension refund:** In a controlled dev test, delay delivery of a paid extension webhook until
+   its reservation expires, then deliver the signed test event. **See:** the original return date
+   remains, a full refund is recorded in test Stripe and on the receipt, and B is notified. Do not
+   use a live event or issue a manual Dashboard refund as a substitute for this automatic-refund test.
+4. **Receipts:** As B, open the booking receipt and Account → Receipts, including the refunded booking;
+   print or save a receipt as PDF. **See:** booking and confirmed extension amounts, any refund, card
+   last four, and total; refunded paid bookings remain listed and the print view omits navigation.
+5. **Tax forms:** As A with a test Connect payout account, open Account → Tax forms; if Stripe requires
+   information, follow the setup link. **See:** the Stripe-issued-forms explanation and dashboard
+   button, plus the outstanding-requirements prompt when applicable. Without a payout account the card
+   is absent.
+6. **Pickup checklist:** At pickup, as B open the booking and arrive. **See:** no PIN until B checks
+   that the item works and matches A's condition photos; after both checks, show the PIN. Complete pickup,
+   then accept or flag the condition and add photos there if needed.
+7. **Safety:** Open Safety from Help and the footer. **See:** meeting and pickup guidance, emergency
+   advice to call 911 first, protection information, reporting and the Blocked people link.
+8. **Report and block:** As B report A or a message, then block A; try a new message, booking and request
+   reply from the blocked pair. **See:** a report confirmation, refused new interactions, readable
+   existing messages, and A in Account → Blocked people; unblock and confirm A disappears from that list.
+   Existing bookings continue through Support.
+9. **Signed-out phone home:** Sign out and open the home page at phone width. **See:** listings before
+   the hero, truthful trust information and the three renting steps, without horizontal scrolling.
+
 ## 7. Open external reviews (not code)
 
 | Review | Who | Why it blocks launch |

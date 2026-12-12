@@ -62,16 +62,19 @@ docs/ui-motion-rules.md checklist ticked.
 
 | # | Session | Scope (only this) | Done when |
 |---|---|---|---|
-| 1 | 14f-2a Hold the days | `booking_extensions` table + RLS; pending extensions count toward stock and return-slot capacity; RPCs request / confirm / release; expiry from config | DB tests: overlap refused, slot taken refused, confirm frees original window, release keeps it, double confirm idempotent |
-| 2 | 14f-2b Dialog + approval | Quote API, Extend dialog (return window preselect, price lines, What happens), request API, owner Approve/Decline + notification, $0/waived confirm | Unit tests + e2e instant $0/waived extend and owner decline |
-| 3a | 14f-2c-a Payments DB | docs/phase-14f-2c-spec.md "Session 3a" only | The 3a DB test list in the spec |
-| 3b | 14f-2c-b Payments app | docs/phase-14f-2c-spec.md "Session 3b" only | 3b tests + e2e paid extend (Stripe mock) |
-| 4 | 14f-3 Pickup checklist | At-pickup card before the PIN (decisions §5); chat-photo EXIF fix (A1); api-gaps booking-late (A2); Running late checks (A3) | e2e checklist → PIN; review checklist ticked |
-| 5 | 14g-1 Receipt | `/bookings/[id]/receipt` from money_ledger (all lines incl. extensions, waivers, refunds, card last 4, public code), print styles | Unit tests for line building incl. extension/waiver; e2e print view |
-| 6 | 14g-2 Account money | Account → Receipts list, Tax forms (Connect tax-info status + link; no thresholds/advice) | Unit + e2e |
-| 7 | 14h + home | `/safety` page (content in src/lib/help), links from Help/footer; signed-out home polish (listings first on phones, 3 truthful trust points, How renting works) | e2e safety + home at 375px |
-| 8 | 14i-1 Motion + UI sweep | Fix 14b conflicts with docs/ui-motion-rules.md (no stagger on re-render, nothing > 500 ms, toast stack, success check, button states); 375px sweep of all customer screens | Rules checklist ticked for every screen; types + lint |
-| 9 | 14i-2 Wrap-up | Missing e2e (happy paths 14c–14h, refusals for blocked users), docs/launch-checklist §6 test script, docs/api-gaps rows, Phase 14 summary + Phase 15 follow-ups | `pnpm q:types`, `pnpm q:lint`; then the owner runs `pnpm check` + `pnpm check:e2e`, pushes, opens the PR |
+| 1 (done) | 14f-2a Hold the days | `booking_extensions` table + RLS; pending extensions count toward stock and return-slot capacity; RPCs request / confirm / release; expiry from config | DB tests: overlap refused, slot taken refused, confirm frees original window, release keeps it, double confirm idempotent |
+| 2 (done) | 14f-2b Dialog + approval | Quote API, Extend dialog (return window preselect, price lines, What happens), request API, owner Approve/Decline + notification, $0/waived confirm | Unit tests + e2e instant $0/waived extend and owner decline |
+| 3a (done) | 14f-2c-a Payments DB | docs/phase-14f-2c-spec.md "Session 3a" only | The 3a DB test list in the spec |
+| 3b (done) | 14f-2c-b Payments app | docs/phase-14f-2c-spec.md "Session 3b" only | 3b tests + e2e paid extend (Stripe mock) |
+| 4 (done) | 14f-3 Pickup checklist | At-pickup card before the PIN (decisions §5); chat-photo EXIF fix (A1); api-gaps booking-late (A2); Running late checks (A3) | e2e checklist → PIN; review checklist ticked |
+| 5 (done) | 14g-1 Receipt | `/bookings/[id]/receipt` from money_ledger (all lines incl. extensions, waivers, refunds, card last 4, public code), print styles | Unit tests for line building incl. extension/waiver; e2e print view |
+| 6 (done) | 14g-2 Account money | Account → Receipts list, Tax forms (Connect tax-info status + link; no thresholds/advice) | Unit + e2e |
+| 7 (done) | 14h + home | `/safety` page (content in src/lib/help), links from Help/footer; signed-out home polish (listings first on phones, 3 truthful trust points, How renting works) | e2e safety + home at 375px |
+| 8 (done) | 14i-1 Motion + UI sweep | Fix 14b conflicts with docs/ui-motion-rules.md (no stagger on re-render, nothing > 500 ms, toast stack, success check, button states); 375px sweep of all customer screens | Rules checklist ticked for every screen; types + lint |
+| 9 (done) | 14i-2 Wrap-up | Missing e2e (happy paths 14c–14h, refusals for blocked users), docs/launch-checklist §6 test script, docs/api-gaps rows, Phase 14 summary + Phase 15 follow-ups | `pnpm q:types`, `pnpm q:lint`; then the owner runs `pnpm check` + `pnpm check:e2e`, pushes, opens the PR |
+
+**Status:** Sessions 1–8, 9a and 9b are done. Session 9b completes the payment-return refresh and wrap-up
+documentation; owner validation and merge steps remain in the decisions document §6.
 
 ### Notes from the 14f-2a audit (apply in sessions 2 and 3)
 - Session 2: add money columns to `booking_extensions` (rental, service fee, total, charge class, idempotency key) in a
@@ -109,5 +112,5 @@ docs/ui-motion-rules.md checklist ticked.
 - R0/R1 done: extension migrations consolidated into `20270108150300_rental_extensions.sql` (proven identical) plus
   `20270108150400_rental_payment_fixes.sql` (refund filter, extension clawback, failed-payout clawback cancel); the
   security test fix (H1). Full unit suite green.
-- Next: R2 (E1–E3), then session 3b (payments app; its database part and the two 14f-2c-a audit fixes are already
-  done), then sessions 4–9. **Every session now ends with the full unit suite (`pnpm q:unit`), not only touched files.**
+- R2, session 3b and sessions 4–9 are done. **Every session now ends with the full unit suite
+  (`pnpm q:unit`), not only touched files.**
