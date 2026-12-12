@@ -7,6 +7,32 @@ beforeAll(async () => { snapshot = await buildSnapshot(); });
 beforeEach(async () => { t = await openDb(snapshot); });
 afterEach(async () => { await t.db.close(); });
 
+async function asReservationOwner() {
+  await t.as("superuser");
+  await t.db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ role: "authenticated", sub: RENTER })]);
+}
+
+async function priceReservationAsFree(id: string) {
+  await t.as("superuser");
+  await t.db.query(`update public.booking_extensions
+    set rental_cents = 0, service_fee_cents = 0, total_cents = 0, charge_class = 'zero',
+        idempotency_key = 'test:' || id, approval_required = false where id = $1`, [id]);
+}
+
+it("keeps extension holds in every patched stock, capacity, and booking guard function", async () => {
+  const expected: Array<[string, string]> = [
+    ["public.listing_units_available(uuid,date,date)", "booking_reserved_last_day"],
+    ["public.listing_unavailable_days(uuid,integer,date,date)", "booking_reserved_last_day"],
+    ["public.get_delivery_slots(uuid,date,date)", "delivery_slot_used"],
+    ["public.create_booking_unchecked(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,public.delivery_type,text,text,text,uuid,uuid,timestamptz,timestamptz)", "delivery_slot_used"],
+    ["public.respond_reschedule(uuid,boolean)", "delivery_slot_used"],
+    ["public.bookings_before_write()", "booking_extensions"],
+  ];
+  for (const [signature, reference] of expected) {
+    expect(await t.one<string>("select pg_get_functiondef($1::regprocedure) as r", [signature])).toContain(reference);
+  }
+});
+
 it("only exposes price-checked booking creation to the service role", async () => {
   const signature = "(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,public.delivery_type,text,text,text,uuid,uuid,timestamptz,timestamptz)";
   for (const role of ["anon", "authenticated", "service_role"]) {
@@ -162,7 +188,7 @@ it("holds extension stock once, refuses overlapping bookings, and releases expir
   await confirm(t, id);
   await t.db.query("update public.listing_pricing set quantity = 1 where listing_id = $1", [LISTING]);
   await t.db.query("update public.platform_config set extension_hold_minutes = 2");
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   const request = () => t.one<{ id: string }>(
     "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
     [id, isoDate(7), slot(7, 9)],
@@ -187,7 +213,7 @@ it("holds extension stock once, refuses overlapping bookings, and releases expir
     "select public.listing_units_available($1, $2::date, $3::date) as r", [LISTING, isoDate(5), isoDate(6)],
   )).toBe(1);
   expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(7, 9)])).toBe(0);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   expect((await request()).id).not.toBe(first.id);
 });
 
@@ -196,13 +222,14 @@ it("refuses a taken pickup window and preserves both windows until confirmation"
   await confirm(t, id);
   const other = await book(t, { start: 6, end: 8, renter: OTHER });
   await confirm(t, other);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   await t.fails("select public.request_booking_extension($1, $2::date, $3::timestamptz)",
     /pickup_slot_full/, [id, isoDate(6), slot(6, 9)]);
   const extension = await t.one<{ id: string }>(
     "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
     [id, isoDate(6), slot(6, 11)],
   );
+  await priceReservationAsFree(extension.id);
   await t.as("superuser");
   expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(5, 10)])).toBe(1);
   expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(6, 11)])).toBe(1);
@@ -229,7 +256,7 @@ it("refuses a taken pickup window and preserves both windows until confirmation"
 it("releases a pending window without changing the original and prevents other users releasing it", async () => {
   const id = await book(t);
   await confirm(t, id);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   const extension = await t.one<{ id: string }>(
     "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
     [id, isoDate(6), slot(6, 9)],
@@ -245,7 +272,7 @@ it("releases a pending window without changing the original and prevents other u
   expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(5));
   await t.as("service_role");
   await t.fails("select public.confirm_booking_extension($1)", /extension_closed/, [extension.id]);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   const second = await t.one<{ id: string }>(
     "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
     [id, isoDate(6), slot(6, 9)],
@@ -273,15 +300,16 @@ it("counts pending return delivery windows in capacity and releases the old slot
   await t.db.query("delete from public.pickup_slot_reservations where booking_id = $1 and leg = 'return'", [id]);
   await t.db.query("insert into public.delivery_slot_reservations (booking_id, slot_id, leg) values ($1, $2, 'return_pickup'), ($3, $4, 'return_pickup')",
     [id, slots.old, other, slots.next]);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   await t.fails("select public.request_booking_extension($1, $2::date, null, $3)",
     /slot_full/, [id, isoDate(6), slots.next]);
   await t.as("superuser");
   await t.db.query("delete from public.delivery_slot_reservations where booking_id = $1", [other]);
-  await t.as("authenticated", RENTER);
+  await asReservationOwner();
   const extension = await t.one<{ id: string }>(
     "select public.request_booking_extension($1, $2::date, null, $3) as r", [id, isoDate(6), slots.next],
   );
+  await priceReservationAsFree(extension.id);
   await t.as("superuser");
   expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.next])).toBe(1);
   const options = await t.one<Array<{ id: string; full: boolean }>>(
@@ -293,6 +321,137 @@ it("counts pending return delivery windows in capacity and releases the old slot
   await t.as("superuser");
   expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.old])).toBe(0);
   expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.next])).toBe(1);
+});
+
+it("confirms waived instant extensions from snapshot prices and records the owner's share", async () => {
+  await t.db.query("update public.platform_config set service_fee_min_cents = 0");
+  await t.db.query("update public.listing_pricing set daily_rate_cents = 1 where listing_id = $1", [LISTING]);
+  const id = await book(t, { amounts: { rentalCents: 2, totalCents: 279 } });
+  await confirm(t, id);
+  await t.db.query("update public.listing_pricing set daily_rate_cents = 900 where listing_id = $1", [LISTING]);
+  await t.as("authenticated", RENTER);
+  const quote = await t.one<{ rentalCents: number; totalCents: number; chargeClass: string; approvalRequired: boolean }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(6)],
+  );
+  expect(quote).toMatchObject({ rentalCents: 1, totalCents: 1, chargeClass: "waived", approvalRequired: false });
+  const request = await t.one<{ id: string; status: string }>(
+    "select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, $4) as r",
+    [id, isoDate(6), slot(6, 9), quote.totalCents],
+  );
+  expect(request.status).toBe("confirmed");
+  await t.as("superuser");
+  expect(await t.one<number>(
+    "select count(*)::integer as r from public.money_ledger where booking_id = $1 and kind like 'extension_%'", [id],
+  )).toBe(3);
+  expect(await t.one<number>(
+    "select public.booking_owner_net_cents(b) as r from public.bookings b where b.id = $1", [id],
+  )).toBe(3);
+  expect(await t.one<{ ok: boolean }>("select public.booking_money_check($1) as r", [id])).toMatchObject({ ok: true });
+  await t.as("authenticated", RENTER);
+  const next = await t.one<{ rentalCents: number }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(7)],
+  );
+  expect(next.rentalCents).toBe(1);
+  await t.as("superuser");
+  await t.db.exec("set session_replication_role = replica");
+  await t.db.query("update public.bookings set status = 'owner_review', review_ends_at = now() - interval '1 hour' where id = $1", [id]);
+  await t.db.exec("set session_replication_role = origin");
+  await t.db.query("update public.bookings set status = 'completed' where id = $1", [id]);
+  expect(await t.one<{ gross_cents: number; source_charge_id: string | null }>(
+    "select to_jsonb(o) as r from public.owner_transfers o where booking_id = $1 and kind = 'rental_share'", [id],
+  )).toMatchObject({ gross_cents: 3, source_charge_id: null });
+  expect(await t.one<{ ok: boolean }>("select public.booking_money_check($1) as r", [id])).toMatchObject({ ok: true });
+});
+
+it("confirms an instant zero-cost extension after re-tiering the original snapshot", async () => {
+  await t.db.query(
+    "update public.listing_pricing set weekly_discount_bps = 5000, monthly_discount_bps = 5000 where listing_id = $1",
+    [LISTING],
+  );
+  const id = await book(t, { end: 9, amounts: { rentalCents: 3000, totalCents: 3277 } });
+  await confirm(t, id);
+  await t.db.query("update public.listing_pricing set weekly_discount_bps = 0, monthly_discount_bps = 0 where listing_id = $1", [LISTING]);
+  await t.as("authenticated", RENTER);
+  const quote = await t.one<{ chargeClass: string; totalCents: number }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(10)],
+  );
+  expect(quote).toMatchObject({ chargeClass: "zero", totalCents: 0 });
+  expect(await t.one<{ status: string }>(
+    "select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, 0) as r",
+    [id, isoDate(10), slot(10, 10)],
+  )).toMatchObject({ status: "confirmed" });
+});
+
+it("does not reserve or confirm a paid extension before payment is available", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  await t.as("authenticated", RENTER);
+  const quote = await t.one<{ totalCents: number; chargeClass: string }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(6)],
+  );
+  expect(quote.chargeClass).toBe("charge");
+  await t.fails("select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, $4)",
+    /extension_payment_unavailable/, [id, isoDate(6), slot(6, 9), quote.totalCents]);
+  await t.fails("select public.request_booking_extension($1, $2::date, $3::timestamptz)",
+    /permission denied/, [id, isoDate(6), slot(6, 9)]);
+  expect(await t.one<number>("select count(*)::integer as r from public.booking_extensions")).toBe(0);
+});
+
+it("uses the configured minimum service fee for a positive extension", async () => {
+  await t.db.query("update public.listing_pricing set daily_rate_cents = 1 where listing_id = $1", [LISTING]);
+  const id = await book(t, { amounts: { rentalCents: 2, totalCents: 279 } });
+  await confirm(t, id);
+  await t.as("authenticated", RENTER);
+  expect(await t.one<{ rentalCents: number; serviceFeeCents: number; chargeClass: string }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(6)],
+  )).toMatchObject({ rentalCents: 1, serviceFeeCents: 150, chargeClass: "charge" });
+});
+
+it("holds request-mode extensions for the configured approval period and lets only the owner decide", async () => {
+  await t.db.query("update public.listings set booking_mode = 'request' where id = $1", [LISTING]);
+  await t.db.query("update public.listing_pricing set daily_rate_cents = 1 where listing_id = $1", [LISTING]);
+  await t.db.query("update public.platform_config set extension_hold_minutes = 2, booking_request_hours = 4, service_fee_min_cents = 0");
+  const id = await book(t, { amounts: { rentalCents: 2, totalCents: 279 } });
+  await confirm(t, id);
+  await t.as("authenticated", RENTER);
+  const quote = await t.one<{ totalCents: number; approvalRequired: boolean }>(
+    "select public.quote_booking_extension($1, $2::date) as r", [id, isoDate(6)],
+  );
+  expect(quote.approvalRequired).toBe(true);
+  const extension = await t.one<{ id: string; status: string }>(
+    "select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, $4) as r",
+    [id, isoDate(6), slot(6, 9), quote.totalCents],
+  );
+  expect(extension.status).toBe("pending");
+  await t.fails("select public.respond_booking_extension($1, $2, true)", /extension_not_found/, [id, extension.id]);
+  await t.as("service_role");
+  await t.fails("select public.confirm_booking_extension($1)", /extension_approval_required/, [extension.id]);
+  await t.as("superuser");
+  expect(await t.one<boolean>(
+    "select expires_at between now() + interval '3 hours 59 minutes' and now() + interval '4 hours' as r from public.booking_extensions where id = $1",
+    [extension.id],
+  )).toBe(true);
+  expect(await t.one<number>(
+    "select count(*)::integer as r from public.notifications where user_id = $1 and payload->>'event' = 'extension_requested'",
+    [OWNER],
+  )).toBe(1);
+  await t.as("authenticated", OWNER);
+  expect(await t.one<{ status: string }>("select public.respond_booking_extension($1, $2, false) as r", [id, extension.id]))
+    .toMatchObject({ status: "released" });
+  await t.as("superuser");
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(5));
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(5, 10)])).toBe(1);
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(6, 9)])).toBe(0);
+  await t.as("authenticated", RENTER);
+  const next = await t.one<{ id: string }>(
+    "select public.submit_booking_extension($1, $2::date, $3::timestamptz, null, $4) as r",
+    [id, isoDate(6), slot(6, 9), quote.totalCents],
+  );
+  await t.as("authenticated", OWNER);
+  expect(await t.one<{ status: string }>("select public.respond_booking_extension($1, $2, true) as r", [id, next.id]))
+    .toMatchObject({ status: "confirmed" });
+  await t.as("superuser");
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(6));
 });
 
 it("keeps the first auction close price for later offers", async () => {

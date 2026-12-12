@@ -102,6 +102,75 @@ test.beforeEach(async ({ request }) => {
   await resetMock(request);
 });
 
+for (const kind of ["zero", "waived"] as const) {
+  test(`confirms an instant ${kind} extension`, async ({ page, request }) => {
+    const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+    await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+    await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+    await request.post(`${MOCK}/__mock/extension`, { data: {
+      bookingId: BOOKING,
+      quote: {
+        extraDays: 1, rentalCents: kind === "waived" ? 25 : 0, serviceFeeCents: 0,
+        totalCents: kind === "waived" ? 25 : 0, chargeCents: 0, waivedCents: kind === "waived" ? 25 : 0,
+        chargeClass: kind, approvalRequired: false, timezone: "UTC",
+        windows: [
+          { start: "2099-03-13T10:00:00Z", end: "2099-03-13T11:00:00Z", deliverySlotId: null,
+            full: kind === "zero", sameTime: true },
+          { start: "2099-03-13T11:00:00Z", end: "2099-03-13T12:00:00Z", deliverySlotId: null,
+            full: false, sameTime: false },
+        ],
+      },
+    } });
+    await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+    await page.getByRole("button", { name: "Extend rental" }).click();
+    const dialog = page.getByRole("dialog", { name: "Extend your rental" });
+    await dialog.getByLabel("New return date").fill("2099-03-13");
+    const original = dialog.getByRole("radio", { name: /10am/ });
+    if (kind === "zero") {
+      await expect(original).toBeDisabled();
+      await expect(dialog.getByRole("button", { name: "Confirm extension" })).toBeDisabled();
+      await dialog.getByRole("radio", { name: /^11am/ }).click();
+    } else {
+      await expect(original).toBeChecked();
+      await expect(dialog.getByText("The $0.25 total is waived.")).toBeVisible();
+    }
+    await expect(dialog.getByText("What happens")).toBeVisible();
+    await dialog.getByRole("button", { name: "Confirm extension" }).click();
+    await expect(page.getByText("Your return date has been updated.")).toBeVisible();
+    await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+  });
+}
+
+test("extension dialog works with keyboard and reduced motion on a 375px screen", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await request.post(`${MOCK}/__mock/extension`, { data: {
+    bookingId: BOOKING,
+    quote: { extraDays: 1, rentalCents: 0, serviceFeeCents: 0, totalCents: 0, chargeCents: 0,
+      waivedCents: 0, chargeClass: "zero", approvalRequired: false, timezone: "UTC", windows: [
+        { start: "2099-03-13T10:00:00Z", end: "2099-03-13T11:00:00Z", deliverySlotId: null,
+          full: false, sameTime: true },
+      ] },
+  } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+  await page.getByRole("button", { name: "Extend rental" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Extend your rental" });
+  await dialog.getByLabel("New return date").fill("2099-03-13");
+  await expect(dialog.getByRole("radio")).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const button of await dialog.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+  }
+  await expectNoA11yViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("sends a running-late update", async ({ page, request }) => {
   const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
   await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });

@@ -50,6 +50,7 @@ function reset() {
     owner: { listings: new Map(), payouts: new Map(), deleted: [], ai: { mode: "ok", calls: 0, lastBody: null } }, // Phase 6 owner wizard
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
+    extensions: new Map(), // Phase 14f: quote and pending extension fixtures
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
     safety: { blocks: new Map(), listingOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
@@ -2712,6 +2713,40 @@ const server = createServer(async (req, res) => {
         st.status = "completed";
       }
       return json(res, 200, st);
+    }
+    if (p === "/__mock/extension") {
+      const fixture = body();
+      state.extensions.set(fixture.bookingId, { ...fixture, pending: null });
+      return json(res, 200, { ok: true });
+    }
+    const extensionRpc = /^\/rest\/v1\/rpc\/(pending_booking_extension|quote_booking_extension|submit_booking_extension|respond_booking_extension)$/.exec(p);
+    if (extensionRpc) {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const extension = state.extensions.get(a.p_booking);
+      if (extensionRpc[1] === "pending_booking_extension") return json(res, 200, extension?.pending ?? null);
+      if (!extension) return json(res, 400, pgError("booking_not_found"));
+      if (extensionRpc[1] === "quote_booking_extension") {
+        return json(res, 200, { ...extension.quote, newEndDate: a.p_new_end });
+      }
+      if (extensionRpc[1] === "submit_booking_extension") {
+        if (a.p_expected_total !== extension.quote.totalCents) return json(res, 400, pgError("price_changed"));
+        if (extension.quote.chargeClass === "charge") return json(res, 400, pgError("extension_payment_unavailable"));
+        const id = randomUUID();
+        if (extension.quote.approvalRequired) {
+          extension.pending = { id, newEndDate: a.p_new_end, totalCents: extension.quote.totalCents,
+            expiresAt: new Date(Date.now() + 3600000).toISOString(),
+            chargeClass: extension.quote.chargeClass, approvalRequired: true };
+          return json(res, 200, { id, status: "pending" });
+        }
+        for (const d of state.dash.values()) {
+          if (d.details?.[a.p_booking]) d.details[a.p_booking].endDate = a.p_new_end;
+        }
+        return json(res, 200, { id, status: "confirmed" });
+      }
+      if (!extension.pending || extension.pending.id !== a.p_extension) return json(res, 400, pgError("extension_closed"));
+      extension.pending = null;
+      return json(res, 200, { status: a.p_approve ? "confirmed" : "released" });
     }
     const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation|running_late_options|send_running_late)$/.exec(p);
     if (handoffRpc) {
