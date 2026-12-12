@@ -11,5 +11,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}", "supabase/tests/**/*.test.ts"],
     css: false,
     hookTimeout: 60_000,
+    // Concurrent PGlite suites overload Windows and cause unrelated UI test timeouts.
+    ...(process.platform === "win32" ? { maxWorkers: 2 } : {}),
   },
 });

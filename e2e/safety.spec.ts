@@ -4,13 +4,18 @@ import { expectNoA11yViolations } from "./a11y";
 
 const BOOKING = "80000000-0000-4000-8000-000000000002";
 const LISTING = "5eed0000-0000-4000-8000-000000000004";
+const RENTER_LISTING = "5eed0000-0000-4000-8000-000000000001";
+const REQUEST = "70000000-0000-4000-8000-000000000001";
 const RENTER = "renter@example.com";
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request);
   const owner = await seedUser(request, { email: "owner@example.com", name: "Olivia Owner", onboarded: true });
-  await seedUser(request, { email: RENTER, onboarded: true });
-  await request.post(`${MOCK}/__mock/safety`, { data: { listingOwners: { [LISTING]: owner.id } } });
+  const renter = await seedUser(request, { email: RENTER, onboarded: true });
+  await request.post(`${MOCK}/__mock/safety`, { data: {
+    listingOwners: { [LISTING]: owner.id, [RENTER_LISTING]: renter.id },
+    requestOwners: { [REQUEST]: owner.id },
+  } });
   await request.post(`${MOCK}/__mock/messaging`, { data: {
     bookingId: BOOKING,
     thread: {
@@ -50,6 +55,42 @@ test("report and block a person, hide their listing, and keep message history wi
   await expect(page.getByText("You can't contact this person.")).toBeVisible();
   await expect(page.getByLabel("Message the owner")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unblock this person" })).toHaveAttribute("href", "/account#blocked");
+});
+
+test("a blocked pair cannot send messages, book, or reply to a request", async ({ page, request }) => {
+  const users = await (await request.get(`${MOCK}/__mock/state`)).json() as { users: { id: string; email: string }[] };
+  const owner = users.users.find((user) => user.email === "owner@example.com")!;
+  await signInWithEmailCode(page, request, RENTER, `/users/${owner.id}`);
+  await page.getByRole("button", { name: "Block", exact: true }).click();
+  await page.getByRole("dialog", { name: /Block Olivia/ }).getByRole("button", { name: "Block", exact: true }).click();
+  await expect(page.getByText("Olivia O. is blocked.")).toBeVisible();
+
+  const results = await page.evaluate(async ({ booking, requestId, listing }) => {
+    const post = async (url: string, data: object) => {
+      const response = await fetch(url, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    return {
+      message: await post(`/api/bookings/${booking}/messages`, { body: "Hello" }),
+      reply: await post(`/api/requests/${requestId}/reply`, { listingId: listing, message: "I can help" }),
+    };
+  }, { booking: BOOKING, requestId: REQUEST, listing: RENTER_LISTING });
+  expect(results.message.status).toBe(403);
+  expect(results.reply.status).toBe(403);
+
+  await page.goto(`/book/${LISTING}/review?start=2027-03-10&end=2027-03-11&qty=1&handoff=pickup`);
+  await expect(page.getByRole("heading", { name: "Review your booking" })).toBeVisible();
+  const bookingResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/bookings") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  const response = await bookingResponse;
+  expect(response.status()).toBe(403);
+  expect(await response.json()).toMatchObject({ error: "blocked_pair" });
+  await expect(page.getByRole("heading", { name: "Mock Stripe Checkout" })).toHaveCount(0);
+  expect(await (await request.get(`${MOCK}/__mock/bookings`)).json()).toEqual([]);
 });
 
 test("safety guidance and navigation work at phone and desktop widths", async ({ page }) => {

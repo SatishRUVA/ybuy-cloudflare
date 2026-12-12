@@ -2,11 +2,23 @@
 import { AMOUNTS, book, buildSnapshot, confirm, isoDate, LISTING, openDb, OTHER, OWNER, RENTER, slot, type Db } from "./helpers/handoff-db";
 import { claim, deduction, payoutsOn } from "./helpers/money-db";
 
-let snapshot: File | Blob;
 let t: Db;
-beforeAll(async () => { snapshot = await buildSnapshot(); });
-beforeEach(async () => { t = await openDb(snapshot); });
-afterEach(async () => { await t.db.close(); });
+beforeAll(async () => {
+  t = await openDb(await buildSnapshot());
+  t.fails = (sql, code, params = []) => expectFailure(() => t.db.query(sql, params), code);
+});
+beforeEach(async () => { await t.db.exec("begin"); });
+afterEach(async () => { await t.db.exec("rollback"); });
+afterAll(async () => { await t.db.close(); });
+
+async function expectFailure(action: () => Promise<unknown>, code: RegExp) {
+  await t.db.exec("savepoint expected_failure");
+  try {
+    await expect(action()).rejects.toThrow(code);
+  } finally {
+    await t.db.exec("rollback to savepoint expected_failure; release savepoint expected_failure");
+  }
+}
 
 async function asReservationOwner() {
   await t.as("superuser");
@@ -200,10 +212,10 @@ it("locks an extension only for its renter while the booking is open and dates f
     await t.db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: id })]);
   };
   await claims(RENTER);
-  await expect(check()).rejects.toThrow(/not_allowed/);
+  await expectFailure(check, /not_allowed/);
   await confirm(t, id);
   await claims(OWNER);
-  await expect(check()).rejects.toThrow(/booking_not_found/);
+  await expectFailure(check, /booking_not_found/);
   await claims(RENTER);
   expect(await check()).toBe(id);
   await t.fails(
@@ -211,7 +223,7 @@ it("locks an extension only for its renter while the booking is open and dates f
   );
   await t.db.query("update public.listings set opens_on = $2::date, closes_on = $3::date where id = $1",
     [LISTING, isoDate(1), isoDate(4)]);
-  await expect(check()).rejects.toThrow(/outside_window/);
+  await expectFailure(check, /outside_window/);
 });
 
 it("refuses extension dates blocked or reserved by another booking", async () => {
@@ -254,7 +266,7 @@ it("holds extension stock once, refuses overlapping bookings, and releases expir
   expect(await t.one<string[]>(
     "select public.listing_unavailable_days($1, 1, $2::date, $2::date)::text[] as r", [LISTING, isoDate(5)],
   )).toContain(isoDate(5));
-  await expect(book(t, { start: 5, end: 6, renter: OTHER })).rejects.toThrow(/insufficient_quantity/);
+  await expectFailure(() => book(t, { start: 5, end: 6, renter: OTHER }), /insufficient_quantity/);
   await t.as("superuser");
   await t.db.query("update public.booking_extensions set expires_at = now() - interval '1 minute' where id = $1", [first.id]);
   expect(await t.one<number>(

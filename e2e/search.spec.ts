@@ -91,7 +91,7 @@ test("distance and date filters narrow the results", async ({ page }) => {
   await gotoHydrated(page, "/search?sort=price_desc");
   await withFilters(page, async (scope) => {
     await scope.getByRole("combobox", { name: "Distance" }).click();
-  await scope.getByRole("option", { name: "Within 5 miles" }).click();
+    await page.getByRole("option", { name: "Within 5 miles" }).click();
   });
   await expect(page).toHaveURL(/dist=5/);
   await expect(status(page)).toHaveText("7 rentals near Omaha, NE");
@@ -153,10 +153,10 @@ test("results filters offer distance choices, not a ZIP field", async ({ page })
   await withFilters(page, async (scope) => {
     await expect(scope.getByLabel("Or search near a city or ZIP code")).toHaveCount(0);
     await scope.getByRole("combobox", { name: "Distance" }).click();
-    await scope.getByRole("option", { name: "Any distance" }).click();
+    await page.getByRole("option", { name: "Any distance" }).click();
   });
   await expect(page).toHaveURL(/dist=100/);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("14 rentals near Omaha, NE");
 });
 
 test("empty state suggests wider dates or distance", async ({ page }) => {

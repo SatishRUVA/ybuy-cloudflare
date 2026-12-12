@@ -52,7 +52,7 @@ function reset() {
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
     extensions: new Map(), // Phase 14f: quote and pending extension fixtures
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
-    safety: { blocks: new Map(), listingOwners: new Map(), reports: [] },
+    safety: { blocks: new Map(), listingOwners: new Map(), requestOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     receipts: new Map(), // user id -> booking id -> receipt
     paidReceiptLists: new Map(), // user id -> paid receipt list rows
@@ -986,6 +986,10 @@ const pgError = (message, details = null) => ({ code: "P0001", message, details,
 function createBooking(b) {
   const l = CATALOG.find((x) => x.id === b.target);
   if (!l) return [400, pgError("listing_not_found")];
+  const owner = state.safety.listingOwners.get(b.target);
+  if (state.safety.blocks.get(b.renter)?.has(owner) || state.safety.blocks.get(owner)?.has(b.renter)) {
+    return [400, pgError("blocked_pair")];
+  }
   // Phase 9d: the real block is in public.create_booking (supabase/tests/renter-balances).
   if (state.balances.some((x) => x.renterId === b.renter && x.status === "open")) return [400, pgError("unpaid_balance")];
   if (state.owned.has(b.target)) return [400, pgError("own_listing")];
@@ -1758,6 +1762,8 @@ const server = createServer(async (req, res) => {
       if (req.method === "GET") return json(res, 200, { reports: state.safety.reports });
       for (const [listingId, ownerId] of Object.entries(body().listingOwners ?? {}))
         state.safety.listingOwners.set(listingId, ownerId);
+      for (const [requestId, ownerId] of Object.entries(body().requestOwners ?? {}))
+        state.safety.requestOwners.set(requestId, ownerId);
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/quote-fail")
@@ -2534,6 +2540,18 @@ const server = createServer(async (req, res) => {
       }
       const [status, out] = createBooking(body());
       return json(res, status, out);
+    }
+    if (p === "/rest/v1/rpc/reply_to_item_request") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const owner = state.safety.requestOwners.get(a.p_request);
+      if (!owner) return json(res, 400, pgError("request_not_found"));
+      if (state.safety.listingOwners.get(a.p_listing) !== user.id) return json(res, 400, pgError("not_allowed"));
+      if (state.safety.blocks.get(user.id)?.has(owner) || state.safety.blocks.get(owner)?.has(user.id)) {
+        return json(res, 400, pgError("blocked_pair"));
+      }
+      return json(res, 200, { ok: true });
     }
 
     // ---------------- Auctions (Phase 5b) ----------------

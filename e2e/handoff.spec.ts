@@ -177,6 +177,70 @@ test("pays for an instant charged extension through mock Checkout", async ({ pag
   });
 });
 
+test("owner approves a paid extension before Checkout and the webhook updates the return date", async ({ page, request, browser }) => {
+  const { id: renterId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await seedUser(request, { email: "owner@example.com", onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId: renterId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/cancel`, { data: {
+    bookingId: BOOKING,
+    quote: {},
+    ownerRow: {
+      id: BOOKING, public_code: null, terms_version: null, listing_id: LISTING,
+      status: "ready", start_date: detail.startDate, end_date: detail.endDate,
+      quantity: detail.quantity, listings: { title: detail.listingTitle },
+    },
+  } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await request.post(`${MOCK}/__mock/extension`, { data: {
+    bookingId: BOOKING,
+    quote: {
+      extraDays: 1, rentalCents: 3900, serviceFeeCents: 400, totalCents: 4300,
+      chargeCents: 4300, waivedCents: 0, chargeClass: "charge", approvalRequired: true,
+      timezone: "UTC",
+      windows: [{
+        start: "2099-03-13T10:00:00Z", end: "2099-03-13T11:00:00Z", deliverySlotId: null,
+        full: false, sameTime: true,
+      }],
+    },
+  } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+  await page.getByRole("button", { name: "Extend rental" }).click();
+  const dialog = page.getByRole("dialog", { name: "Extend your rental" });
+  await dialog.getByLabel("New return date").fill("2099-03-13");
+  await dialog.getByRole("button", { name: "Request extension" }).click();
+  await expect(page.getByText("Waiting for the owner to respond.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay $43.00" })).toHaveCount(0);
+
+  await request.post(`${MOCK}/__mock/handoff/patch`, { data: { bookingId: BOOKING, patch: { role: "owner" } } });
+  const ownerContext = await browser.newContext({ baseURL: `http://127.0.0.1:${process.env.PORT ?? 3100}` });
+  const ownerPage = await ownerContext.newPage();
+  await signInWithEmailCode(ownerPage, request, "owner@example.com", `/bookings/${BOOKING}`);
+  await ownerPage.getByRole("button", { name: "Approve extension" }).click();
+  await ownerPage.getByRole("dialog", { name: "Approve this extension?" })
+    .getByRole("button", { name: "Approve extension" }).click();
+  await expect(ownerPage.getByText("The extension was approved.")).toBeVisible();
+  await ownerContext.close();
+
+  await request.post(`${MOCK}/__mock/handoff/patch`, { data: { bookingId: BOOKING, patch: { role: "renter" } } });
+  await expect(page.getByRole("button", { name: "Pay $43.00" })).toBeVisible();
+  await request.post(`${MOCK}/__mock/stripe/defer`, { data: { on: true } });
+  await page.getByRole("button", { name: "Pay $43.00" }).click();
+  await expect(page.getByTestId("stripe-amount")).toHaveText("Pay $43.00");
+  await page.getByRole("button", { name: "Pay", exact: true }).click();
+  await expect(page.getByText(/Mar 10.*Mar 12/)).toBeVisible();
+  await expect(page.getByText(/Mar 10.*Mar 13/)).toHaveCount(0);
+  const delivery = await request.post(`${MOCK}/__mock/stripe/deliver`);
+  expect(await delivery.json()).toEqual({ delivered: 1 });
+  await page.reload();
+  await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+  const stripe = await (await request.get(`${MOCK}/__mock/stripe/state`)).json() as {
+    deliveries: { status: number; body: { outcome: string } }[];
+  };
+  expect(stripe.deliveries).toEqual(expect.arrayContaining([
+    expect.objectContaining({ status: 200 }),
+  ]));
+});
+
 test("extension dialog works with keyboard and reduced motion on a 375px screen", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });
