@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@media print {
+  body:has([data-receipt]) [data-site-header],
+  body:has([data-receipt]) [data-site-footer],
+  body:has([data-receipt]) [data-mobile-nav],
+  body:has([data-receipt]) [data-help-trigger] {
+    display: none !important;
+  }
+}
+
 @media (max-width: 767px) {
   body:has([data-message-conversation="true"]) [data-site-header],
   body:has([data-message-conversation="true"]) [data-site-footer],

@@ -165,6 +165,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           >
             Rental agreement{d.termsVersion ? ` · version ${d.termsVersion}` : ""}
           </a>
+          {d.confirmedAt ? <Link href={`/bookings/${d.id}/receipt`} className="inline-flex min-h-11 w-fit items-center text-label-md text-primary hover:underline">Receipt</Link> : null}
         </div>
       </div>
       {next ? <p className="text-body-lg text-foreground">{next}</p> : null}

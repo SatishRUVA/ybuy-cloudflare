@@ -54,6 +54,7 @@ function reset() {
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
     safety: { blocks: new Map(), listingOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
+    receipts: new Map(), // user id -> booking id -> receipt
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
     balances: [], // Phase 9d: renter balances seeded by /__mock/balances ({ renterId, ...item, status })
@@ -3009,6 +3010,16 @@ const server = createServer(async (req, res) => {
       const b = body();
       state.dash.set(b.userId, b);
       return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/receipt") {
+      const b = body();
+      state.receipts.set(b.userId, b.receipts);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/booking_receipt") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      return json(res, 200, state.receipts.get(user.id)?.[body().p_booking] ?? null);
     }
     // ---------------- Paid cancellations and owner earnings (Phase 9b). Stand-ins; the real tiers, fees
     // and buckets are covered by supabase/tests/cancellation, owner-cancel and earnings. ----
