@@ -45,6 +45,7 @@ The "text" variants exist because the base semantic colours measure 3.2–4.1:1 
 pale tints. Use base colours for icons, borders and fills only.
 
 ## Rules for every sub-phase
+- Follow docs/ui-motion-rules.md; tick its checklist in each review doc.
 - CLAUDE.md rules apply: the server decides money, availability and statuses; UI only formats; no hardcoded fees, limits or categories.
 - Copy and labels follow the prototype: plain, neutral, say what happens next. Every risky action shows a "What happens" list before confirming.
 - Accessibility floor: 44px touch targets on phones, visible focus, 4.5:1 text, no horizontal scroll at 375px, tables become cards on phones.

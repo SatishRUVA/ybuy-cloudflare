@@ -162,6 +162,37 @@ Owners see bids in dollars: lowest allowed, Book now, "You get at least", "If so
 and a preview of what renters see. If the window closes before any date is 2 days away, bidding
 is not offered and the live screen says why. Renters keep booking other dates as usual.
 
+## Rental extensions (Phase 14f)
+
+The renter can push the return date later on a confirmed or active booking, before the current return
+date. The new dates must fit the listing window, the maximum length and availability (re-checked in the
+RPC). Instant-book listings extend at once; request-mode listings go to the owner (approval window from
+config). Delivery and the refundable hold are unchanged.
+
+**Price terms come from the booking, never from the listing's current values.**
+
+- **Snapshot:** every new booking stores `pricing_terms` (jsonb) at creation: `kind` (`standard` or
+  `auction`), `daily_rate_cents`, `weekly_discount_bps`, `monthly_discount_bps`,
+  `weekly_discount_min_days`, `monthly_discount_min_days`. New migration; existing rows stay null.
+- **Standard bookings with a snapshot:** extension rental = quote(original pickup → new return) minus
+  the booking's stored rental, both after discounts, using the snapshot. If the longer rental crosses
+  the 7- or 30-day threshold, the discount covers the whole rental, so the renter pays only the
+  difference. The result is never below 0. Example: $20/day, 10% weekly, 5 days ($100) extended to 7 days
+  → 7 × $20 × 0.9 = $126, charge $26 (not $40).
+- **Older bookings without a snapshot:** extra days at the booking's daily rate (stored rental before
+  discounts ÷ original rental days) with the same discount % the booking already got (stored discount ÷
+  stored rental before discounts; 0 if none). No re-tiering, no change to the original days, integer
+  cents, round half up.
+- **Auction bookings:** the winning bid applies only to the auctioned dates, and multi-day discounts
+  never apply to winning bids. Extra days are charged at the listing's daily price captured when the
+  auction closed (stored as `pricing_terms` with `kind = auction` and both discounts 0). Older auction
+  bookings without that snapshot can't be extended automatically: the Extend button explains why and links
+  to Support (error `extension_needs_support`). Pickup only, as before.
+- **Fees and records:** service fee from config on the extension rental only. Separate `money_ledger`
+  rows (`extension_rental`, `extension_service_fee`), one Stripe charge with an idempotency key per
+  extension. Receipts show "Extension (+N days)" as its own line and never re-add the original rental.
+  The owner keeps the full extension rental, as with any booking.
+
 ## Publishing, review and payouts
 
 - Publishing does **not** require payout setup. Payout setup (Stripe Connect) is required before
@@ -196,6 +227,10 @@ is not offered and the live screen says why. Renters keep booking other dates as
   the dates return to normal booking. Saving a card at the first bid and charging it on win is
   **not** used.
 - **Rental days (decided 2026-12-04):** one formula, see [Rental days](#rental-days-one-rule-everywhere).
+
+- **Extension pricing (decided 2026-12-11):** priced from the booking's own terms, discounts re-tiered
+  over the whole rental for standard bookings, no discounts on auction bookings (older auction bookings without a snapshot go to Support), older bookings without
+  a snapshot keep the discount % they already got on the extra days. See [Rental extensions](#rental-extensions-phase-14f).
 
 ## Open questions
 
