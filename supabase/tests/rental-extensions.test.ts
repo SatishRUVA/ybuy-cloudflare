@@ -157,6 +157,144 @@ it("refuses extension dates blocked or reserved by another booking", async () =>
   await t.fails("select public.lock_rental_extension($1, $2::date)", /dates_unavailable/, [id, isoDate(7)]);
 });
 
+it("holds extension stock once, refuses overlapping bookings, and releases expired holds", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  await t.db.query("update public.listing_pricing set quantity = 1 where listing_id = $1", [LISTING]);
+  await t.db.query("update public.platform_config set extension_hold_minutes = 2");
+  await t.as("authenticated", RENTER);
+  const request = () => t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
+    [id, isoDate(7), slot(7, 9)],
+  );
+  const first = await request();
+  expect((await request()).id).toBe(first.id);
+  await t.as("superuser");
+  expect(await t.one<boolean>(
+    "select expires_at between now() + interval '1 minute' and now() + interval '2 minutes' as r from public.booking_extensions where id = $1",
+    [first.id],
+  )).toBe(true);
+  expect(await t.one<number>(
+    "select public.listing_units_available($1, $2::date, $3::date) as r", [LISTING, isoDate(5), isoDate(6)],
+  )).toBe(0);
+  expect(await t.one<string[]>(
+    "select public.listing_unavailable_days($1, 1, $2::date, $2::date)::text[] as r", [LISTING, isoDate(5)],
+  )).toContain(isoDate(5));
+  await expect(book(t, { start: 5, end: 6, renter: OTHER })).rejects.toThrow(/insufficient_quantity/);
+  await t.as("superuser");
+  await t.db.query("update public.booking_extensions set expires_at = now() - interval '1 minute' where id = $1", [first.id]);
+  expect(await t.one<number>(
+    "select public.listing_units_available($1, $2::date, $3::date) as r", [LISTING, isoDate(5), isoDate(6)],
+  )).toBe(1);
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(7, 9)])).toBe(0);
+  await t.as("authenticated", RENTER);
+  expect((await request()).id).not.toBe(first.id);
+});
+
+it("refuses a taken pickup window and preserves both windows until confirmation", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  const other = await book(t, { start: 6, end: 8, renter: OTHER });
+  await confirm(t, other);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.request_booking_extension($1, $2::date, $3::timestamptz)",
+    /pickup_slot_full/, [id, isoDate(6), slot(6, 9)]);
+  const extension = await t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
+    [id, isoDate(6), slot(6, 11)],
+  );
+  await t.as("superuser");
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(5, 10)])).toBe(1);
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(6, 11)])).toBe(1);
+  expect(await t.one<number>(
+    "select public.listing_units_available($1, $2::date, $3::date) as r", [LISTING, isoDate(3), isoDate(4)],
+  )).toBe(1);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.confirm_booking_extension($1)", /permission denied/, [extension.id]);
+  await t.as("service_role");
+  const confirmed = await t.one("select public.confirm_booking_extension($1) as r", [extension.id]);
+  expect(await t.one("select public.confirm_booking_extension($1) as r", [extension.id])).toEqual(confirmed);
+  await t.as("superuser");
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(5, 10)])).toBe(0);
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(6, 11)])).toBe(1);
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(6));
+  expect(await t.one<boolean>(
+    "select window_start = $2::timestamptz as r from public.booking_legs where booking_id = $1 and leg = 'return'",
+    [id, slot(6, 11)],
+  )).toBe(true);
+  await t.fails("update public.bookings set end_date = $2::date where id = $1", /booking terms and amounts cannot change/,
+    [id, isoDate(8)]);
+});
+
+it("releases a pending window without changing the original and prevents other users releasing it", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  await t.as("authenticated", RENTER);
+  const extension = await t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
+    [id, isoDate(6), slot(6, 9)],
+  );
+  await t.as("authenticated", OTHER);
+  await t.fails("select public.release_booking_extension($1)", /extension_not_found/, [extension.id]);
+  expect(await t.one<number>("select count(*)::integer as r from public.booking_extensions")).toBe(0);
+  await t.as("authenticated", RENTER);
+  await t.db.query("select public.release_booking_extension($1)", [extension.id]);
+  await t.as("superuser");
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(5, 10)])).toBe(1);
+  expect(await t.one<number>("select public.pickup_slot_used($1, $2) as r", [LISTING, slot(6, 9)])).toBe(0);
+  expect(await t.one<string>("select end_date::text as r from public.bookings where id = $1", [id])).toBe(isoDate(5));
+  await t.as("service_role");
+  await t.fails("select public.confirm_booking_extension($1)", /extension_closed/, [extension.id]);
+  await t.as("authenticated", RENTER);
+  const second = await t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, $3::timestamptz) as r",
+    [id, isoDate(6), slot(6, 9)],
+  );
+  await t.as("service_role");
+  expect(await t.one<{ status: string }>("select public.release_booking_extension($1) as r", [second.id]))
+    .toMatchObject({ status: "released" });
+});
+
+it("counts pending return delivery windows in capacity and releases the old slot on confirmation", async () => {
+  const id = await book(t);
+  await confirm(t, id);
+  const other = await book(t, { start: 6, end: 8, renter: OTHER });
+  await confirm(t, other);
+  const slots = await t.one<{ old: string; next: string }>(
+    `with inserted as (
+       insert into public.delivery_slots (listing_id, slot_date, window_start, window_end)
+       values ($1, $2::date, '09:00', '10:00'), ($1, $3::date, '09:00', '10:00')
+       returning id, slot_date
+     ) select jsonb_build_object('old', min(id::text) filter (where slot_date = $2::date),
+                                  'next', min(id::text) filter (where slot_date = $3::date)) as r from inserted`,
+    [LISTING, isoDate(5), isoDate(6)],
+  );
+  await t.db.query("update public.booking_legs set mode = 'delivery' where booking_id = $1 and leg = 'return'", [id]);
+  await t.db.query("delete from public.pickup_slot_reservations where booking_id = $1 and leg = 'return'", [id]);
+  await t.db.query("insert into public.delivery_slot_reservations (booking_id, slot_id, leg) values ($1, $2, 'return_pickup'), ($3, $4, 'return_pickup')",
+    [id, slots.old, other, slots.next]);
+  await t.as("authenticated", RENTER);
+  await t.fails("select public.request_booking_extension($1, $2::date, null, $3)",
+    /slot_full/, [id, isoDate(6), slots.next]);
+  await t.as("superuser");
+  await t.db.query("delete from public.delivery_slot_reservations where booking_id = $1", [other]);
+  await t.as("authenticated", RENTER);
+  const extension = await t.one<{ id: string }>(
+    "select public.request_booking_extension($1, $2::date, null, $3) as r", [id, isoDate(6), slots.next],
+  );
+  await t.as("superuser");
+  expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.next])).toBe(1);
+  const options = await t.one<Array<{ id: string; full: boolean }>>(
+    "select public.get_delivery_slots($1, $2::date, $3::date) as r", [LISTING, isoDate(5), isoDate(6)],
+  );
+  expect(options.find((s) => s.id === slots.next)?.full).toBe(true);
+  await t.as("service_role");
+  await t.db.query("select public.confirm_booking_extension($1)", [extension.id]);
+  await t.as("superuser");
+  expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.old])).toBe(0);
+  expect(await t.one<number>("select public.delivery_slot_used($1) as r", [slots.next])).toBe(1);
+});
+
 it("keeps the first auction close price for later offers", async () => {
   const auction = await t.one<string>(
     `insert into public.auctions (listing_id, owner_id, start_date, end_date, quantity, starting_price_cents,
