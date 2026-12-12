@@ -13,6 +13,7 @@ const NOW = Date.parse("2026-12-12T12:00:00.000Z");
 const rpc = vi.fn();
 const stripe = new Stripe("sk_test_unit", { httpClient: Stripe.createFetchHttpClient() });
 const create = vi.spyOn(stripe.checkout.sessions, "create");
+const retrieve = vi.spyOn(stripe.checkout.sessions, "retrieve");
 
 const pending = {
   id: EXTENSION,
@@ -21,6 +22,9 @@ const pending = {
   totalCents: 4300,
   chargeClass: "charge",
   approvalRequired: false,
+  approved: false,
+  checkoutSessionId: null as string | null,
+  checkoutExpiresAt: null as string | null,
 };
 
 beforeEach(() => {
@@ -67,7 +71,7 @@ it("creates a Checkout session with extension metadata and the configured expiry
       success_url: `https://ybuy.test/bookings/${BOOKING}?extension=confirming`,
       cancel_url: `https://ybuy.test/bookings/${BOOKING}`,
     }),
-    { idempotencyKey: `extension:${EXTENSION}` },
+    { idempotencyKey: `extension:${EXTENSION}:${expiresAt}` },
   );
   expect(rpc).toHaveBeenNthCalledWith(1, "pending_booking_extension", { p_booking: BOOKING });
   expect(rpc).toHaveBeenNthCalledWith(2, "begin_extension_checkout", {
@@ -97,4 +101,32 @@ it("rejects a pending extension that does not match the requested ID", async () 
     { siteUrl: "https://ybuy.test", sessionMinutes: 30, nowMs: NOW },
   )).rejects.toMatchObject({ code: "extension_not_found" });
   expect(create).not.toHaveBeenCalled();
+});
+
+it("sends the renter back to an open payment page instead of starting a second payment", async () => {
+  rpc.mockResolvedValueOnce({ data: { ...pending, checkoutSessionId: "cs_open", checkoutExpiresAt: "2026-12-12T12:30:00.000Z" }, error: null });
+  retrieve.mockResolvedValueOnce({ id: "cs_open", status: "open", payment_status: "unpaid", url: "https://checkout.stripe.test/open" } as Stripe.Response<Stripe.Checkout.Session>);
+  const result = await startExtensionCheckout({ db: { rpc }, stripe }, BOOKING, EXTENSION,
+    { siteUrl: "https://ybuy.test", sessionMinutes: 30, nowMs: NOW });
+  expect(result).toEqual({ url: "https://checkout.stripe.test/open" });
+  expect(create).not.toHaveBeenCalled();
+  expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it("reports a payment that is already being confirmed", async () => {
+  rpc.mockResolvedValueOnce({ data: { ...pending, checkoutSessionId: "cs_paid", checkoutExpiresAt: "2026-12-12T12:30:00.000Z" }, error: null });
+  retrieve.mockResolvedValueOnce({ id: "cs_paid", status: "complete", payment_status: "paid", url: null } as Stripe.Response<Stripe.Checkout.Session>);
+  await expect(startExtensionCheckout({ db: { rpc }, stripe }, BOOKING, EXTENSION,
+    { siteUrl: "https://ybuy.test", sessionMinutes: 30, nowMs: NOW })).rejects.toMatchObject({ code: "extension_payment_processing" });
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("uses a new idempotency key for a retry after the previous page expired", async () => {
+  await startExtensionCheckout({ db: { rpc }, stripe }, BOOKING, EXTENSION,
+    { siteUrl: "https://ybuy.test", sessionMinutes: 30, nowMs: NOW });
+  rpc.mockResolvedValue({ data: pending, error: null });
+  await startExtensionCheckout({ db: { rpc }, stripe }, BOOKING, EXTENSION,
+    { siteUrl: "https://ybuy.test", sessionMinutes: 30, nowMs: NOW + 31 * 60_000 - 20 * 60_000 });
+  const keys = create.mock.calls.map(([, options]) => options?.idempotencyKey);
+  expect(new Set(keys).size).toBe(2);
 });

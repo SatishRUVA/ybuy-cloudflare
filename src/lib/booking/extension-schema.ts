@@ -36,9 +36,14 @@ export const PendingExtensionSchema = z.object({
   totalCents: z.number().int().nonnegative(),
   chargeClass: z.enum(["zero", "waived", "charge"]),
   approvalRequired: z.boolean(),
+  approved: z.boolean(),
+  /** Set only for the renter while an unpaid Checkout is still open. */
+  checkoutSessionId: z.string().nullable(),
+  checkoutExpiresAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
-export const PendingExtensionResponseSchema = PendingExtensionSchema.extend({ approved: z.boolean() });
+/** The GET response is the RPC result as-is. */
+export const PendingExtensionResponseSchema = PendingExtensionSchema;
 
 export const ExtensionSubmissionSchema = z.object({
   id: z.uuid(),

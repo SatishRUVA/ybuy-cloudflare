@@ -2804,8 +2804,8 @@ const server = createServer(async (req, res) => {
       const extension = state.extensions.get(a.p_booking);
       if (extensionRpc[1] === "pending_booking_extension") {
         if (!extension?.pending) return json(res, 200, null);
-        const { approved: _approved, checkoutSessionId: _session, checkoutExpiresAt: _expires, ...pending } = extension.pending;
-        return json(res, 200, pending);
+        const { approved = false, checkoutSessionId = null, checkoutExpiresAt = null, ...pending } = extension.pending;
+        return json(res, 200, { ...pending, approved, checkoutSessionId, checkoutExpiresAt });
       }
       if (!extension) return json(res, 400, pgError("booking_not_found"));
       if (extensionRpc[1] === "quote_booking_extension") {

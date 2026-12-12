@@ -528,7 +528,7 @@ begin
   return result;
 end $function$;
 
--- Parties: the booking's live pending extension, if any.
+-- Parties: the booking's live pending extension, if any (with approval and any open Checkout).
 create function public.pending_booking_extension(p_booking uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -546,7 +546,12 @@ begin
     and status = 'pending' and expires_at > now() and charge_class is not null;
   if e.id is null then return null; end if;
   return jsonb_build_object('id', e.id, 'newEndDate', e.new_end_date, 'expiresAt', e.expires_at,
-    'totalCents', e.total_cents, 'chargeClass', e.charge_class, 'approvalRequired', e.approval_required);
+    'totalCents', e.total_cents, 'chargeClass', e.charge_class, 'approvalRequired', e.approval_required,
+    'approved', e.approved_at is not null,
+    -- An unpaid Checkout that is still open, so the renter can return to it instead of starting another.
+    'checkoutSessionId', case when (select auth.uid()) = b.renter_id and e.paid_at is null
+      and e.checkout_expires_at > now() then e.checkout_session_id end,
+    'checkoutExpiresAt', case when e.paid_at is null and e.checkout_expires_at > now() then e.checkout_expires_at end);
 end $function$;
 
 -- Renter: records the Stripe Checkout session for a paid extension.

@@ -42,6 +42,9 @@ beforeEach(() => {
         totalCents: 4300,
         chargeClass: "charge",
         approvalRequired: false,
+        approved: false,
+        checkoutSessionId: null,
+        checkoutExpiresAt: null,
       },
       error: null,
     };
@@ -90,6 +93,9 @@ it("maps an open Checkout attempt to user-facing copy", async () => {
         totalCents: 4300,
         chargeClass: "charge",
         approvalRequired: false,
+        approved: false,
+        checkoutSessionId: null,
+        checkoutExpiresAt: null,
       },
       error: null,
     }

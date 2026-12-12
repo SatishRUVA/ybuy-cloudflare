@@ -4,14 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const rpc = vi.fn();
 const getUser = vi.fn();
-const adminLookup = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
   getSupabaseServerClient: async () => ({ rpc, auth: { getUser } }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  getSupabaseAdminClient: () => ({
-    from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: adminLookup }) }) }) }),
-  }),
 }));
 
 import { GET as quote } from "./quote/route";
@@ -46,10 +40,12 @@ it("reports whether the owner approved a pending charged extension", async () =>
       totalCents: 100,
       chargeClass: "charge",
       approvalRequired: true,
+      approved: true,
+      checkoutSessionId: null,
+      checkoutExpiresAt: null,
     },
     error: null,
   });
-  adminLookup.mockResolvedValueOnce({ data: { approved_at: "2099-01-02T12:00:00.000Z" }, error: null });
   const response = await pendingExtension(new Request("http://x.test"), context);
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ id: EXTENSION, approvalRequired: true, approved: true });

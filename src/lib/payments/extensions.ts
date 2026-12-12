@@ -11,6 +11,8 @@ const ExtensionSchema = z.object({
   totalCents: z.number().int().positive(),
   chargeClass: z.literal("charge"),
   approvalRequired: z.boolean(),
+  checkoutSessionId: z.string().nullable(),
+  checkoutExpiresAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
 const ERROR_STATUS = {
@@ -19,6 +21,7 @@ const ERROR_STATUS = {
   extension_approval_required: 409,
   extension_payment_in_progress: 409,
   extension_hold_too_short: 409,
+  extension_payment_processing: 409,
   invalid_request: 422,
 } as const;
 
@@ -28,6 +31,7 @@ const ERROR_MESSAGE: Record<keyof typeof ERROR_STATUS, string> = {
   extension_approval_required: "Waiting for the owner to approve this extension.",
   extension_payment_in_progress: "Finish or close the payment page first.",
   extension_hold_too_short: "There isn't enough time left to start payment.",
+  extension_payment_processing: "Your payment is being confirmed. This page updates in a moment.",
   invalid_request: "Check your request and try again.",
 };
 
@@ -78,6 +82,16 @@ export async function startExtensionCheckout(
     throw new ExtensionCheckoutError("extension_not_found");
   }
   const extension = pending.data;
+
+  // The renter left an open payment page: send them back to it rather than starting a second payment.
+  if (extension.checkoutSessionId) {
+    const open = await deps.stripe.checkout.sessions.retrieve(extension.checkoutSessionId);
+    if (open.payment_status === "paid" || open.status === "complete") {
+      throw new ExtensionCheckoutError("extension_payment_processing");
+    }
+    if (open.status === "open" && open.url) return { url: open.url };
+  }
+
   const expiresAt = checkoutSessionExpiry(opts.nowMs ?? Date.now(), opts.sessionMinutes);
   if (expiresAt * 1000 > Date.parse(extension.expiresAt) - 5 * 60_000) {
     throw new ExtensionCheckoutError("extension_hold_too_short");
@@ -112,7 +126,9 @@ export async function startExtensionCheckout(
       success_url: `${site}/bookings/${bookingId}?extension=confirming`,
       cancel_url: `${site}/bookings/${bookingId}`,
     },
-    { idempotencyKey: `extension:${extension.id}` },
+    // One key per attempt: a retry after the previous page expired must not reuse it (Stripe rejects
+    // a reused key with different parameters), while a double click within the same second still dedupes.
+    { idempotencyKey: `extension:${extension.id}:${expiresAt}` },
   );
 
   if (
