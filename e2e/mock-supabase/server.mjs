@@ -55,6 +55,8 @@ function reset() {
     safety: { blocks: new Map(), listingOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
     receipts: new Map(), // user id -> booking id -> receipt
+    paidReceiptLists: new Map(), // user id -> paid receipt list rows
+    payoutAccounts: new Map(), // user id -> payout account fixture
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
     balances: [], // Phase 9d: renter balances seeded by /__mock/balances ({ renterId, ...item, status })
@@ -3016,10 +3018,32 @@ const server = createServer(async (req, res) => {
       state.receipts.set(b.userId, b.receipts);
       return json(res, 200, { ok: true });
     }
+    if (p === "/__mock/account") {
+      const b = body();
+      state.paidReceiptLists.set(b.userId, b.paidReceipts ?? []);
+      if (b.payoutAccount) state.payoutAccounts.set(b.userId, b.payoutAccount);
+      else state.payoutAccounts.delete(b.userId);
+      return json(res, 200, { ok: true });
+    }
     if (p === "/rest/v1/rpc/booking_receipt") {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
       return json(res, 200, state.receipts.get(user.id)?.[body().p_booking] ?? null);
+    }
+    if (p === "/rest/v1/rpc/my_paid_booking_receipts") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const rows = state.paidReceiptLists.get(user.id) ?? [];
+      const pageSize = 20;
+      const page = Math.min(Number(body().p_page) || 1, Math.max(1, Math.ceil(rows.length / pageSize)));
+      const start = (page - 1) * pageSize;
+      return json(res, 200, { items: rows.slice(start, start + pageSize), page, pageSize, total: rows.length });
+    }
+    if (p === "/rest/v1/rpc/payout_account_for") {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {
+        return json(res, 401, { code: "42501", message: "permission denied" });
+      }
+      return json(res, 200, state.payoutAccounts.get(body().p_owner) ?? null);
     }
     // ---------------- Paid cancellations and owner earnings (Phase 9b). Stand-ins; the real tiers, fees
     // and buckets are covered by supabase/tests/cancellation, owner-cancel and earnings. ----

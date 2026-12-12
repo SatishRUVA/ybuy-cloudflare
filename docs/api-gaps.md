@@ -30,7 +30,7 @@ approvals and Stripe calls stay server-side.
 | booking-extend | Booking detail (14f) | `GET/POST /api/bookings/:id/extension`, `/quote`, `/respond`, `/checkout` → quote, owner approval or instant, Stripe charge and webhook-confirmed ledger | Built |
 | booking-late | Booking detail (14f) | `POST /api/bookings/:id/late` `{minutes, note}` → message + notification | Built |
 | booking-receipt | Receipt page, Account (14g) | `GET /api/bookings/:id/receipt` from stored booking amounts, extensions, refunds and ledger balance payments | Built |
-| tax-status | Account → Tax forms (14g) | `GET /api/me/tax` (Stripe Connect requirements + form availability) | Planned |
+| tax-status | Account → Tax forms (14g) | Payout-account state gates Stripe Express dashboard access; outstanding requirements link to onboarding. Stripe issues earnings tax forms; YBuy does not host tax documents | Built in 14g-2 |
 
 ## Content gaps (not API)
 

@@ -5,6 +5,28 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(), push: vi.fn(), invalidate: vi.fn(),
   profile: { firstName: "Ada", lastName: "Jones", city: "Omaha", postalCode: "68132", phone: null },
 }));
+const BOOKING = "80000000-0000-4000-8000-000000000001";
+const receipt = {
+  id: BOOKING,
+  publicCode: "YB-1234",
+  item: "Folding tables",
+  startDate: "2027-03-10",
+  endDate: "2027-03-13",
+  paidAt: "2027-03-01T12:00:00Z",
+};
+const receipts = {
+  items: [receipt],
+  page: 1,
+  pageSize: 20 as const,
+  total: 1,
+};
+const payoutAccount = {
+  accountId: "acct_1",
+  detailsSubmitted: true,
+  payoutsEnabled: true,
+  chargesEnabled: false,
+  requirementsDue: ["external_account"],
+};
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
@@ -34,10 +56,46 @@ beforeEach(() => {
 });
 
 it("keeps profile edits separate from verified phone updates and resumes callbacks after verification", async () => {
-  render(<AccountView email="a@example.com" providers={[]} returnTo="/?help=callback" />);
+  render(
+    <AccountView
+      email="a@example.com"
+      providers={[]}
+      returnTo="/?help=callback"
+      receipts={receipts}
+      payoutAccount={payoutAccount}
+    />,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledOnce());
   expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("phone");
   fireEvent.click(screen.getByRole("button", { name: "Verify phone" }));
   expect(mocks.push).toHaveBeenCalledWith("/?help=callback");
+});
+
+it("shows paid receipt links and Stripe tax-form information when a payout account exists", () => {
+  const manyReceipts = {
+    ...receipts,
+    items: Array.from({ length: 20 }, (_, i) => ({
+      ...receipt,
+      id: `80000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+      item: `Folding table ${i + 1}`,
+    })),
+    total: 21,
+  };
+  render(<AccountView email={null} providers={[]} receipts={manyReceipts} payoutAccount={payoutAccount} />);
+
+  expect(screen.getByRole("link", { name: /^Folding table 1Reference.*$/ })).toHaveAttribute("href", `/bookings/${manyReceipts.items[0]?.id}/receipt`);
+  expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/account?receiptsPage=2");
+  expect(screen.getByRole("heading", { name: "Tax forms" })).toBeVisible();
+  expect(screen.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
+  expect(screen.getByText("Stripe needs more information")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/connect");
+});
+
+it("does not show tax forms when there is no payout account", () => {
+  render(<AccountView email={null} providers={[]} receipts={{ ...receipts, items: [], total: 0 }} payoutAccount={null} />);
+
+  expect(screen.queryByRole("heading", { name: "Tax forms" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Tax forms for your earnings are issued by Stripe.")).not.toBeInTheDocument();
 });

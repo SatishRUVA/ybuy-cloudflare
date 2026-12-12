@@ -56,3 +56,58 @@ test("shows the receipt and prints only its content", async ({ page, request }) 
   await expect(page.getByRole("button", { name: "Print or save as PDF", includeHidden: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "Receipt", exact: true })).toBeVisible();
 });
+
+test("lists paid receipts and shows payout tax-form links on a 375px account page", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await resetMock(request);
+  const { id } = await seedUser(request, { email: "renter@example.com", onboarded: true });
+  const paidReceipts = Array.from({ length: 21 }, (_, index) => {
+    const number = 21 - index;
+    const receiptId = `80000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+    return {
+      id: receiptId,
+      publicCode: `YB-${String(number).padStart(4, "0")}`,
+      item: `Paid booking ${number}`,
+      startDate: "2027-03-10",
+      endDate: "2027-03-13",
+      paidAt: `2027-03-${String(number).padStart(2, "0")}T12:00:00Z`,
+    };
+  });
+  await request.post(`${MOCK}/__mock/account`, {
+    data: {
+      userId: id,
+      paidReceipts,
+      payoutAccount: {
+        accountId: "acct_test",
+        detailsSubmitted: true,
+        payoutsEnabled: true,
+        chargesEnabled: false,
+        requirementsDue: ["external_account"],
+      },
+    },
+  });
+
+  await signInWithEmailCode(page, request, "renter@example.com", "/account");
+  await expect(page.getByRole("heading", { name: "Receipts" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Paid booking 21/ })).toHaveAttribute(
+    "href",
+    `/bookings/${paidReceipts[0]?.id}/receipt`,
+  );
+  await expect(page.locator('a[href$="/receipt"]')).toHaveCount(20);
+  await expect(page.getByRole("heading", { name: "Tax forms" })).toBeVisible();
+  await expect(page.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
+  await expect(page.getByText("Stripe needs more information")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/connect");
+  const receiptLink = page.getByRole("link", { name: /Paid booking 21/ });
+  expect((await receiptLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/\/account\?receiptsPage=2$/);
+  await expect(page.getByRole("link", { name: /Paid booking 1/ })).toBeVisible();
+  await expect(page.locator('a[href$="/receipt"]')).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Previous" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

@@ -18,6 +18,9 @@ import { useMyProfile } from "@/lib/queries/use-profile";
 import { useAuthUser } from "@/lib/queries/use-profile";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { PhoneVerification } from "@/components/onboarding/phone-verification";
+import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import type { PayoutAccount } from "@/lib/payments/connect";
+import type { PaidReceiptPage } from "@/lib/receipt/schema";
 import { PointsBalance } from "./points-balance";
 import { BlockedPeople } from "./blocked-people";
 
@@ -91,7 +94,84 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
   );
 }
 
-function PayoutsSection() {
+function ReceiptsSection({ receipts, returnTo }: { receipts: PaidReceiptPage; returnTo: string }) {
+  const pageHref = (page: number) => {
+    const query = new URLSearchParams({ receiptsPage: String(page) });
+    if (returnTo) query.set("next", returnTo);
+    return `/account?${query.toString()}`;
+  };
+  const date = (value: string) =>
+    new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
+  const lastPage = Math.max(1, Math.ceil(receipts.total / receipts.pageSize));
+
+  return (
+    <section aria-labelledby="receipts-h" className={card}>
+      <h2 id="receipts-h" className={h2}>Receipts</h2>
+      {receipts.items.length === 0 ? (
+        <p className="text-body-md text-muted-foreground">No paid bookings yet.</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-2">
+            {receipts.items.map((receipt) => (
+              <li key={receipt.id}>
+                <Link
+                  href={`/bookings/${receipt.id}/receipt`}
+                  className="flex min-h-11 flex-col justify-center gap-1 rounded-md border border-border p-3 text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span className="text-label-lg">{receipt.item}</span>
+                  <span className="text-body-sm text-muted-foreground">
+                    Reference {receipt.publicCode ?? receipt.id.slice(0, 8)} · {date(`${receipt.startDate}T00:00:00Z`)}
+                    {" – "}{date(`${receipt.endDate}T00:00:00Z`)} · Paid {date(receipt.paidAt)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {lastPage > 1 ? (
+            <nav aria-label="Receipt pages" className="flex flex-wrap items-center gap-2">
+              {receipts.page > 1 ? (
+                <Button asChild variant="secondary" className="min-h-11">
+                  <Link href={pageHref(receipts.page - 1)}>Previous</Link>
+                </Button>
+              ) : null}
+              <span className="text-body-sm text-muted-foreground">
+                Page {receipts.page} of {lastPage}
+              </span>
+              {receipts.page < lastPage ? (
+                <Button asChild variant="secondary" className="min-h-11">
+                  <Link href={pageHref(receipts.page + 1)}>Next</Link>
+                </Button>
+              ) : null}
+            </nav>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TaxFormsSection({ payoutAccount }: { payoutAccount: PayoutAccount }) {
+  return (
+    <section aria-labelledby="tax-forms-h" className={card}>
+      <h2 id="tax-forms-h" className={h2}>Tax forms</h2>
+      <p className="text-body-md text-muted-foreground">Tax forms for your earnings are issued by Stripe.</p>
+      {payoutAccount.requirementsDue.length > 0 ? (
+        <Banner
+          tone="warning"
+          title="Stripe needs more information"
+          description={
+            <Link href="/owner/connect" className="inline-flex min-h-11 items-center text-primary hover:underline">
+              Continue payout setup
+            </Link>
+          }
+        />
+      ) : null}
+      <StripeDashboardButton />
+    </section>
+  );
+}
+
+function PayoutsSection({ hasPayoutAccount }: { hasPayoutAccount: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [notOnboarded, setNotOnboarded] = useState(false);
   async function open() {
@@ -122,9 +202,11 @@ function PayoutsSection() {
           }
         />
       ) : null}
-      <Button variant="secondary" className="self-start" onClick={() => void open()}>
-        Open Stripe dashboard
-      </Button>
+      {!hasPayoutAccount ? (
+        <Button variant="secondary" className="self-start min-h-11" onClick={() => void open()}>
+          Open Stripe dashboard
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -248,7 +330,19 @@ function DeleteSection() {
   );
 }
 
-export function AccountView({ email, providers, returnTo = "" }: { email: string | null; providers: string[]; returnTo?: string }) {
+export function AccountView({
+  email,
+  providers,
+  returnTo = "",
+  receipts,
+  payoutAccount,
+}: {
+  email: string | null;
+  providers: string[];
+  returnTo?: string;
+  receipts: PaidReceiptPage;
+  payoutAccount: PayoutAccount | null;
+}) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <ProfileSection returnTo={returnTo} />
@@ -277,7 +371,9 @@ export function AccountView({ email, providers, returnTo = "" }: { email: string
       </section>
       <RecentPlacesSection />
       <BlockedPeople />
-      <PayoutsSection />
+      <ReceiptsSection receipts={receipts} returnTo={returnTo} />
+      {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
+      <PayoutsSection hasPayoutAccount={payoutAccount !== null} />
       <DeleteSection />
     </div>
   );

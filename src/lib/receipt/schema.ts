@@ -61,3 +61,21 @@ export const ReceiptSchema = z.object({
 });
 
 export type Receipt = z.infer<typeof ReceiptSchema>;
+
+export const PaidReceiptPageSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      publicCode: z.string().nullable(),
+      item: z.string(),
+      startDate: z.iso.date(),
+      endDate: z.iso.date(),
+      paidAt: z.iso.datetime(),
+    }),
+  ),
+  page: z.number().int().positive(),
+  pageSize: z.literal(20),
+  total: z.number().int().nonnegative(),
+});
+
+export type PaidReceiptPage = z.infer<typeof PaidReceiptPageSchema>;

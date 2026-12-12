@@ -26,7 +26,7 @@ export function StripeDashboardButton() {
   };
   return (
     <div className="flex flex-col items-start gap-1">
-      <Button variant="secondary" size="sm" onClick={open} disabled={busy}>
+      <Button variant="secondary" onClick={open} disabled={busy}>
         <ExternalLink aria-hidden="true" className="size-4" />
         Open Stripe dashboard
       </Button>
