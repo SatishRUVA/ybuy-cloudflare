@@ -113,6 +113,37 @@ it("backfills a missing charge fee", async () => {
   });
 });
 
+it("backfills a confirmed extension's missing charge id and fee", async () => {
+  const extensionId = "60000000-0000-4000-8000-000000000002";
+  db({
+    claim_due_transfers: [],
+    payout_reconcile_candidates: {
+      ...none,
+      extensionsMissingCharge: [{ extensionId, bookingId: BOOKING, paymentIntentId: "pi_extension" }],
+    },
+    record_extra_charge_fee: { outcome: "recorded", bookingId: BOOKING },
+  });
+  stripe.paymentIntents.retrieve.mockResolvedValue({
+    id: "pi_extension",
+    latest_charge: {
+      id: "ch_extension",
+      payment_intent: "pi_extension",
+      balance_transaction: { fee: 67 },
+    },
+  });
+  const response = await call("Bearer cron_secret_value");
+  expect(await response.json()).toMatchObject({ extensionCharges: 1, fees: 1, errors: 0 });
+  expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith("pi_extension", {
+    expand: ["latest_charge.balance_transaction"],
+  });
+  expect(rpc).toHaveBeenCalledWith("record_extra_charge_fee", {
+    p_payment_intent: "pi_extension",
+    p_charge_id: "ch_extension",
+    p_fee_cents: 67,
+    p_actor: "cron",
+  });
+});
+
 it("500 when the database fails", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
   expect((await call("Bearer cron_secret_value")).status).toBe(500);

@@ -187,7 +187,6 @@ const MESSAGES: Record<string, string> = {
   extension_closed: "This extension request has closed.",
   extension_not_found: "We couldn't find that extension.",
   extension_needs_support: "Contact Support to extend this booking.",
-  extension_payment_unavailable: "Card payments for extensions aren't available yet.",
   slot_outside_rental: "Choose a window within the rental.",
   windows_not_needed: "Windows are already set for this booking.",
   proposal_closed: "That request has closed.",

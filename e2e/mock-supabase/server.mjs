@@ -968,6 +968,7 @@ const OWNER_TIERS = [
   { label: "Over the limit", min_value_cents: 500001, max_value_cents: null, outcome: "reject" },
 ];
 const OWNER_CONFIG = {
+  checkout_session_minutes: 30,
   min_listing_photos: 3, max_listing_photos: 8, max_photo_bytes: 3145728, max_rental_days: 30,
   max_discount_tiers: 3, max_discount_bps: 5000, max_blocked_ranges: 50, max_delivery_fee_cents: 5000,
   default_delivery_radius_miles: 10, max_delivery_radius_miles: 25, delivery_slot_minutes: 180,
@@ -1023,7 +1024,7 @@ function stripeSession(s) {
     payment_method_types: ["card"],
     customer: s.customer,
     client_reference_id: s.bookingId,
-    metadata: s.balanceId ? { kind: "balance", balance_id: s.balanceId, booking_id: s.bookingId } : { booking_id: s.bookingId },
+    metadata: s.metadata,
     expires_at: s.expiresAt,
     status: s.status,
     payment_status: s.status === "complete" ? "paid" : "unpaid",
@@ -1043,6 +1044,12 @@ function createStripeSession(form) {
     id: `cs_test_mock_${randomBytes(6).toString("hex")}`,
     bookingId: form.get("metadata[booking_id]"),
     balanceId: form.get("metadata[balance_id]"),
+    metadata: Object.fromEntries([...form]
+      .filter(([k]) => k.startsWith("metadata["))
+      .map(([k, v]) => [k.slice(9, -1), v])),
+    paymentIntentMetadata: Object.fromEntries([...form]
+      .filter(([k]) => k.startsWith("payment_intent_data[metadata]["))
+      .map(([k, v]) => [k.slice("payment_intent_data[metadata][".length, -1), v])),
     customer: form.get("customer"),
     amountTotal,
     expiresAt: Number(form.get("expires_at")),
@@ -1053,6 +1060,7 @@ function createStripeSession(form) {
     cancelUrl: form.get("cancel_url"),
     status: "open",
     paymentIntent: null,
+    chargeId: null,
   };
   state.stripe.sessions.set(s.id, s);
   return s;
@@ -1415,6 +1423,24 @@ async function handleStripe(req, res, p, raw) {
   }
   if (p === "/v1/checkout/sessions" && req.method === "POST") {
     return reply(200, stripeSession(createStripeSession(form)));
+  }
+  const paymentIntent = /^\/v1\/payment_intents\/([^/]+)$/.exec(p);
+  if (paymentIntent) {
+    const s = [...state.stripe.sessions.values()].find((item) => item.paymentIntent === paymentIntent[1]);
+    if (!s) return json(res, 404, { error: { type: "invalid_request_error", code: "resource_missing" } });
+    return reply(200, {
+      id: s.paymentIntent,
+      object: "payment_intent",
+      amount_received: s.amountTotal,
+      latest_charge: {
+        id: s.chargeId,
+        object: "charge",
+        payment_intent: s.paymentIntent,
+        payment_method_details: { card: { last4: "4242" } },
+        balance_transaction: { id: `txn_${s.chargeId}`, fee: 0 },
+      },
+      metadata: s.paymentIntentMetadata,
+    });
   }
   const one = /^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/.exec(p);
   if (one) {
@@ -1817,6 +1843,7 @@ const server = createServer(async (req, res) => {
       if (s.status === "open") {
         s.status = "complete";
         s.paymentIntent = `pi_mock_${randomBytes(4).toString("hex")}`;
+        s.chargeId = `ch_mock_${randomBytes(4).toString("hex")}`;
         const ev = signedEvent("checkout.session.completed", s);
         if (state.stripe.defer) state.stripe.deferred.push(ev);
         else await deliverEvent(ev);
@@ -2719,24 +2746,79 @@ const server = createServer(async (req, res) => {
       state.extensions.set(fixture.bookingId, { ...fixture, pending: null });
       return json(res, 200, { ok: true });
     }
+    if (p === "/rest/v1/rpc/begin_extension_checkout") {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const extension = [...state.extensions.values()].find((x) => x.pending?.id === a.p_extension);
+      if (!extension?.pending || extension.pending.chargeClass !== "charge") return json(res, 400, pgError("extension_closed"));
+      if (extension.pending.approvalRequired && !extension.pending.approved) {
+        return json(res, 400, pgError("extension_approval_required"));
+      }
+      if (extension.pending.checkoutSessionId && Date.parse(extension.pending.checkoutExpiresAt) > Date.now()) {
+        return json(res, 400, pgError("extension_payment_in_progress"));
+      }
+      extension.pending.checkoutSessionId = a.p_session_id;
+      extension.pending.checkoutExpiresAt = a.p_session_expires_at;
+      return json(res, 200, { id: a.p_extension, expiresAt: a.p_session_expires_at });
+    }
+    if (p === "/rest/v1/rpc/apply_extension_payment") {
+      const { o } = body();
+      const extensionId = o?.metadata?.extension_id;
+      const extension = [...state.extensions.values()].find((x) => x.paidExtensionIds?.has(extensionId) || x.pending?.id === extensionId);
+      if (!extension) return json(res, 200, { outcome: "ignored" });
+      extension.paidExtensionIds ??= new Set();
+      if (extension.paidExtensionIds.has(extensionId)) {
+        return json(res, 200, { outcome: "already_applied", bookingId: extension.bookingId });
+      }
+      const pending = extension.pending;
+      if (!pending || o.payment_status !== "paid") return json(res, 200, { outcome: "ignored" });
+      if (o.amount_total !== pending.totalCents || Date.parse(pending.expiresAt) <= Date.now()) {
+        const refundId = (pending.refundId ??= randomUUID());
+        return json(res, 200, {
+          outcome: "refund_required",
+          bookingId: extension.bookingId,
+          paymentIntentId: o.payment_intent,
+          amountCents: o.amount_total,
+          refundId,
+          refundStripeKey: `extension_refund:${extensionId}`,
+        });
+      }
+      extension.paidExtensionIds.add(extensionId);
+      for (const d of state.dash.values()) {
+        if (d.details?.[extension.bookingId]) d.details[extension.bookingId].endDate = pending.newEndDate;
+      }
+      extension.pending = null;
+      return json(res, 200, { outcome: "confirmed", bookingId: extension.bookingId });
+    }
+    if ([
+      "/rest/v1/rpc/claim_notification_emails",
+      "/rest/v1/rpc/claim_ops_alert_emails",
+      "/rest/v1/rpc/claim_support_emails",
+    ].includes(p)) {
+      return json(res, 200, []);
+    }
     const extensionRpc = /^\/rest\/v1\/rpc\/(pending_booking_extension|quote_booking_extension|submit_booking_extension|respond_booking_extension)$/.exec(p);
     if (extensionRpc) {
       if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
       const a = body();
       const extension = state.extensions.get(a.p_booking);
-      if (extensionRpc[1] === "pending_booking_extension") return json(res, 200, extension?.pending ?? null);
+      if (extensionRpc[1] === "pending_booking_extension") {
+        if (!extension?.pending) return json(res, 200, null);
+        const { approved: _approved, checkoutSessionId: _session, checkoutExpiresAt: _expires, ...pending } = extension.pending;
+        return json(res, 200, pending);
+      }
       if (!extension) return json(res, 400, pgError("booking_not_found"));
       if (extensionRpc[1] === "quote_booking_extension") {
         return json(res, 200, { ...extension.quote, newEndDate: a.p_new_end });
       }
       if (extensionRpc[1] === "submit_booking_extension") {
         if (a.p_expected_total !== extension.quote.totalCents) return json(res, 400, pgError("price_changed"));
-        if (extension.quote.chargeClass === "charge") return json(res, 400, pgError("extension_payment_unavailable"));
         const id = randomUUID();
-        if (extension.quote.approvalRequired) {
+        if (extension.quote.approvalRequired || extension.quote.chargeClass === "charge") {
           extension.pending = { id, newEndDate: a.p_new_end, totalCents: extension.quote.totalCents,
             expiresAt: new Date(Date.now() + 3600000).toISOString(),
-            chargeClass: extension.quote.chargeClass, approvalRequired: true };
+            chargeClass: extension.quote.chargeClass, approvalRequired: extension.quote.approvalRequired,
+            approved: !extension.quote.approvalRequired };
           return json(res, 200, { id, status: "pending" });
         }
         for (const d of state.dash.values()) {
@@ -2745,8 +2827,20 @@ const server = createServer(async (req, res) => {
         return json(res, 200, { id, status: "confirmed" });
       }
       if (!extension.pending || extension.pending.id !== a.p_extension) return json(res, 400, pgError("extension_closed"));
+      if (!a.p_approve) {
+        extension.pending = null;
+        return json(res, 200, { status: "released" });
+      }
+      if (extension.pending.chargeClass === "charge") {
+        extension.pending.approved = true;
+        return json(res, 200, { id: extension.pending.id, status: "pending", expiresAt: extension.pending.expiresAt });
+      }
+      const endDate = extension.pending.newEndDate;
       extension.pending = null;
-      return json(res, 200, { status: a.p_approve ? "confirmed" : "released" });
+      for (const d of state.dash.values()) {
+        if (d.details?.[a.p_booking]) d.details[a.p_booking].endDate = endDate;
+      }
+      return json(res, 200, { status: "confirmed" });
     }
     const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation|running_late_options|send_running_late)$/.exec(p);
     if (handoffRpc) {
@@ -3070,6 +3164,14 @@ const server = createServer(async (req, res) => {
           : json(res, 406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" })
         : json(res, 200, rows);
     if (p === "/rest/v1/platform_config") return ownerRows([OWNER_CONFIG]);
+    if (p === "/rest/v1/booking_extensions") {
+      const extension = [...state.extensions.values()].find((x) =>
+        x.bookingId === eq("booking_id") && x.pending?.id === eq("id"),
+      );
+      return ownerRows(extension
+        ? [{ approved_at: extension.pending.approved ? new Date().toISOString() : null }]
+        : []);
+    }
     if (p === "/rest/v1/categories") return json(res, 200, [{ id: OWNER_CATEGORY, name: "Tools" }]);
     if (p === "/rest/v1/listing_value_tiers") return json(res, 200, OWNER_TIERS);
     if (p === "/rest/v1/owner_payout_accounts") {

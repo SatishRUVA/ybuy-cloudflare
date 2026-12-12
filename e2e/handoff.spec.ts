@@ -141,6 +141,42 @@ for (const kind of ["zero", "waived"] as const) {
   });
 }
 
+test("pays for an instant charged extension through mock Checkout", async ({ page, request }) => {
+  const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await request.post(`${MOCK}/__mock/extension`, { data: {
+    bookingId: BOOKING,
+    quote: {
+      extraDays: 1, rentalCents: 3900, serviceFeeCents: 400, totalCents: 4300,
+      chargeCents: 4300, waivedCents: 0, chargeClass: "charge", approvalRequired: false,
+      timezone: "UTC",
+      windows: [{
+        start: "2099-03-13T10:00:00Z", end: "2099-03-13T11:00:00Z", deliverySlotId: null,
+        full: false, sameTime: true,
+      }],
+    },
+  } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+  await page.getByRole("button", { name: "Extend rental" }).click();
+  const dialog = page.getByRole("dialog", { name: "Extend your rental" });
+  await dialog.getByLabel("New return date").fill("2099-03-13");
+  await expect(dialog.getByRole("button", { name: "Pay $43.00" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Pay $43.00" }).click();
+  await expect(page.getByRole("heading", { name: "Mock Stripe Checkout" })).toBeVisible();
+  await expect(page.getByTestId("stripe-amount")).toHaveText("Pay $43.00");
+  await page.getByRole("button", { name: "Pay" }).click();
+  await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+
+  const stripeState = await (await request.get(`${MOCK}/__mock/stripe/state`)).json() as {
+    sessions: { metadata: Record<string, string>; paymentIntentMetadata: Record<string, string> }[];
+  };
+  expect(stripeState.sessions[0]).toMatchObject({
+    metadata: { kind: "extension", extension_id: expect.any(String), booking_id: BOOKING },
+    paymentIntentMetadata: { kind: "extension", extension_id: expect.any(String), booking_id: BOOKING },
+  });
+});
+
 test("extension dialog works with keyboard and reduced motion on a 375px screen", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });

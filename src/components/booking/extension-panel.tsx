@@ -10,7 +10,14 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { LocalTime } from "@/components/ui/local-time";
 import { RadioCard, RadioCardGroup } from "@/components/ui/radio-card";
-import { ExtensionQuoteSchema, PendingExtensionSchema, type ExtensionQuote, type PendingExtension } from "@/lib/booking/extension-schema";
+import {
+  ExtensionCheckoutResponseSchema,
+  ExtensionQuoteSchema,
+  ExtensionSubmissionSchema,
+  PendingExtensionResponseSchema,
+  type ExtensionQuote,
+  type PendingExtensionResponse,
+} from "@/lib/booking/extension-schema";
 import { formatSlotRange } from "@/lib/handoff/format";
 import { formatCents } from "@/lib/search/format";
 import { useViewerTimeZone } from "@/lib/time/use-viewer-time-zone";
@@ -28,7 +35,7 @@ async function readResponse(response: Response): Promise<unknown> {
 export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "renter" | "owner" }) {
   const router = useRouter();
   const viewerTz = useViewerTimeZone();
-  const [pending, setPending] = useState<PendingExtension | null>(null);
+  const [pending, setPending] = useState<PendingExtensionResponse | null>(null);
   const [loadingPending, setLoadingPending] = useState(true);
   const [open, setOpen] = useState(false);
   const [endDate, setEndDate] = useState("");
@@ -39,19 +46,47 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [decision, setDecision] = useState<"approve" | "decline" | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
-  const loadPending = useCallback(async () => {
+  const loadPending = useCallback(async (): Promise<PendingExtensionResponse | null | undefined> => {
     try {
       const body = await readResponse(await fetch(`/api/bookings/${bookingId}/extension`, { cache: "no-store" }));
-      setPending(body === null ? null : PendingExtensionSchema.parse(body));
+      const next = body === null ? null : PendingExtensionResponseSchema.parse(body);
+      setPending(next);
+      return next;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load the extension. Try again.");
+      return undefined;
     } finally {
       setLoadingPending(false);
     }
   }, [bookingId]);
 
   useEffect(() => { void loadPending(); }, [loadPending]);
+
+  useEffect(() => {
+    setConfirming(new URLSearchParams(window.location.search).get("extension") === "confirming");
+  }, []);
+
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setInterval(() => {
+      void loadPending().then((next) => {
+        if (next === null) {
+          setConfirming(false);
+          router.refresh();
+          router.replace(`/bookings/${bookingId}`);
+        }
+      });
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [bookingId, confirming, loadPending, router]);
+
+  useEffect(() => {
+    if (!pending?.approvalRequired || pending.approved) return;
+    const timer = window.setInterval(() => { void loadPending(); }, 2000);
+    return () => window.clearInterval(timer);
+  }, [loadPending, pending?.approved, pending?.approvalRequired]);
 
   useEffect(() => {
     if (!open || !endDate) return;
@@ -95,13 +130,48 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
           expectedTotalCents: quote.totalCents,
         }),
       });
-      await readResponse(response);
+      const created = ExtensionSubmissionSchema.parse(await readResponse(response));
+      if (quote.chargeClass === "charge" && !quote.approvalRequired) {
+        setOpen(false);
+        setNotice(null);
+        await loadPending();
+        const payment = ExtensionCheckoutResponseSchema.parse(await readResponse(await fetch(
+          `/api/bookings/${bookingId}/extension/checkout`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ extensionId: created.id }),
+          },
+        )));
+        window.location.assign(payment.url);
+        return;
+      }
       setOpen(false);
       setNotice(quote.approvalRequired ? "Your request was sent to the owner." : "Your return date has been updated.");
       await loadPending();
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't extend the booking. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const payExtension = async (extensionId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const payment = ExtensionCheckoutResponseSchema.parse(await readResponse(await fetch(
+        `/api/bookings/${bookingId}/extension/checkout`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ extensionId }),
+        },
+      )));
+      window.location.assign(payment.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't open payment. Try again.");
     } finally {
       setBusy(false);
     }
@@ -130,6 +200,7 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
 
   return (
     <section aria-label="Rental extension" className="flex flex-col items-start gap-3">
+      {confirming ? <Banner tone="warning" title="Confirming your payment…" /> : null}
       {notice ? <Banner tone="success" title={notice} /> : null}
       {error && !open ? <Banner tone="error" title={error} /> : null}
       {pending ? (
@@ -137,12 +208,28 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
           <h2 className="text-title-md">Extension request</h2>
           <p className="text-body-md">Return on {formatDateSpan(pending.newEndDate, pending.newEndDate)}.</p>
           <p className="text-body-md text-muted-foreground"><LocalTime iso={pending.expiresAt} prefix="Respond by " /></p>
-          {role === "owner" && pending.approvalRequired ? (
+          {role === "owner" && pending.approvalRequired && !pending.approved ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button variant="accent" onClick={() => setDecision("approve")}>Approve extension</Button>
               <Button variant="secondary" onClick={() => setDecision("decline")}>Decline extension</Button>
             </div>
-          ) : <p className="text-body-md">Waiting for the owner to respond.</p>}
+          ) : role === "renter" && pending.chargeClass === "charge" ? (
+            <div className="mt-2 flex flex-col items-start gap-2">
+              <p className="text-body-md">
+                <LocalTime iso={pending.expiresAt} prefix={pending.approved ? "Pay by " : "Request expires "} />
+              </p>
+              {pending.approved ? (
+                <Button variant="accent" onClick={() => void payExtension(pending.id)} loading={busy}
+                  disabled={busy} className="min-w-[11rem]">
+                  {busy ? "Opening payment…" : `Pay ${formatCents(pending.totalCents)}`}
+                </Button>
+              ) : <p className="text-body-md">Waiting for the owner to respond.</p>}
+            </div>
+          ) : role === "renter" ? (
+            <p className="text-body-md">Waiting for the owner to respond.</p>
+          ) : pending.approvalRequired && pending.approved ? (
+            <p className="text-body-md">The renter is completing payment.</p>
+          ) : null}
         </div>
       ) : role === "renter" && !loadingPending ? (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -154,8 +241,15 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
               <>
                 <DialogClose asChild><Button variant="ghost">Keep current dates</Button></DialogClose>
                 <Button variant="accent" onClick={() => void submit()} loading={busy}
-                  disabled={!quote || quote.newEndDate !== endDate || !windowStart || quote.chargeClass === "charge" || loadingQuote}>
-                  {quote?.approvalRequired ? "Request extension" : "Confirm extension"}
+                  disabled={!quote || quote.newEndDate !== endDate || !windowStart || loadingQuote}
+                  className="min-w-[11rem]">
+                  {busy && quote?.chargeClass === "charge" && !quote.approvalRequired
+                    ? "Opening payment…"
+                    : quote?.approvalRequired
+                      ? "Request extension"
+                      : quote?.chargeClass === "charge"
+                        ? `Pay ${formatCents(quote.chargeCents)}`
+                        : "Confirm extension"}
                 </Button>
               </>
             }
@@ -188,7 +282,6 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
                     <div className="flex justify-between gap-3 border-t border-border pt-2 text-label-lg"><dt>Due now</dt><dd>{formatCents(quote.chargeCents)}</dd></div>
                   </dl>
                   {quote.chargeClass === "waived" ? <p className="text-body-md">The {formatCents(quote.waivedCents)} total is waived.</p> : null}
-                  {quote.chargeClass === "charge" ? <Banner tone="warning" title="Card payments for extensions aren't available yet." /> : null}
                   {!windowStart && quote.windows.some((window) => !window.full) ? (
                     <p className="text-body-md">Choose a return window to continue.</p>
                   ) : null}

@@ -38,5 +38,15 @@ export const PendingExtensionSchema = z.object({
   approvalRequired: z.boolean(),
 });
 
+export const PendingExtensionResponseSchema = PendingExtensionSchema.extend({ approved: z.boolean() });
+
+export const ExtensionSubmissionSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(["pending", "confirmed"]),
+});
+
+export const ExtensionCheckoutResponseSchema = z.object({ url: z.url() });
+
 export type ExtensionQuote = z.infer<typeof ExtensionQuoteSchema>;
 export type PendingExtension = z.infer<typeof PendingExtensionSchema>;
+export type PendingExtensionResponse = z.infer<typeof PendingExtensionResponseSchema>;
