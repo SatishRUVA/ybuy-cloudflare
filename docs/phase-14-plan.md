@@ -64,7 +64,8 @@ docs/ui-motion-rules.md checklist ticked.
 |---|---|---|---|
 | 1 | 14f-2a Hold the days | `booking_extensions` table + RLS; pending extensions count toward stock and return-slot capacity; RPCs request / confirm / release; expiry from config | DB tests: overlap refused, slot taken refused, confirm frees original window, release keeps it, double confirm idempotent |
 | 2 | 14f-2b Dialog + approval | Quote API, Extend dialog (return window preselect, price lines, What happens), request API, owner Approve/Decline + notification, $0/waived confirm | Unit tests + e2e instant $0/waived extend and owner decline |
-| 3 | 14f-2c Payments | Stripe charge (idempotency = extension id), webhook confirm, failure/expiry release, ledger rows (extension_rental, extension_service_fee, extension_waiver), owner payout share | DB + webhook tests; e2e paid extend (Stripe mock) |
+| 3a | 14f-2c-a Payments DB | docs/phase-14f-2c-spec.md "Session 3a" only | The 3a DB test list in the spec |
+| 3b | 14f-2c-b Payments app | docs/phase-14f-2c-spec.md "Session 3b" only | 3b tests + e2e paid extend (Stripe mock) |
 | 4 | 14f-3 Pickup checklist | At-pickup card before the PIN (check item, condition photos via photo-field, give PIN); Running late 375px/keyboard/reduced-motion/contrast fixes | e2e checklist → PIN; review checklist ticked |
 | 5 | 14g-1 Receipt | `/bookings/[id]/receipt` from money_ledger (all lines incl. extensions, waivers, refunds, card last 4, public code), print styles | Unit tests for line building incl. extension/waiver; e2e print view |
 | 6 | 14g-2 Account money | Account → Receipts list, Tax forms (Connect tax-info status + link; no thresholds/advice) | Unit + e2e |
