@@ -16,6 +16,7 @@ Dev: Claude Code on Windows (PowerShell). Local Supabase on Podman via `pnpm sup
 - Users cannot book their own listings or bid on their own auctions. Ratings are kept per role. Owners can publish without payout setup; Stripe Connect setup is required before the first payout, and earnings are held until then.
 - Sign-in: Google and email only. Facebook and Apple stay disabled via config.
 - Listing, availability, handoff and bidding rules live in docs/listing-rules.md; the reference UI is public/ybuy-list-item-prototype.html. Never show owners internal value tiers or limits.
+- Customer-site redesign: plan in docs/phase-14-plan.md; reference UI is public/ybuy-customer-prototype.html (palette, motion, copy and layouts). Business values still come from the server.
 - Bidding is opened only on live listings, never in the wizard. Auctions are pickup-only.
 - Address entry uses the shared AddressAutocomplete component; the Google key is server-only.
 

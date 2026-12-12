@@ -124,6 +124,45 @@ done; this is what stands between it and real customers. Details live in
 - [ ] Damage waiver wording ("waiver", not "insurance") and claim rules match the terms (api-gaps
       `legal-protection`).
 
+### 5a. Compliance audit (Dec 11, 2026): to do before launch
+
+From the 14-point "don't get sued" audit of the prototypes. Deferred on purpose; not legal advice.
+Final wording of every policy needs counsel sign-off.
+
+**P0: before launch**
+- [ ] Legal pages: `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/refunds`, `/legal/accessibility`,
+      `/legal/copyright`, versioned in Supabase with "Last updated", linked in a site-wide footer.
+- [ ] Sign-up: unticked "I agree to the Terms and Privacy Policy" checkbox; record user, policy, version and time;
+      re-prompt when the Terms version changes.
+- [ ] Remove unsupported claims: replace "Phone and ID verified" with what is true per user ("Email and age
+      verified"; "ID verified" only after a passed Stripe Identity check). Audit "verified / insured /
+      guaranteed / safe / protected" copy.
+- [ ] Listing photos: required "I took these photos or have the right to use them" checkbox, stored on the listing.
+- [ ] Copyright (DMCA): register a designated agent with the US Copyright Office (renew every 3 years), publish
+      it on `/legal/copyright`, add "Report this listing or photo" → Trust & Safety queue.
+- [ ] Refund page generated from the same config the app uses (fees, $50 waiver cap, deposit timing).
+
+**P1: first month**
+- [ ] All-in price on cards and listing page once dates are picked; owners see earnings after the 12% fee.
+- [ ] Reviews policy (FTC 16 CFR Part 465): completed bookings only, no incentives, no self/linked reviews,
+      owners can reply but not edit or hide; "Report review" with moderation for policy reasons only.
+- [ ] Account → Privacy: "Download my data" (JSON) and "Delete my account" (blocked while bookings, payouts or
+      disputes are open; keep records tax and Stripe require).
+- [ ] Separate, unticked marketing-email opt-in; store and allow withdrawing every consent.
+
+**P2: when analytics, embeds or new states are added**
+- [ ] Cookie banner (Accept all / Reject all / Choose, equal weight) + cookie settings link, or cookieless analytics.
+- [ ] Maps and video load only after click or consent (Stripe is essential).
+- [ ] Data map and retention schedule in admin; scheduled deletion or anonymisation job.
+- [ ] Check state privacy laws (Nebraska Data Privacy Act exempts SBA small businesses except selling sensitive
+      data without consent) before expanding to other states.
+
+**Staff tools**
+- [ ] Admin → Legal & compliance: policy versions and acceptance counts, consent records, retention schedule,
+      DMCA agent details and renewal date.
+- [ ] Support case types: copyright takedown, review report, data export/deletion request, privacy question →
+      Trust & Safety with a deadline.
+
 ## 6. Final manual test script
 
 Use live mode with two real accounts (A owns, B rents) and small amounts. Tick each.
