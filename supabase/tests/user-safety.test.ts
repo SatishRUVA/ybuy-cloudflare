@@ -42,13 +42,28 @@ it("blocks both directions from messaging, booking, and request replies; hides t
   );
 
   await t.as("authenticated", OWNER);
-  await t.one("select public.block_user($1) as r", [RENTER]);
+  const preview = await t.one<{ bookings: { id: string; listingTitle: string }[]; blockedByViewer: boolean }>(
+    "select public.blocked_pair_bookings($1) as r", [RENTER],
+  );
+  expect(preview).toMatchObject({ blockedByViewer: false, bookings: [{ id: booking, listingTitle: "Party tent" }] });
+  const blocked = await t.one<{ bookings: { id: string }[]; blockedByViewer: boolean }>(
+    "select public.block_user($1) as r", [RENTER],
+  );
+  expect(blocked).toMatchObject({ blockedByViewer: true, bookings: [{ id: booking }] });
   await t.fails("select public.reply_to_item_request($1, $2)", /blocked_pair/, [request.id, LISTING]);
-  await t.fails("select public.list_messages($1)", /blocked_pair/, [booking]);
+  const ownerThread = await t.one<{ blocked: boolean; blockedByViewer: boolean; messages: { id: number }[] }>(
+    "select public.list_messages($1) as r", [booking],
+  );
+  expect(ownerThread).toMatchObject({ blocked: true, blockedByViewer: true, messages: [{ id: message.id }] });
   await expect(book(t, { start: 8, end: 9 })).rejects.toThrow(/blocked_pair/);
   await t.as("authenticated", RENTER);
+  const renterThread = await t.one<{ blocked: boolean; blockedByViewer: boolean; messages: { id: number }[] }>(
+    "select public.list_messages($1) as r", [booking],
+  );
+  expect(renterThread).toMatchObject({ blocked: true, blockedByViewer: false, messages: [{ id: message.id }] });
   await t.fails("select public.send_message($1, 'After block')", /blocked_pair/, [booking]);
-  expect(message.id).toBeGreaterThan(0);
+  await t.as("authenticated", OWNER);
+  await t.fails("select public.send_message($1, 'After block')", /blocked_pair/, [booking]);
 });
 
 it("hides blocked owners' listings and requests only from the blocker and supports unblocking", async () => {
@@ -110,6 +125,7 @@ it("routes person, listing, and message reports into the Safety support queue", 
   );
   await t.fails("select public.report_user('person', $1, 'harassment')", /invalid_request/, [RENTER]);
   await t.fails("select public.report_user('person', $1, 'made_up_reason')", /invalid_request/, [OTHER]);
+  await t.fails("select public.report_user('person', $1, 'other', $2)", /invalid_request/, [OWNER, "x".repeat(1001)]);
 
   const booking = await book(t);
   await confirm(t, booking);

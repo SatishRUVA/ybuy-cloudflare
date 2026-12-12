@@ -1,13 +1,13 @@
 # Phase 14d review — blocked
 
-## Built so far
-- Added a new migration for `user_blocks` and `user_reports`, with RLS, customer RPCs, block checks on bookings, messages and request replies, and server-side discovery filtering.
-- Safety reports create `Safety`-tagged tickets in the existing support inbox.
-
-## Validation
-- `pnpm q:unit:file supabase/tests/user-safety.test.ts` — last run: 4 passed, 1 failed because the profile fixture was not eligible for `public_profile`. The fixture now sets city, but the correction was not rerun after the repeated failure.
-- `pnpm q:types` and `pnpm q:lint` passed.
+## Built and verified
+- The follow-up migration keeps message history readable after blocking, refuses new messages, returns open bookings for the block warning, and limits report details.
+- `pnpm q:unit:file supabase/tests/user-safety.test.ts`: 5 passed. The previously failing profile fixture also passed unchanged.
+- `pnpm q:unit:file src/lib/safety/schema.test.ts` and `pnpm q:unit:file src/components/account/account-view.test.tsx` passed. The safety action test passed after correcting a report-label locator.
+- `pnpm q:types` passed.
 
 ## Blocker and remaining work
-- Stopped after the same profile-fixture failure recurred, per the stop rule. API routes, profile listing/badges, Report/Block dialogs, Account → Blocked people, messaging UX, and e2e coverage are not implemented. The API-gap rows remain Planned.
-- No age-verification or Stripe Identity result exists in the current schema; do not display those badges without verified source data.
+- The isolated mock-backed browser test timed out twice while the development server compiled: first waiting for sign-in options, then during the post-sign-in navigation. Stopped under the repeated-problem rule; the safety flow and updated messaging spec have not passed end-to-end.
+- `pnpm q:lint` failed on unescaped apostrophes in the unfinished safety components and on generated development-server files. The temporary server and generated files were removed after the run. Lint was not rerun.
+- API routes, profile, search, block/report dialogs, blocked-people UI, messaging changes, and mock/e2e changes remain uncommitted and require validation. Phase 14d is incomplete; API-gap rows remain Planned.
+- No verified age or Stripe Identity result exists; show neither badge.
