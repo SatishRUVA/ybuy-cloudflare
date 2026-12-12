@@ -104,3 +104,10 @@ docs/ui-motion-rules.md checklist ticked.
   Add a payouts test with a non-extension refund on a second payment intent to prove the rental share is unchanged.
 - Refund after an extension payout was already sent: reuse the existing transfer-reversal path the rental share uses
   (reverse up to the refund's `owner_cents` from that extension's transfer). Test it.
+
+### Restart after the Dec 12 audit (see docs/phase-14-audit.md)
+- R0/R1 done: extension migrations consolidated into `20270108150300_rental_extensions.sql` (proven identical) plus
+  `20270108150400_rental_payment_fixes.sql` (refund filter, extension clawback, failed-payout clawback cancel); the
+  security test fix (H1). Full unit suite green.
+- Next: R2 (E1–E3), then session 3b (payments app; its database part and the two 14f-2c-a audit fixes are already
+  done), then sessions 4–9. **Every session now ends with the full unit suite (`pnpm q:unit`), not only touched files.**

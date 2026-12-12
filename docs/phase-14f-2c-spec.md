@@ -16,8 +16,9 @@ Paid extensions work exactly like renter balance payments. Copy their shape:
 | Owner share row | `charge_owner_item(b, kind, part, gross, source_charge_id)` in `20261209120000_late_fees_damage_claims.sql` (~429) |
 | Mock Checkout in e2e | balance session metadata in `e2e/mock-supabase/server.mjs` (~1026) |
 
-Existing extension code: `20270108150400_rental_reservations.sql` (holds, confirm, release) and
-`20270108150500_rental_approval.sql` (quote, submit, respond, waiver ledger, payout patch).
+Existing extension code (consolidated Dec 12): `20270108150300_rental_extensions.sql` (all extension tables and
+functions, including the 3a payment database work) and `20270108150400_rental_payment_fixes.sql`.
+Session 3a is done; for 3b only the app work remains.
 
 ## Session 3a: database (one migration `20270108150600_extension_payments.sql` + DB tests)
 

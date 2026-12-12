@@ -51,7 +51,7 @@ async function applyExtension(id: string, charge: string | null, amount = 650, f
   );
 }
 
-it("keeps extension holds in every patched stock, capacity, and booking guard function", async () => {
+it("keeps the Phase 14 logic in every function it patched in place", async () => {
   const expected: Array<[string, string]> = [
     ["public.listing_units_available(uuid,date,date)", "booking_reserved_last_day"],
     ["public.listing_unavailable_days(uuid,integer,date,date)", "booking_reserved_last_day"],
@@ -61,7 +61,11 @@ it("keeps extension holds in every patched stock, capacity, and booking guard fu
     ["public.bookings_before_write()", "booking_extensions"],
     ["public.payout_schedule_booking(public.bookings)", "payout_schedule_extensions"],
     ["public.booking_money_check(uuid)", "o.kind = 'extension'"],
-    ["public.booking_money_check(uuid)", "r.payment_intent_id = pay.payment_intent_id"],
+    ["public.booking_money_check(uuid)", "r.extension_id is null"],
+    ["public.booking_owner_net_cents(public.bookings)", "r.extension_id is null"],
+    ["public.pickup_slot_used(uuid,timestamp with time zone,uuid)", "booking_extensions"],
+    ["public.queue_transfer_reversal(public.bookings,integer,text)", "'cancelled'"],
+    ["public.record_transfer_result(uuid,text,boolean,text,boolean)", "owner_transfer_cancel_unsent_reversals"],
     ["public.confirm_booking_extension(uuid)", "e.paid_at is null"],
     ["public.release_booking_extension(uuid)", "extension_payment_in_progress"],
     ["public.respond_booking_extension(uuid,uuid,boolean)", "Approved. Pay by"],
@@ -775,4 +779,102 @@ it("sends a late update and notification only for booking parties", async () => 
   await t.fails("select public.send_running_late($1, 15, null)", /blocked_pair/, [id]);
   await t.as("authenticated", OTHER);
   await t.fails("select public.send_running_late($1, 15, null)", /booking_not_found/, [id]);
+});
+
+// --- Payout fixes (audit, Dec 12, 2026) -----------------------------------------------------------
+
+async function paidBookingWithExtension(chargeOriginal: string, chargeExtension: string) {
+  await payoutsOn(t);
+  const id = await book(t);
+  await confirm(t, id);
+  await t.as("superuser");
+  const pi = await t.one<string>("select payment_intent_id as r from public.booking_payments where booking_id = $1", [id]);
+  await t.as("service_role");
+  await t.db.query("select public.record_charge_fee($1, $2, 0)", [pi, chargeOriginal]);
+  const extension = await paidReservation(id, 6);
+  expect((await applyExtension(extension, chargeExtension)).outcome).toBe("confirmed");
+  await finishBooking(id);
+  return { id, pi, extension };
+}
+
+let refundSeq = 0;
+async function refund(bookingId: string, paymentIntent: string, cents: number, ownerCents: number, extension: string | null = null) {
+  await t.as("superuser");
+  return t.one<string>(
+    `insert into public.payment_refunds (booking_id, payment_intent_id, amount_cents, reason, owner_cents, extension_id)
+     values ($1, $2, $3, $6, $4, $5) returning id as r`,
+    [bookingId, paymentIntent, cents, ownerCents, extension, `audit test ${++refundSeq}`],
+  );
+}
+
+async function transferResult(id: string, ok: boolean) {
+  await t.as("service_role");
+  await t.db.query("select public.record_transfer_result($1, $2, $3, 'test', true)", [id, ok ? `tr_${id.slice(0, 8)}` : null, ok]);
+  await t.as("superuser");
+}
+
+async function reversals(transferId: string) {
+  await t.as("superuser");
+  return t.one<Array<{ status: string; amount_cents: number }>>(
+    "select coalesce(jsonb_agg(jsonb_build_object('status', status, 'amount_cents', amount_cents)), '[]') as r from public.transfer_reversals where owner_transfer_id = $1",
+    [transferId],
+  );
+}
+
+it("reduces the rental share by non-extension refunds on any payment but never by extension refunds", async () => {
+  const { id, extension } = await paidBookingWithExtension("ch_fix_orig_1", "ch_fix_ext_1");
+  const net = () => t.one<number>("select public.booking_owner_net_cents(b) as r from public.bookings b where b.id = $1", [id]);
+  expect(await net()).toBe(1000);
+  await refund(id, "pi_other_fee_charge", 300, 300);
+  expect(await net()).toBe(700);
+  await refund(id, `pi_${extension}`, 200, 200, extension);
+  expect(await net()).toBe(700);
+});
+
+it("claws back an extension refund from that extension's sent transfer only", async () => {
+  const { id, extension } = await paidBookingWithExtension("ch_fix_orig_2", "ch_fix_ext_2");
+  const due = await claim(t);
+  const ext = due.find((row) => row.sourceChargeId === "ch_fix_ext_2")!;
+  const share = due.find((row) => row.sourceChargeId === "ch_fix_orig_2")!;
+  await transferResult(ext.id, true);
+  await transferResult(share.id, true);
+  await refund(id, `pi_${extension}`, 650, 200, extension);
+  expect(await reversals(ext.id)).toEqual([{ status: "pending", amount_cents: 200 }]);
+  expect(await reversals(share.id)).toEqual([]);
+  await refund(id, `pi_${extension}`, 1, 0, extension); // owner share 0: nothing to claw back
+  expect(await reversals(ext.id)).toHaveLength(1);
+});
+
+it("cancels a queued extension clawback when the transfer fails and retries the reduced amount", async () => {
+  const { id, extension } = await paidBookingWithExtension("ch_fix_orig_3", "ch_fix_ext_3");
+  const ext = (await claim(t)).find((row) => row.sourceChargeId === "ch_fix_ext_3")!;
+  expect(ext.amountCents).toBe(500);
+  await refund(id, `pi_${extension}`, 650, 200, extension);
+  expect(await reversals(ext.id)).toEqual([{ status: "pending", amount_cents: 200 }]);
+  await transferResult(ext.id, false);
+  expect(await reversals(ext.id)).toEqual([{ status: "cancelled", amount_cents: 200 }]);
+  await t.db.query("update public.owner_transfers set next_attempt_at = now() - interval '1 minute' where id = $1", [ext.id]);
+  const retry = (await claim(t)).find((row) => row.id === ext.id)!;
+  expect(retry.amountCents).toBe(300);
+  await t.as("service_role");
+  expect(await t.one<unknown[]>("select public.claim_due_reversals() as r")).toEqual([]);
+});
+
+it("cancels a queued rental-share clawback when the transfer fails, so the refund is recovered once", async () => {
+  const { id, pi } = await paidBookingWithExtension("ch_fix_orig_4", "ch_fix_ext_4");
+  const share = (await claim(t)).find((row) => row.sourceChargeId === "ch_fix_orig_4")!;
+  expect(share.amountCents).toBe(1000);
+  const refundId = await refund(id, pi, 300, 300);
+  await t.as("superuser");
+  await t.db.query("select public.queue_transfer_reversal(b, 300, $2) from public.bookings b where b.id = $1", [id, `refund:${refundId}`]);
+  expect(await reversals(share.id)).toEqual([{ status: "pending", amount_cents: 300 }]);
+  await transferResult(share.id, false);
+  expect(await reversals(share.id)).toEqual([{ status: "cancelled", amount_cents: 300 }]);
+  await t.db.query("update public.owner_transfers set next_attempt_at = now() - interval '1 minute' where id = $1", [share.id]);
+  expect((await claim(t)).find((row) => row.id === share.id)!.amountCents).toBe(700);
+  await transferResult(share.id, true);
+  // A later refund still has its full room on the retried transfer (cancelled clawbacks don't count).
+  const second = await refund(id, pi, 100, 100);
+  await t.db.query("select public.queue_transfer_reversal(b, 100, $2) from public.bookings b where b.id = $1", [id, `refund:${second}`]);
+  expect((await reversals(share.id)).filter((r) => r.status === "pending")).toEqual([{ status: "pending", amount_cents: 100 }]);
 });

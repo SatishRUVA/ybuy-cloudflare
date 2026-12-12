@@ -29,9 +29,10 @@ Dev: Claude Code on Windows (PowerShell). Local Supabase on Podman via `pnpm sup
 - End of every phase or sub-phase: write docs/phase-<id>-review.md (under 250 words): what was built, test files to run, decisions, open questions.
 
 ## Tests and output
+- End of every session or sub-phase: run the FULL unit suite once (`pnpm q:unit`); cross-cutting tests (security, money checks) only run there.
 - While working: run only the test file for the code you changed: `pnpm q:unit:file <path>`, `pnpm q:e2e:file <spec>` (desktop project only), `pnpm q:types`, `pnpm q:lint`.
 - E2E always runs against a production build: `pnpm build:e2e`, then `pnpm q:e2e:file <spec>`; rebuild after src changes. Never start `next dev` or your own mock server for tests. A build/compile timeout is not a test failure.
-- At the end: run `pnpm q:types` and `pnpm q:lint` once. Do not run `pnpm check`, `pnpm check:e2e`, next build, Lighthouse or screenshots unless the prompt asks; the user runs the full suites.
+- At the end: run `pnpm q:types` and `pnpm q:lint` once. Do not run `pnpm check`, `pnpm check:e2e`, next build, Lighthouse or screenshots unless the prompt asks; the user runs `pnpm check` / `pnpm check:e2e` (the full unit suite above is the one exception).
 - Never run `pnpm test`, `pnpm lint` or `pnpm test:e2e` directly. Never print or re-read full logs; read only the failing lines from .logs/*.log.
 - Do not re-run a passing test. A flaky test that passes on rerun: note it in the review doc and move on.
 

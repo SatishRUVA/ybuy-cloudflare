@@ -31,17 +31,26 @@ learned into the review doc so the next session starts from it.
   extension/cron setups). Name payment-related files `..._rental_*`.
 - `supabase/migrations/20270106122100_booking_mode_types.sql` and `..._122200_booking_mode_config.sql` are verbatim
   copies from `origin/feat/booking-mode`. Never edit them. Merge `feat/booking-mode` after Phase 14.
-- **Runtime-patched functions.** Phase 14 changed these existing functions by rewriting their source at migration
-  time (`pg_get_functiondef` + `replace` + `execute`). Any future migration that `create or replace`s one of them
-  must keep the Phase 14 logic, and `supabase/tests/rental-extensions.test.ts` → "keeps extension holds in every
-  patched…" must list every one:
-  `listing_units_available`, `listing_unavailable_days`, `lock_rental_extension`, `get_delivery_slots`,
-  `create_booking_unchecked`, `respond_reschedule`, `bookings_before_write`, `payout_schedule_booking`,
-  `booking_money_check`, `confirm_booking_extension`, `release_booking_extension`, `respond_booking_extension`,
-  `claim_due_transfers`, `owner_transfers_dispute_guard`, `record_extra_charge_fee`, `apply_stripe_money_event`,
-  `apply_dispute_event`, `payout_reconcile_candidates`.
-  Prefer a new wrapper function over patching another function. If you must patch, raise an exception when the
-  pattern is not found (as the existing patches do) and add the function to that test.
+- **Extension migrations were consolidated on Dec 12, 2026.** `20270108150300_rental_extensions.sql` holds all
+  extension tables and functions (each new function written once) and `20270108150400_rental_payment_fixes.sql` the
+  audit payout fixes. Proven identical to the four earlier files (catalog comparison) before the fixes were added.
+  Don't add fix-on-fix migrations inside an unmerged feature: change the feature's own migration instead (allowed
+  only while it has never been applied to a hosted database), or add one new migration per real change.
+- **Functions changed in place (runtime patches).** Functions that existed before Phase 14 are changed by rewriting
+  their live source (`pg_get_functiondef` + `replace` + `execute`, failing if the anchor is missing), which keeps
+  other branches' changes. `supabase/tests/rental-extensions.test.ts` → "keeps the Phase 14 logic in every function
+  it patched in place" must list every one:
+  `listing_units_available`, `listing_unavailable_days`, `get_delivery_slots`, `create_booking_unchecked`,
+  `respond_reschedule`, `bookings_before_write`, `pickup_slot_used`, `booking_owner_net_cents`,
+  `payout_schedule_booking`, `booking_money_check`, `claim_due_transfers`, `owner_transfers_dispute_guard`,
+  `record_extra_charge_fee`, `apply_stripe_money_event`, `apply_dispute_event`, `payout_reconcile_candidates`,
+  `queue_transfer_reversal`, `record_transfer_result`.
+  Prefer a new function over patching another one. If you must patch, raise an exception when the anchor is not
+  found and add the function to that test.
+- **Merging `feat/booking-mode` later:** its `20270106122400_booking_requests.sql` fully redefines
+  `bookings_before_write` (and others) and sorts before Phase 14. On a database that already has Phase 14, running it
+  would erase Phase 14's end-date rule. Before merging, rename its migrations to timestamps after Phase 14 and turn
+  its `bookings_before_write` redefinition into a guarded patch (or re-apply Phase 14's rule after it).
 - Every new table: RLS on, explicit revoke/grant, SECURITY DEFINER functions with `set search_path = ''`.
 - Before Phase 14 is merged, none of its migrations are on the hosted dev project. Do not push them separately.
 
@@ -63,7 +72,9 @@ learned into the review doc so the next session starts from it.
 | Extension payouts | Separate `owner_transfers` row per extension, created with the rental share, same eligibility, no Stripe-fee deduction (platform pays); paid ones wait for their charge id; waived ones use platform balance. |
 | Extension refunds | Use the refund row's `owner_cents` (≤ the extension rental); full auto-refund sets it to the rental; after payout, reverse via `transfer_reversals` targeted at that transfer. |
 | Extension disputes | A dispute on the extension charge pauses only that transfer; a cancelled/refunded booking cancels unsent extension transfers; extension issues never touch the rental share. |
-| Rental share refunds | Subtract every refund row where `extension_id is null` (pre-Phase-14 behaviour). |
+| Rental share refunds | Subtract every refund row where `extension_id is null` (pre-Phase-14 behaviour). Built Dec 12. |
+| Failed payout with a queued clawback | Cancel the unsent clawback (and its untouched overflow deduction); the retry is recomputed from refunds, so the refund is recovered once. All transfer kinds. Built Dec 12. |
+| Extension refund after payout | Clawback from that extension's transfer only (`queue_owner_transfer_reversal`, trigger on refund insert). Built Dec 12. |
 | Compliance items | Out of scope; tracked in docs/launch-checklist.md §5a. |
 
 ## 4. Audit findings (Dec 11, 2026)
@@ -75,7 +86,9 @@ learned into the review doc so the next session starts from it.
 | A3 | Running-late UI: 375px, keyboard, reduced-motion and contrast checks still open (14f-1 review). | Session 4 |
 | A4 | Search e2e: two distance-option locators fail on `main` too; Turnstile fix needs one re-run. | Session 9 |
 | A5 | Staff can't yet view chat photos attached to a message report (private bucket, parties only). | Phase 15 (staff portals) |
-| A6 | `booking_owner_net_cents` refund filter and post-payout extension refunds (see §3). | Session 3b |
+| A6 | `booking_owner_net_cents` refund filter and post-payout extension refunds (see §3). | Done Dec 12 (R1) |
+| H1 | Security test: `viewer_has_blocked` callable by anonymous users, not reviewed. | Done Dec 12 (R1, added to the reviewed list) |
+| E1–E3 | New e2e failures: home label contrast, owner dashboard muted-text contrast, ambiguous locator in safety spec. | R2 |
 
 ## 5. Pre-made decisions for the remaining sessions
 
