@@ -43,7 +43,9 @@ test("report and block a person, hide their listing, and keep message history wi
   await page.goto("/search?q=Extension%20ladder");
   await expect(page.getByRole("heading", { name: "No items match" })).toBeVisible();
   await page.goto(`/bookings/${BOOKING}/messages`);
-  await expect(page.getByText("Pickup is at noon.")).toBeVisible();
+  await expect(
+    page.getByTestId("thread").getByTestId("message").getByText("Pickup is at noon.", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("You can't contact this person.")).toBeVisible();
   await expect(page.getByLabel("Message the owner")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unblock this person" })).toHaveAttribute("href", "/account#blocked");
