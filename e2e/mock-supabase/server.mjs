@@ -2713,7 +2713,7 @@ const server = createServer(async (req, res) => {
       }
       return json(res, 200, st);
     }
-    const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation)$/.exec(p);
+    const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation|running_late_options|send_running_late)$/.exec(p);
     if (handoffRpc) {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
@@ -2724,6 +2724,18 @@ const server = createServer(async (req, res) => {
       const leg = st.legs.find((l) => l.id === a.p_leg);
       const now = new Date().toISOString();
       const fn = handoffRpc[1];
+      if (fn === "running_late_options") return json(res, 200, {
+        available: true, options: [15, 30, 60, -1], graceMinutes: 60, dailyRateBps: 10000, maxDays: 30,
+      });
+      if (fn === "send_running_late") {
+        const label = a.p_minutes === -1 ? "60+" : String(a.p_minutes);
+        const message = { id: 1, body: `Running ${label} minutes late.${a.p_note ? ` ${a.p_note}` : ""}`,
+          redacted: false, createdAt: now, readAt: null, photoPath: null, mine: true, role: "renter", senderName: "You" };
+        const thread = state.msg.threads.get(bookingId);
+        if (thread) thread.messages = [...(thread.messages ?? []), message];
+        state.msg.notes.push({ type: "booking_update", bookingId, payload: { event: "running_late" }, readAt: null });
+        return json(res, 200, message);
+      }
       if (fn === "mark_arrived" && leg) {
         leg.youArrivedAt = now;
         leg.actions = leg.actions.filter((x) => x !== "arrived" && x !== "on_my_way").concat(["issue_pin", "fallback"]);

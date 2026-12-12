@@ -112,11 +112,23 @@ export async function book(
 ) {
   const start = opts.start ?? 3;
   const end = opts.end ?? 5;
+  await t.as("superuser");
+  const hasPricingCheck = await t.one<boolean>(
+    `select to_regprocedure('public.create_booking(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,public.delivery_type,text,text,text,uuid,uuid,timestamptz,timestamptz,jsonb)') is not null as r`,
+  );
+  const pricingInputs = hasPricingCheck ? await t.one(
+    `select jsonb_build_object('dailyRateCents', daily_rate_cents,
+      'discountTiers', public.listing_discount_tiers_json(listing_id)) as r
+      from public.listing_pricing where listing_id = $1`, [LISTING],
+  ) : null;
   await t.as("service_role");
   const r = await t.one<{ id: string }>(
     `select public.create_booking(renter => $1, target => $2, start_date => $3::date, end_date => $4::date,
        quantity => 1, handoff => 'pickup', amounts => $5::jsonb, quote => '{}'::jsonb,
-       pickup_window => $6::timestamptz, return_window => $7::timestamptz) as r`,
+       pickup_window => $6::timestamptz, return_window => $7::timestamptz${hasPricingCheck ? `,
+       protection => false, installation => false, delivery_type => null, delivery_street => null,
+       delivery_unit => null, delivery_postal_code => null, drop_off_slot => null, return_slot => null,
+       p_pricing_inputs => $8::jsonb` : ""}) as r`,
     [
       opts.renter ?? RENTER,
       LISTING,
@@ -125,6 +137,7 @@ export async function book(
       JSON.stringify({ ...AMOUNTS, ...opts.amounts }),
       opts.pickup === undefined ? slot(start, 9) : opts.pickup,
       opts.ret === undefined ? slot(end, 10) : opts.ret,
+      ...(hasPricingCheck ? [JSON.stringify(pricingInputs)] : []),
     ],
   );
   await t.as("superuser");

@@ -132,7 +132,8 @@ async function book(a: BookArgs = {}) {
        handoff => $6, amounts => $7::jsonb, quote => '{"snapshot":true}'::jsonb,
        protection => $8, installation => $9, delivery_type => $10::public.delivery_type,
        delivery_street => $11, delivery_unit => null, delivery_postal_code => $12,
-       drop_off_slot => $13::uuid, return_slot => $14::uuid) as data`,
+       drop_off_slot => $13::uuid, return_slot => $14::uuid, pickup_window => null, return_window => null,
+       p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) as data`,
     [
       a.renter ?? RENTER,
       a.target ?? LISTING,

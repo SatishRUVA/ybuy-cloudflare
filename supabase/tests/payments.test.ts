@@ -79,7 +79,10 @@ async function book(renter = RENTER) {
   return one<{ id: string; expiresAt: string }>(
     `select public.create_booking(renter => $1, target => $2, start_date => '2099-03-10',
        end_date => '2099-03-11', quantity => 1, handoff => 'pickup', amounts => $3::jsonb,
-       quote => '{}'::jsonb, protection => true) as r`,
+       quote => '{}'::jsonb, protection => true, installation => false, delivery_type => null,
+       delivery_street => null, delivery_unit => null, delivery_postal_code => null,
+       drop_off_slot => null, return_slot => null, pickup_window => null, return_window => null,
+       p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) as r`,
     [renter, LISTING, JSON.stringify(AMOUNTS)],
   );
 }

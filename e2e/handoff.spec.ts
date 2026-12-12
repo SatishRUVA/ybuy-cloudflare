@@ -102,6 +102,21 @@ test.beforeEach(async ({ request }) => {
   await resetMock(request);
 });
 
+test("sends a running-late update", async ({ page, request }) => {
+  const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
+  await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });
+  await request.post(`${MOCK}/__mock/handoff`, { data: { bookingId: BOOKING, state: handoff } });
+  await request.post(`${MOCK}/__mock/messaging`, { data: { bookingId: BOOKING, thread: { messages: [] } } });
+  await signInWithEmailCode(page, request, EMAIL, `/bookings/${BOOKING}`);
+  await page.getByRole("button", { name: "Running late" }).click();
+  await page.getByLabel("30 min", { exact: true }).check();
+  await page.getByLabel("Note (optional)").fill("Traffic is slow.");
+  await page.getByRole("button", { name: "Send update" }).click();
+  await expect(page.getByText("Your update was sent.")).toBeVisible();
+  await page.goto(`/bookings/${BOOKING}/messages`);
+  await expect(page.getByTestId("message").getByText("Running 30 minutes late. Traffic is slow.")).toBeVisible();
+});
+
 test("renter arrives, shows the PIN, then accepts the condition", async ({ page, request }) => {
   const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
   await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, details: { [BOOKING]: detail } } });

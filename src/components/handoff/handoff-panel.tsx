@@ -19,6 +19,7 @@ import { ConditionGallery } from "./condition-gallery";
 import { ChargesNote, DamageClaimCard, DamageClaimForm } from "./damage-claim";
 import { LegCard } from "./leg-card";
 import { ReportForm, errorMessage } from "./report-form";
+import { RunningLate } from "./running-late";
 import { WindowDialog } from "./window-dialog";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
@@ -206,6 +207,7 @@ export function HandoffPanel(props: Props) {
         />
       ) : null}
       {live ? <HoldNote state={state} /> : null}
+      {live ? <RunningLate bookingId={bookingId} /> : null}
 
       {can("pickup_condition") ? (
         <section className={card} aria-labelledby="pickup-condition" data-testid="pickup-condition">

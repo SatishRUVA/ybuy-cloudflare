@@ -192,6 +192,12 @@ config). Delivery and the refundable hold are unchanged.
   rows (`extension_rental`, `extension_service_fee`), one Stripe charge with an idempotency key per
   extension. Receipts show "Extension (+N days)" as its own line and never re-add the original rental.
   The owner keeps the full extension rental, as with any booking.
+- **Small or zero totals:** if the extension total (rental + service fee) is $0, it is confirmed
+  server-side at once (availability and owner approval still apply) with no Stripe call. If it is above $0
+  but below the Stripe minimum (`stripe_min_charge_cents` in config, 50 for USD), YBuy waives it: the
+  renter pays $0, the booking is confirmed server-side, and `money_ledger` records the waived amount as an
+  `extension_waiver` row (platform-funded). The owner still receives their share. The renter sees
+  "No charge for this extension." Never round a charge up.
 
 ## Publishing, review and payouts
 

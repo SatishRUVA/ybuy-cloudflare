@@ -10,7 +10,11 @@ export class QuoteError extends Error {
 }
 
 export type QuoteServiceResult =
-  QuoteResult | { ok: false; status: 404; body: { error: "listing_not_found"; message: string } };
+  | (Extract<QuoteResult, { ok: true }> & {
+      pricingInputs: Pick<ReturnType<typeof QuoteInputsSchema.parse>, "dailyRateCents" | "discountTiers">;
+    })
+  | Extract<QuoteResult, { ok: false }>
+  | { ok: false; status: 404; body: { error: "listing_not_found"; message: string } };
 
 /** Reads the listing's facts (RLS: published only) and prices the request. */
 export async function quoteListing(
@@ -34,5 +38,11 @@ export async function quoteListing(
       body: { error: "listing_not_found", message: "This listing isn't available." },
     };
   }
-  return computeQuote(QuoteInputsSchema.parse(data), req, today);
+  const inputs = QuoteInputsSchema.parse(data);
+  const result = computeQuote(inputs, req, today);
+  if (!result.ok) return result;
+  return {
+    ...result,
+    pricingInputs: { dailyRateCents: inputs.dailyRateCents, discountTiers: inputs.discountTiers },
+  };
 }
