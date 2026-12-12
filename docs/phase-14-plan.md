@@ -83,3 +83,15 @@ docs/ui-motion-rules.md checklist ticked.
   `expires_at`, and the renter can't start paying with less than a safe margin left. If a payment succeeds but
   `confirm_booking_extension` refuses (expired, released by the owner, booking changed), refund it automatically with an
   idempotency key and tell the renter. Owners can't release a hold while its payment is in progress.
+
+### Notes from the 14f-2b audit (apply in session 3)
+- Payout linkage: 14f-2b makes the WHOLE booking's `rental_share` transfer drop its `source_transaction`
+  (charge id) once any waived extension exists. Undo that: the original rental share stays linked to the original
+  charge; each extension's owner share is its own transfer (linked to the extension's charge when paid; platform
+  balance only for the waived part). Payout tests must cover: no extension, waived extension, paid extension,
+  paid extension refunded.
+- Paid request-mode order: the owner approves first (sets `approved_at`, hold continues), then the renter pays within
+  the remaining hold; the webhook confirms. No charge before approval, so a decline never needs a refund.
+  `respond_booking_extension` must not call confirm for `charge` extensions; it only approves and notifies the renter
+  to pay.
+- Keep the patched-function regression test updated for every function session 3 patches.
