@@ -219,7 +219,8 @@ test("top-rated sort and max price update results; map areas open a preview", as
   await expect(cards(page).first().getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search items" }).fill("pop-up canopy");
   await expect(page).toHaveURL(/q=pop-up/);
-  await expect(cards(page).first()).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
   await expect(page.getByTestId("search-map")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Show map" }).click();
@@ -230,9 +231,11 @@ test("top-rated sort and max price update results; map areas open a preview", as
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
   if (!bounds) throw new Error("Map canvas has no bounds");
-  await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
   const preview = page.getByTestId("map-pin-preview");
-  await expect(preview).toBeVisible();
+  await expect(async () => {
+    await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
+    await expect(preview).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await expect(preview.getByRole("link", { name: "View" })).toHaveAttribute(
     "href",
     /\/listings\//,

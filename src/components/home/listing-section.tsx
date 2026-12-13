@@ -58,7 +58,7 @@ export function ListingSection({
           {note ? <p className="text-label-md text-muted-foreground">{note}</p> : null}
         </div>
         <Button asChild variant="link" size="sm">
-          <Link href={qs ? `/search?${qs}` : "/search"}>
+          <Link className="min-h-11 min-w-11" href={qs ? `/search?${qs}` : "/search"}>
             See all<span className="sr-only"> {title}</span>
           </Link>
         </Button>
