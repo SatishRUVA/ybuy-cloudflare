@@ -10,7 +10,7 @@ Dev: Claude Code on Windows (PowerShell). Local Supabase on Podman via `pnpm sup
 - Money: integer cents, server-side only, idempotent Stripe calls, every movement recorded in money_ledger. Bookings are confirmed by webhooks, never by browser redirects.
 - Never hardcode prices, fees, limits, categories or statuses. Read from config tables or services.
 - Components never import from src/lib/fixtures. Never expose the service-role key to the browser.
-- Never edit a migration that has been applied to any hosted database; add a new migration.
+- Phase 14 migrations are applied on dev: never edit them; every DB change is a new migration with a newer timestamp.
 - Do not touch /design.
 - One account, two capabilities (renter, owner). The Renting/Owning switch changes UI only, never permissions.
 - Users cannot book their own listings or bid on their own auctions. Ratings are kept per role. Owners can publish without payout setup; Stripe Connect setup is required before the first payout, and earnings are held until then.

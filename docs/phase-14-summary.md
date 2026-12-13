@@ -59,7 +59,8 @@ Do not edit migrations applied to a hosted database.
   See [phase-14-audit.md](./phase-14-audit.md) and [phase-14j-review.md](./phase-14j-review.md).
 - Before merging `feat/booking-mode`, rename its remaining migrations to sort after Phase 14 and turn
   its `bookings_before_write` redefinition into a guarded patch, preserving Phase 14's end-date rule.
-  The two copied booking-mode migrations above must remain identical.
+  The two copied booking-mode migrations above must remain identical. Dev has `20270106122100` and
+  `20270106122200`, but not `20270106122300` or `20270106122400`.
 - Windows Vitest workers are capped at two after full-suite timeouts under load; keep the cap until
   the underlying performance issue is resolved.
 - Investigate the ten slowest database test files in the Windows baseline (sum of reported test

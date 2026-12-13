@@ -27,6 +27,8 @@ learned into the review doc so the next session starts from it.
 
 ## 2. Database and migration rules (learned in Phase 14)
 
+- **Phase 14 migrations are applied on dev: never edit them; every DB change is a new migration with a newer
+  timestamp.**
 - **Never put `_extension_` in a migration file name.** The PGlite test helper skips those (they are Postgres
   extension/cron setups). Name payment-related files `..._rental_*`.
 - `supabase/migrations/20270106122100_booking_mode_types.sql` and `..._122200_booking_mode_config.sql` are verbatim
@@ -34,8 +36,8 @@ learned into the review doc so the next session starts from it.
 - **Extension migrations were consolidated on Dec 12, 2026.** `20270108150300_rental_extensions.sql` holds all
   extension tables and functions (each new function written once) and `20270108150400_rental_payment_fixes.sql` the
   audit payout fixes. Proven identical to the four earlier files (catalog comparison) before the fixes were added.
-  Don't add fix-on-fix migrations inside an unmerged feature: change the feature's own migration instead (allowed
-  only while it has never been applied to a hosted database), or add one new migration per real change.
+  Don't add fix-on-fix migrations inside an unmerged feature; add one new migration per real change, with a newer
+  timestamp.
 - **Functions changed in place (runtime patches).** Functions that existed before Phase 14 are changed by rewriting
   their live source (`pg_get_functiondef` + `replace` + `execute`, failing if the anchor is missing), which keeps
   other branches' changes. `supabase/tests/rental-extensions.test.ts` → "keeps the Phase 14 logic in every function
@@ -52,7 +54,6 @@ learned into the review doc so the next session starts from it.
   would erase Phase 14's end-date rule. Before merging, rename its migrations to timestamps after Phase 14 and turn
   its `bookings_before_write` redefinition into a guarded patch (or re-apply Phase 14's rule after it).
 - Every new table: RLS on, explicit revoke/grant, SECURITY DEFINER functions with `set search_path = ''`.
-- Before Phase 14 is merged, none of its migrations are on the hosted dev project. Do not push them separately.
 
 ## 3. Decisions register (made Dec 11, 2026)
 
