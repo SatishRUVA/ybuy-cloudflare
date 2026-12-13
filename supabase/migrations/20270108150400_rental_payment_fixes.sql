@@ -16,7 +16,7 @@ $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.booking_money_check(uuid)'::regprocedure);
+  src := replace(pg_get_functiondef('public.booking_money_check(uuid)'::regprocedure), E'\r\n', E'\n');
   fixed := replace(src, 'r.status = ''created'' and r.payment_intent_id = pay.payment_intent_id;',
                         'r.status = ''created'' and r.extension_id is null;');
   if fixed = src then raise exception 'booking_money_check: refund filter anchor missing'; end if;
@@ -33,7 +33,7 @@ alter table public.transfer_reversals add constraint transfer_reversals_status_c
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.queue_transfer_reversal(public.bookings,integer,text)'::regprocedure);
+  src := replace(pg_get_functiondef('public.queue_transfer_reversal(public.bookings,integer,text)'::regprocedure), E'\r\n', E'\n');
   fixed := replace(src, 'where r.owner_transfer_id = t.id and r.status <> ''failed'';',
                         'where r.owner_transfer_id = t.id and r.status not in (''failed'', ''cancelled'');');
   if fixed = src then raise exception 'queue_transfer_reversal: room anchor missing'; end if;
@@ -123,7 +123,7 @@ revoke all on function public.owner_transfer_cancel_unsent_reversals(uuid)
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.record_transfer_result(uuid,text,boolean,text,boolean)'::regprocedure);
+  src := replace(pg_get_functiondef('public.record_transfer_result(uuid,text,boolean,text,boolean)'::regprocedure), E'\r\n', E'\n');
   fixed := replace(src, E'  perform public.owner_transfer_release_deductions(t.id);\n',
     E'  perform public.owner_transfer_cancel_unsent_reversals(t.id);\n  perform public.owner_transfer_release_deductions(t.id);\n');
   if fixed = src then raise exception 'record_transfer_result: failure anchor missing'; end if;

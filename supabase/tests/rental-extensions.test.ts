@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { AMOUNTS, book, buildSnapshot, confirm, isoDate, LISTING, openDb, OTHER, OWNER, RENTER, slot, type Db } from "./helpers/handoff-db";
 import { claim, deduction, payoutsOn } from "./helpers/money-db";
 
@@ -92,6 +93,35 @@ it("keeps the Phase 14 logic in every function it patched in place", async () =>
     expect(await t.one<string>("select pg_get_functiondef($1::regprocedure) as r", [signature])).toContain(reference);
   }
 });
+
+it("normalizes CRLF in the bookings_before_write runtime patch", async () => {
+  const patchDb = await openDb(await buildSnapshot({ before: "20270108150300_rental_extensions.sql" }));
+  try {
+    const definition = await patchDb.one<string>(
+      "select pg_get_functiondef('public.bookings_before_write()'::regprocedure) as r",
+    );
+    await patchDb.db.exec(definition.replace(/\r?\n/g, "\r\n"));
+    expect(await patchDb.one<string>(
+      "select pg_get_functiondef('public.bookings_before_write()'::regprocedure) as r",
+    )).toContain("\r\n");
+
+    const migration = readFileSync(
+      new URL("../migrations/20270108150300_rental_extensions.sql", import.meta.url),
+      "utf8",
+    );
+    const start = migration.indexOf("-- bookings_before_write:");
+    const end = migration.indexOf("-- claim_due_transfers:", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    await patchDb.db.exec(migration.slice(start, end));
+
+    expect(await patchDb.one<string>(
+      "select pg_get_functiondef('public.bookings_before_write()'::regprocedure) as r",
+    )).toContain("e.status = 'confirmed' and e.original_end_date = old.end_date and e.new_end_date = new.end_date");
+  } finally {
+    await patchDb.db.close();
+  }
+}, 30_000);
 
 it("only exposes price-checked booking creation to the service role", async () => {
   const signature = "(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,public.delivery_type,text,text,text,uuid,uuid,timestamptz,timestamptz)";

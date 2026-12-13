@@ -791,7 +791,7 @@ revoke all on function public.extension_transfer_charge_guard() from public, ano
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.apply_dispute_event(text,jsonb)'::regprocedure);
+  src := replace(pg_get_functiondef('public.apply_dispute_event(text,jsonb)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$        if bid is not null then src := 'balance'; end if;
 $p$ in fixed) = 0 then raise exception 'apply_dispute_event: patch anchor missing'; end if;
@@ -827,7 +827,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.apply_stripe_money_event(text,text,timestamp with time zone,jsonb)'::regprocedure);
+  src := replace(pg_get_functiondef('public.apply_stripe_money_event(text,text,timestamp with time zone,jsonb)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$                                       (p_object ->> 'fee_cents')::integer, 'webhook');
   elsif p_type = 'payment_intent.succeeded' then
@@ -846,7 +846,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.booking_money_check(uuid)'::regprocedure);
+  src := replace(pg_get_functiondef('public.booking_money_check(uuid)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$    from public.payment_refunds r where r.booking_id = target and r.status = 'created';
 $p$ in fixed) = 0 then raise exception 'booking_money_check: patch anchor missing'; end if;
@@ -892,7 +892,7 @@ $function$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.bookings_before_write()'::regprocedure);
+  src := replace(pg_get_functiondef('public.bookings_before_write()'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$  if (new.renter_id, new.listing_id, new.owner_id, new.start_date, new.end_date, new.quantity,
 $p$ in fixed) = 0 then raise exception 'bookings_before_write: patch anchor missing'; end if;
@@ -930,7 +930,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.claim_due_transfers(integer)'::regprocedure);
+  src := replace(pg_get_functiondef('public.claim_due_transfers(integer)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$  pay public.booking_payments;
   gross integer;
@@ -997,7 +997,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.create_booking_unchecked(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,delivery_type,text,text,text,uuid,uuid,timestamp with time zone,timestamp with time zone)'::regprocedure);
+  src := replace(pg_get_functiondef('public.create_booking_unchecked(uuid,uuid,date,date,integer,text,jsonb,jsonb,boolean,boolean,delivery_type,text,text,text,uuid,uuid,timestamp with time zone,timestamp with time zone)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$    if (select count(*) from public.delivery_slot_reservations r
           join public.bookings b on b.id = r.booking_id
@@ -1015,7 +1015,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.get_delivery_slots(uuid,date,date)'::regprocedure);
+  src := replace(pg_get_functiondef('public.get_delivery_slots(uuid,date,date)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$           'full', (select count(*) from public.delivery_slot_reservations r
                       join public.bookings b on b.id = r.booking_id
@@ -1033,7 +1033,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.listing_unavailable_days(uuid,integer,date,date)'::regprocedure);
+  src := replace(pg_get_functiondef('public.listing_unavailable_days(uuid,integer,date,date)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$                 coalesce(b.stock_last_day, b.last_day) + l.turnaround_days as last_day, b.quantity as units
 $p$ in fixed) = 0 then raise exception 'listing_unavailable_days: patch anchor missing'; end if;
@@ -1047,7 +1047,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.listing_units_available(uuid,date,date)'::regprocedure);
+  src := replace(pg_get_functiondef('public.listing_units_available(uuid,date,date)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$        select b.start_date, coalesce(b.stock_last_day, b.last_day) + l.turnaround_days as last_day, b.quantity as units
 $p$ in fixed) = 0 then raise exception 'listing_units_available: patch anchor missing'; end if;
@@ -1061,7 +1061,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.owner_transfers_dispute_guard()'::regprocedure);
+  src := replace(pg_get_functiondef('public.owner_transfers_dispute_guard()'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$     and exists (select 1 from public.payment_disputes d where d.booking_id = new.booking_id and d.closed_at is null) then
 $p$ in fixed) = 0 then raise exception 'owner_transfers_dispute_guard: patch anchor missing'; end if;
@@ -1075,7 +1075,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.payout_reconcile_candidates(integer)'::regprocedure);
+  src := replace(pg_get_functiondef('public.payout_reconcile_candidates(integer)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$             order by p.paid_at nulls last limit p_limit) p), '[]'::jsonb),
     'moneyCheckFailures', failures);
@@ -1093,7 +1093,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.payout_schedule_booking(bookings)'::regprocedure);
+  src := replace(pg_get_functiondef('public.payout_schedule_booking(bookings)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$  end if;
   gross := public.booking_owner_net_cents(b);
@@ -1131,7 +1131,7 @@ $function$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.record_extra_charge_fee(text,text,integer,text)'::regprocedure);
+  src := replace(pg_get_functiondef('public.record_extra_charge_fee(text,text,integer,text)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$  bal public.renter_balances;
   bid uuid;
@@ -1177,7 +1177,7 @@ end $$;
 do $$
 declare src text; fixed text;
 begin
-  src := pg_get_functiondef('public.respond_reschedule(uuid,boolean)'::regprocedure);
+  src := replace(pg_get_functiondef('public.respond_reschedule(uuid,boolean)'::regprocedure), E'\r\n', E'\n');
   fixed := src;
   if position($p$    if (select count(*) from public.delivery_slot_reservations r join public.bookings x on x.id = r.booking_id
          where r.slot_id = s.id and r.booking_id <> b.id and public.booking_holds_stock(x.status, x.expires_at))
