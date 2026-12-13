@@ -89,7 +89,7 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
         </Button>
       </form>
       {config.data && auth.data ? (
-        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} onDone={returnTo ? () => router.push(returnTo) : undefined} />
+        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} verifiedPhone={p?.phone} onDone={returnTo ? () => router.push(returnTo) : undefined} />
       ) : <p role="status">{config.isError || auth.isError ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );

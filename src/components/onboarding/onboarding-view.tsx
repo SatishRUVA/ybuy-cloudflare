@@ -208,7 +208,7 @@ function OnboardingForm({
     return (
       <PageContainer className="max-w-xl py-10">
         <p className="mb-4 text-label-md text-primary">Step 3 of 3</p>
-        <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} onDone={enter} onSkip={enter} />
+        <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} verifiedPhone={profile.phone} onDone={enter} onSkip={enter} />
       </PageContainer>
     );
   }
