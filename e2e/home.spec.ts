@@ -212,9 +212,15 @@ test("signed-out home puts listings first on phones and explains renting", async
     const hero = section(page, "Someone on your street already owns it.");
     const nearBox = await near.boundingBox();
     const heroBox = await hero.boundingBox();
+    const howBox = await page.getByText("How renting works", { exact: true }).boundingBox();
+    const categoryBox = await page.getByTestId("category-chips").boundingBox();
     expect(nearBox).not.toBeNull();
     expect(heroBox).not.toBeNull();
+    expect(howBox).not.toBeNull();
+    expect(categoryBox).not.toBeNull();
     expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
+    expect(Math.max(nearBox!.y, heroBox!.y)).toBeLessThan(howBox!.y);
+    expect(width === 375 ? nearBox!.y : heroBox!.y).toBeLessThan(categoryBox!.y);
     for (const text of [
       "Email verification",
       "Card payments at checkout",
@@ -224,6 +230,26 @@ test("signed-out home puts listings first on phones and explains renting", async
       "Pick up with a PIN",
     ]) await expect(page.getByText(text, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+});
+
+test("home and listing hydrate without mismatched content", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  for (const route of ["/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
+    await gotoHydrated(page, route);
+    await page.waitForTimeout(500);
+  }
+  expect(errors.filter((error) => /hydration|#418|did not match|server rendered/i.test(error))).toEqual([]);
+});
+
+test("page titles contain the brand once", async ({ page }) => {
+  for (const route of ["/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
+    await gotoHydrated(page, route);
+    expect((await page.title()).match(/YBuy/gi)).toHaveLength(1);
   }
 });
 

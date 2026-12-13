@@ -348,7 +348,7 @@ export function BookingCard(props: BookingCardProps) {
                 aria-label="One fewer"
                 disabled={enteredUnits <= 1}
                 onClick={() => setQuantityText(String(Math.max(1, enteredUnits - 1)))}
-                className="flex size-8 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
               >
                 −
               </button>
@@ -357,14 +357,14 @@ export function BookingCard(props: BookingCardProps) {
                 maxLength={3}
                 value={quantityText}
                 onValueChange={changeQuantity}
-                className="min-h-8 w-10 border-0 bg-transparent text-center shadow-none"
+                className="min-h-11 min-w-11 border-0 bg-transparent text-center shadow-none"
               />
               <button
                 type="button"
                 aria-label="One more"
                 disabled={enteredUnits >= maxUnits}
                 onClick={() => setQuantityText(String(Math.min(maxUnits, enteredUnits + 1)))}
-                className="flex size-8 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-title-md text-foreground disabled:text-muted-foreground hover:bg-surface-low"
               >
                 +
               </button>

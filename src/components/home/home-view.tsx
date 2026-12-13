@@ -97,9 +97,11 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
   return (
     <div className="flex flex-col gap-12 pb-16 lg:gap-16">
       <LocationPrompt open={askOpen} onClose={() => setAskOpen(false)} />
-      {hero}
-      {categories}
-      {listings}
+      <div className="flex flex-col gap-12 lg:gap-16">
+        {hero}
+        {categories}
+        {listings}
+      </div>
 
       <PageContainer>
         <HowItWorks signedOut={signedOut} />

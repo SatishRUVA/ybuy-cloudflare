@@ -21,10 +21,29 @@ test.beforeEach(async ({ request }) => {
   await resetMock(request);
 });
 
+test("uses the detected place unless the URL specifies a location", async ({ page }) => {
+  await page.route("**/api/location", (route) =>
+    route.fulfill({ json: { place: { city: "Irving", zip: "75039" }, source: "ip", saved: false, recent: [] } }),
+  );
+  const search = page.waitForRequest((request) =>
+    request.url().includes("/api/search?") && request.url().includes("zip=75039"),
+  );
+  await gotoHydrated(page, "/search");
+  await search;
+  await expect(status(page)).toContainText("near Irving");
+
+  const explicit = page.waitForRequest((request) =>
+    request.url().includes("/api/search?") && request.url().includes("zip=68102"),
+  );
+  await page.goto("/search?zip=68102");
+  await explicit;
+  await expect(status(page)).toContainText("near ZIP 68102");
+});
+
 test("shows results with the card details and a total", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await expect(cards(page)).toHaveCount(6);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("13 rentals near Omaha");
   await expect(page.getByRole("link", { name: "Saved (0)" })).toHaveAttribute("href", "/wishlist");
   await expect(
     page.getByRole("navigation", { name: "Search shortcuts" }).getByRole("link", {
@@ -61,10 +80,10 @@ test("filters sync to the URL and survive a reload", async ({ page }) => {
   });
   await expect(page).toHaveURL(/cat=outdoors/);
   await expect(page).toHaveURL(/delivery=1/);
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
 
   await page.reload();
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
   await withFilters(page, async (scope) => {
     await expect(scope.getByRole("switch", { name: "Delivery available" })).toBeChecked();
     await expect(scope.getByRole("button", { name: "Outdoors" })).toHaveAttribute(
@@ -74,16 +93,16 @@ test("filters sync to the URL and survive a reload", async ({ page }) => {
     await scope.getByRole("button", { name: "Reset all" }).click();
   });
   await expect(page).not.toHaveURL(/cat=|delivery=/);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("13 rentals near Omaha");
 });
 
 test("shared URLs apply every filter", async ({ page }) => {
   await gotoHydrated(page, "/search?cat=party&bidding=1");
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Bounce house" })).toBeVisible();
 
   await page.goto("/search?max=20&sort=price_asc");
-  await expect(status(page)).toHaveText("4 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("4 rentals near Omaha");
   await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 });
 
@@ -94,14 +113,14 @@ test("distance and date filters narrow the results", async ({ page }) => {
     await page.getByRole("option", { name: "Within 5 miles" }).click();
   });
   await expect(page).toHaveURL(/dist=5/);
-  await expect(status(page)).toHaveText("7 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("7 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toBeVisible();
 
   await withFilters(page, async (scope) => {
     await pickRange(page, "2027-03-11", "2027-03-12", scope);
   });
   await expect(page).toHaveURL(/from=2027-03-11&to=2027-03-12/);
-  await expect(status(page)).toHaveText("6 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("6 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toHaveCount(0);
 });
 
@@ -156,7 +175,7 @@ test("results filters offer distance choices, not a ZIP field", async ({ page })
     await page.getByRole("option", { name: "Any distance" }).click();
   });
   await expect(page).toHaveURL(/dist=100/);
-  await expect(status(page)).toHaveText("14 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("14 rentals near Omaha");
 });
 
 test("empty state suggests wider dates or distance", async ({ page }) => {

@@ -12,6 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocation } from "@/lib/location/location-context";
+import { placeName } from "@/lib/location/places";
 import { useLiveAuctionMap } from "@/lib/queries/use-auction";
 import { useSearchOptions, useSearchResults } from "@/lib/queries/use-search";
 import { useWishlist } from "@/lib/queries/use-wishlist";
@@ -185,8 +187,13 @@ function Pagination({
 
 export function SearchView() {
   const { filters, apply } = useUrlFilters();
+  const location = useLocation();
+  const hasUrlLocation = filters.zip !== undefined || filters.lat !== undefined || filters.lng !== undefined;
+  const searchFilters = !hasUrlLocation && location.place && location.guess !== "default"
+    ? { ...filters, zip: location.place.zip }
+    : filters;
   const options = useSearchOptions();
-  const results = useSearchResults(filters);
+  const results = useSearchResults(searchFilters, hasUrlLocation || location.ready);
   const wishlist = useWishlist();
   const live = useLiveAuctionMap(results.data?.results);
   const [queryText, setQueryText] = useState(filters.q ?? "");
@@ -231,7 +238,9 @@ export function SearchView() {
       ? "your location"
       : filters.zip
         ? `ZIP ${filters.zip}`
-        : (options.data?.defaultCenter.label ?? "you");
+        : location.place && location.guess !== "default"
+          ? placeName(location.place)
+          : (options.data?.defaultCenter.label ?? "you");
 
   function submitQuery(e: React.FormEvent) {
     e.preventDefault();

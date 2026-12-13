@@ -88,6 +88,7 @@ done; this is what stands between it and real customers. Details live in
       returns 200 (pg_cron uses the same route; do **not** add Vercel Cron, Hobby only allows daily jobs).
 - [ ] Custom domain (Project → Settings → Domains), HTTPS is automatic; set `NEXT_PUBLIC_SITE_URL` to it
       and redeploy. Update the Supabase Vault `app_base_url` secret to the same URL.
+- [ ] Set `ALLOW_INDEXING=1` on production only.
 - [ ] Firewall (Pro): rate-limit rule for `/api/*` (for example 100 requests per minute per IP) and
       `/sign-in`; bot protection on. Do not rate-limit `/api/stripe/*` or `/api/cron/*`.
 - [ ] Observability: Vercel Logs; add an alert on error rate (Pro: Observability / log drains).

@@ -78,7 +78,7 @@ export function HomeHero({
                 <li key={term}>
                   <Link
                     href={`/search?q=${encodeURIComponent(term)}`}
-                    className="inline-flex min-h-10 items-center rounded-full border border-white/20 bg-white/10 px-3.5 text-label-lg font-medium text-white transition-colors hover:border-white/40 hover:bg-white/15"
+                    className="inline-flex min-h-11 items-center rounded-full border border-white/20 bg-white/10 px-3.5 text-label-lg font-medium text-white transition-colors hover:border-white/40 hover:bg-white/15"
                   >
                     {term}
                   </Link>

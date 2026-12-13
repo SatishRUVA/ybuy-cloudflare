@@ -15,7 +15,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <CustomerMotionProvider>
         <SkipLink />
         <SiteHeader devSlot={<DevSwitcherSlot />} />
-        <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+        <main id="main" tabIndex={-1} className="flex-1 pb-12 focus:outline-none lg:pb-0">
           <PageTransition>{children}</PageTransition>
         </main>
         <SiteFooter />

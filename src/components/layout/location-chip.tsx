@@ -21,10 +21,14 @@ export function LocationChip() {
           type="button"
           data-testid="location-chip"
           aria-label={`Location: ${label}. Change location`}
-          className="inline-flex min-h-11 min-w-0 max-w-20 items-center gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected sm:max-w-44"
+          title={label}
+          className="inline-flex min-h-11 min-w-0 max-w-36 items-center gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected sm:max-w-44"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary" />
-          <span className="truncate" aria-hidden="true">
+          <span className="truncate sm:hidden" aria-hidden="true">
+            {ready ? place?.city ?? label : "…"}
+          </span>
+          <span className="hidden truncate sm:inline" aria-hidden="true">
             {ready ? label : "…"}
           </span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

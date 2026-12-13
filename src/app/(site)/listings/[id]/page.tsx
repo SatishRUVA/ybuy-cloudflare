@@ -130,7 +130,7 @@ export default async function ListingPage({ params }: Props) {
       <nav aria-label="Breadcrumb" className="mb-4 text-body-md text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
-            <Link href="/search" className="underline-offset-4 hover:underline">
+            <Link href="/search" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline">
               Search
             </Link>
           </li>
@@ -140,7 +140,7 @@ export default async function ListingPage({ params }: Props) {
               <li>
                 <Link
                   href={`/search?cat=${encodeURIComponent(listing.category.slug)}`}
-                  className="underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline"
                 >
                   {listing.category.name}
                 </Link>
