@@ -76,6 +76,7 @@ it("keeps the Phase 14 logic in every function it patched in place", async () =>
     ["public.booking_money_check(uuid)", "o.kind = 'extension'"],
     ["public.booking_money_check(uuid)", "r.extension_id is null"],
     ["public.booking_owner_net_cents(public.bookings)", "r.extension_id is null"],
+    ["public.owner_earnings_summary()", "owner_paid_out_cents"],
     ["public.pickup_slot_used(uuid,timestamp with time zone,uuid)", "booking_extensions"],
     ["public.queue_transfer_reversal(public.bookings,integer,text)", "'cancelled'"],
     ["public.record_transfer_result(uuid,text,boolean,text,boolean)", "owner_transfer_cancel_unsent_reversals"],

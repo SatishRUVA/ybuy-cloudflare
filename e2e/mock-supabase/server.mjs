@@ -3126,6 +3126,16 @@ const server = createServer(async (req, res) => {
         rows: pg.rows.slice((page - 1) * per, page * per), deductions: e.deductions ?? pg.deductions ?? [],
       });
     }
+    if (p === "/rest/v1/rpc/activity_overview") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const overview = state.dash.get(user.id)?.overview;
+      if (overview?.error) return json(res, 500, { code: "P0001", message: "activity failed" });
+      return json(res, 200, overview ?? {
+        rentingNow: 0, lendingNow: 0, paidOutThisMonthCents: 0,
+        monthStart: `${new Date().toISOString().slice(0, 7)}-01`, timeZone: "UTC", actions: [], comingUp: [],
+      });
+    }
     if (p.startsWith("/rest/v1/rpc/dashboard_") || p === "/rest/v1/rpc/get_renter_booking_detail") {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });

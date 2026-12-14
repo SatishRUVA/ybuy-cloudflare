@@ -36,7 +36,6 @@ approvals and Stripe calls stay server-side.
 
 | Id | Needed by | Endpoint (proposed) | Status |
 |---|---|---|---|
-| activity-overview | Activity hub | Caller-scoped overview with lending-now count, calendar-month earnings, ordered next five renting and lending bookings including owner photos and net amounts, and complete actionable pickup, owner request, return-check, auction-payment and open-claim rows | Needed. Existing paginated dashboard functions lack a combined ordered feed and some fields; earnings summary provides last 30 days, not the calendar month. Unpaid balance and unread messages already have services. |
 
 ## Content gaps (not API)
 

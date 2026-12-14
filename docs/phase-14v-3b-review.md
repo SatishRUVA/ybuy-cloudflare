@@ -1,7 +1,7 @@
 # Phase 14v-3b review
 
-- Blocked before implementation: the earnings page has separate Upcoming, Scheduled, On hold and Paid out buckets, but no definition of "earned" or the date on which those amounts are earned. Its last-30-days figure is explicitly paid out, based on transferred amounts less reversals. Treating it as earnings would exclude earnings awaiting payout.
-- Decision needed: define which earnings buckets and date determine calendar-month earnings, including held and unpaid earnings. No activity-overview RPC, API, UI or gap-row changes were made.
-- Tests to run after implementation: the new PGlite activity-overview test and touched Activity e2e specs, preceded by `pnpm build:e2e`; then `pnpm q:types`, `pnpm q:lint` and `pnpm lint:classes`. Capture populated prototype/app parity at 375 and 1280 pixels.
-- This session: `pnpm q:types` and `pnpm q:lint` passed; `pnpm lint:classes` reported 82 existing findings. No build, screenshots or behavior tests ran because implementation is blocked.
-- UI checklist: no UI changed; populated states, retry, target sizes, motion and accessibility remain unverified. Claims shortcut still opens Help.
+- Added caller-scoped Activity overview RPC, authenticated API and populated hub. Actions cover pickups, extension approvals, return checks, balances, auction payments and claim responses. Unpaid auction bookings remain hidden from owners.
+- Paid out this month reuses the earnings summary's net-transferred formula with calendar boundaries in the profile time zone (UTC when unset). Claims shortcut falls back to `/activity/bookings`: there is no claims list.
+- Checks: `pnpm build:e2e`; `e2e/activity-overview.spec.ts` (both tests passed; the retry test's initial alert selector also matched Next's route announcer and was fixed); `supabase/tests/activity-overview.test.ts` (four cases passed in focused runs); `supabase/tests/earnings.test.ts`; patched-function check in `supabase/tests/rental-extensions.test.ts`; `pnpm q:types`; `pnpm q:lint`. `pnpm lint:classes` reports 82 existing findings. Full unit suite intentionally not run.
+- Parity captures: `.logs/parity/v3b/` at 375 and 1280, both populated. The app retains the real shell/footer and uses real photos rather than prototype placeholders; the payout label follows the new decision. Mobile rows wrap; fixed navigation overlays full-page captures.
+- UI checklist: 44px action targets and retry checked in browser; no new dependencies or animation. Keyboard, reduced-motion and live count-change animation were not independently tested.
