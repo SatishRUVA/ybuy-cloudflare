@@ -24,10 +24,31 @@ test.describe("layout shell", () => {
       visible: !desktop,
     });
     if (desktop) {
+      await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link")).toHaveCount(4);
+      await expect(page.getByRole("banner").getByRole("link", { name: "Help" })).toBeVisible();
       await expect(
         page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Explore" }),
       ).toHaveAttribute("aria-current", "page");
     }
+  });
+
+  test("shows real activity and unread counts on desktop and phone", async ({ page, request }) => {
+    await signInWithEmailCode(page, request, "badges@example.com");
+    await page.route("**/api/me/badges", (route) => route.fulfill({ json: { renting: 2, owning: 3 } }));
+    await page.route("**/api/me/summary", (route) =>
+      route.fulfill({ json: { unread: { messages: 4, notifications: 6 }, unpaidBalanceCents: 0 } }),
+    );
+    await gotoHydrated(page, "/");
+    const primary = page.getByRole("navigation", { name: "Primary" });
+    await expect(primary.getByRole("link", { name: /Activity\s*, 5 activity items/ })).toBeVisible();
+    await expect(primary.getByRole("link", { name: /Messages\s*, 4 unread/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Notifications, 6 unread" })).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobile = page.getByRole("navigation", { name: "Mobile" });
+    await expect(mobile.getByRole("link")).toHaveCount(5);
+    await expect(mobile.getByRole("link", { name: /Activity\s*, 5 activity items/ })).toBeVisible();
+    await expect(mobile.getByRole("link", { name: /Messages\s*, 4 unread/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 
   test("has no horizontal overflow", async ({ page }) => {

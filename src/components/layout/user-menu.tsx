@@ -7,7 +7,6 @@ import {
   Heart,
   LifeBuoy,
   LogOut,
-  Menu,
   MessageCircle,
   Settings,
   Store,
@@ -49,9 +48,8 @@ export function UserMenu({ viewer }: { viewer: SignedInViewer }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-border bg-card p-1 transition-colors hover:border-primary data-[state=open]:border-primary sm:pr-3 sm:pl-1.5">
+      <DropdownMenuTrigger className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors hover:bg-selected data-[state=open]:bg-selected">
         <Avatar name={viewer.user.displayName} src={viewer.user.avatarUrl} size="sm" decorative />
-        <Menu aria-hidden="true" className="hidden size-5 text-muted-foreground sm:block" />
         <span className="sr-only">Account menu, {viewer.user.displayName}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent>

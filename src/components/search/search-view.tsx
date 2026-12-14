@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Map as MapIcon, Search, SlidersHorizontal } from "lucide-react";
+import { Heart, Map as MapIcon, Search, SlidersHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -252,6 +252,18 @@ export function SearchView() {
     <PageContainer className="flex flex-col gap-5 py-6">
       <h1 className="sr-only">Search rentals</h1>
 
+      <nav aria-label="Search shortcuts" className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="secondary" size="sm">
+          <Link href="/wishlist">
+            <Heart aria-hidden="true" />
+            Saved ({wishlist.savedCount})
+          </Link>
+        </Button>
+        <Button asChild variant="secondary" size="sm">
+          <Link href="/requests">Requests</Link>
+        </Button>
+      </nav>
+
       <div className="flex flex-col gap-2 sm:flex-row">
         <form role="search" onSubmit={submitQuery} className="flex min-w-0 flex-1 gap-2">
           <Input
@@ -273,20 +285,6 @@ export function SearchView() {
             <span className="hidden sm:inline">Search</span>
           </Button>
         </form>
-        <nav aria-label="Search shortcuts" className="flex items-center gap-1">
-          <Link
-            href="/wishlist"
-            className="inline-flex min-h-11 items-center rounded-md px-2 text-label-lg text-primary hover:underline"
-          >
-            Saved ({wishlist.savedCount})
-          </Link>
-          <Link
-            href="/requests"
-            className="inline-flex min-h-11 items-center rounded-md px-2 text-label-lg text-primary hover:underline"
-          >
-            Requests
-          </Link>
-        </nav>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

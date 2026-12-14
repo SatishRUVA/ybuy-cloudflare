@@ -11,16 +11,22 @@ describe("nav-config", () => {
     expect(isActive("/", byLabel("Explore"))).toBe(true);
     expect(isActive("/search", byLabel("Explore"))).toBe(true);
     expect(isActive("/listings/abc", byLabel("Explore"))).toBe(true);
+    expect(isActive("/requests", byLabel("Explore"))).toBe(true);
+    expect(isActive("/wishlist", byLabel("Explore"))).toBe(true);
     expect(isActive("/bids", byLabel("Explore"))).toBe(false);
   });
 
-  it("does not treat prefix collisions as active", () => {
-    expect(isActive("/requests-old", byLabel("Requests"))).toBe(false);
-    expect(isActive("/requests/new", byLabel("Requests"))).toBe(true);
+  it("uses the requested navigation destinations", () => {
+    expect(primaryNav.map((item) => item.label)).toEqual(["Explore", "Live bids", "Activity", "Messages"]);
+    expect(bottomNav.map((item) => item.label)).toEqual(["Explore", "Bids", "Activity", "Messages", "Account"]);
   });
 
-  it("routes the listing wizard to List, not Activity", () => {
-    expect(isActive("/owner/listings/new/pricing", byLabel("List"))).toBe(true);
+  it("does not treat prefix collisions as active", () => {
+    expect(isActive("/messages-old", byLabel("Messages"))).toBe(false);
+    expect(isActive("/messages/thread", byLabel("Messages"))).toBe(true);
+  });
+
+  it("does not select Activity in the listing wizard", () => {
     expect(isActive("/owner/listings/new/pricing", byLabel("Activity"))).toBe(false);
     expect(isActive("/owner", byLabel("Activity"))).toBe(true);
   });
