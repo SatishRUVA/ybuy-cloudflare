@@ -3,9 +3,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { publicEnv } from "@/lib/env";
 import { formatDailyRate } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
@@ -49,6 +50,7 @@ export default function SearchMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<MapListingPreview | null>(null);
+  const selectedListing = results.find((result) => result.id === selected?.id);
 
   useEffect(() => {
     if (!container.current) return;
@@ -153,6 +155,24 @@ export default function SearchMap({
     if (selected && !results.some((result) => result.id === selected.id)) setSelected(null);
   }, [results, selected]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const markers = results.flatMap((result) => {
+      if (result.lat === null || result.lng === null) return [];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "rounded-full border border-border bg-card px-3 py-2 text-label-md font-semibold text-foreground shadow-raised";
+      button.textContent = formatDailyRate(result.dailyRateCents);
+      button.setAttribute("aria-label", `${result.title}, ${button.textContent}`);
+      button.addEventListener("click", () => setSelected({
+        id: result.id, title: result.title, price: formatDailyRate(result.dailyRateCents), area: result.area ?? "",
+      }));
+      return [new Marker({ element: button }).setLngLat([result.lng, result.lat]).addTo(map)];
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [results]);
+
   if (failed) {
     return (
       <div
@@ -164,20 +184,25 @@ export default function SearchMap({
     );
   }
   return (
-    <div className="relative size-full">
+    <div className="relative w-full">
       <div
         ref={container}
         data-testid="search-map"
         role="region"
         aria-label="Map of approximate listing areas"
-        className="size-full overflow-hidden rounded-lg"
+        className="h-96 w-full overflow-hidden rounded-lg border border-border sm:h-144"
       />
       {selected ? (
         <section
           aria-label="Selected listing preview"
           data-testid="map-pin-preview"
-          className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-raised"
+          className="relative z-10 mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-raised"
         >
+          {selectedListing?.photoPath ? (
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-lg">
+              <ImageWithFallback src={selectedListing.photoPath} alt="" fill sizes="64px" className="object-cover" />
+            </div>
+          ) : null}
           <div className="min-w-0">
             <h3 className="truncate text-title-md text-foreground">{selected.title}</h3>
             <p className="truncate text-body-md text-muted-foreground">

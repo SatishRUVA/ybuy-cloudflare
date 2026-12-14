@@ -32,10 +32,11 @@ approvals and Stripe calls stay server-side.
 | booking-receipt | Receipt page, Account (14g) | `GET /api/bookings/:id/receipt` from stored booking amounts, extensions, refunds and ledger balance payments | Built in 14g-1; points await checkout redemption and a recorded points amount. |
 | tax-status | Account → Tax forms (14g) | Payout-account state gates Stripe Express dashboard access; outstanding requirements link to onboarding. Stripe issues earnings tax forms; YBuy does not host tax documents | Built in 14g-2 |
 
-## Phase 14v: Activity overview
+## Phase 14v: UI waiting for data
 
 | Id | Needed by | Endpoint (proposed) | Status |
 |---|---|---|---|
+| search-booking-mode | Explore instant-book filter and listing cards | Search results and filters need the listing's booking mode and an instant-only filter | Waiting for B1; hidden until supported. |
 
 ## Content gaps (not API)
 

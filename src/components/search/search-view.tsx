@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Map as MapIcon, Search, SlidersHorizontal } from "lucide-react";
+import { Heart, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
+import { LocationPicker } from "@/components/location/location-picker";
 import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -20,12 +22,14 @@ import { useWishlist } from "@/lib/queries/use-wishlist";
 import { rememberDistance } from "@/lib/search/distance-storage";
 import {
   activeFilterCount,
+  distanceOptions,
   parseFilters,
+  SEARCH_SORT_OPTIONS,
   toSearchString,
   type SearchFilters,
+  type SearchSort,
 } from "@/lib/search/filters";
 import { cn } from "@/lib/utils/cn";
-import { FiltersPanel } from "./filters-panel";
 import { ListingCard } from "./listing-card";
 import { ResultsSkeleton } from "./results-skeleton";
 
@@ -55,104 +59,16 @@ function useUrlFilters() {
   return { filters, apply };
 }
 
-/** Sidebar filters apply as you go (debounced), staying in step with the URL. */
-function DesktopFilters({
-  filters,
-  options,
-  apply,
-}: {
-  filters: SearchFilters;
-  options: ReturnType<typeof useSearchOptions>["data"];
-  apply: (f: SearchFilters) => void;
-}) {
-  const urlKey = toSearchString(filters);
-  const [draft, setDraft] = useState(filters);
-  const committed = useRef(urlKey);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => {
-    if (urlKey !== committed.current) {
-      committed.current = urlKey;
-      setDraft(filters);
-    }
-  }, [urlKey, filters]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const change = (next: SearchFilters) => {
-    setDraft(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      committed.current = toSearchString(next);
-      apply(next);
-    }, 300);
-  };
-  const reset = () => {
-    clearTimeout(timer.current);
-    const next = clearedFilters(filters);
-    committed.current = toSearchString(next);
-    setDraft(next);
-    apply(next);
-  };
-  return <FiltersPanel value={draft} options={options} onChange={change} onReset={reset} />;
-}
-
-/** Everything but the free-text query, sort and view. */
+/** Keep the search location and current view when clearing filters. */
 function clearedFilters(f: SearchFilters): SearchFilters {
   const next: SearchFilters = {};
-  if (f.q) next.q = f.q;
-  if (f.sort) next.sort = f.sort;
   if (f.view) next.view = f.view;
+  if (f.zip) next.zip = f.zip;
+  if (f.lat !== undefined && f.lng !== undefined) {
+    next.lat = f.lat;
+    next.lng = f.lng;
+  }
   return next;
-}
-
-function MobileFilters({
-  filters,
-  options,
-  apply,
-}: {
-  filters: SearchFilters;
-  options: ReturnType<typeof useSearchOptions>["data"];
-  apply: (f: SearchFilters) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(filters);
-  const count = activeFilterCount(filters);
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setDraft(filters);
-        setOpen(next);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="secondary" size="sm" className="lg:hidden">
-          <SlidersHorizontal aria-hidden="true" />
-          Filters{count > 0 ? ` (${count})` : ""}
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        title="Filters"
-        footer={
-          <Button
-            onClick={() => {
-              apply(draft);
-              setOpen(false);
-            }}
-          >
-            Show results
-          </Button>
-        }
-      >
-        <FiltersPanel
-          value={draft}
-          options={options}
-          onChange={setDraft}
-          onReset={() => setDraft(clearedFilters(draft))}
-        />
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function Pagination({
@@ -197,6 +113,7 @@ export function SearchView() {
   const wishlist = useWishlist();
   const live = useLiveAuctionMap(results.data?.results);
   const [queryText, setQueryText] = useState(filters.q ?? "");
+  const [locationOpen, setLocationOpen] = useState(false);
   const showMap = filters.view === "map";
   const lastQuery = useRef(filters.q);
   const typingTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -248,10 +165,36 @@ export function SearchView() {
     if ((filters.q ?? "") !== queryText.trim()) applyQuery(queryText, "push");
   }
 
+  function setFilter(patch: Partial<SearchFilters>) {
+    apply({ ...filters, ...patch, page: undefined });
+  }
+  const count = activeFilterCount({ ...filters, zip: undefined, lat: undefined, lng: undefined }) + (filters.q ? 1 : 0);
+  const maxDollars = Math.ceil((options.data?.maxDailyRateCents ?? 0) / 100);
+  const priceStep = maxDollars > 100 ? 5 : 1;
+  const prices = [...new Set(Array.from({ length: Math.floor((maxDollars - 1) / priceStep) + 1 }, (_, i) => i * priceStep).concat(filters.max ?? []))]
+    .filter((n) => n >= 0).sort((a, b) => a - b);
+  const chip = "inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-label-md font-semibold hover:border-primary aria-pressed:border-primary aria-pressed:bg-selected";
+  const select = "inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-card px-3 text-label-md";
   return (
     <PageContainer className="flex flex-col gap-5 py-6">
-      <h1 className="sr-only">Search rentals</h1>
-
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-headline-md text-foreground sm:text-display-sm">Rent from your neighbors</h1>
+          <p className="text-body-md text-muted-foreground" role="status">
+            <Dialog open={locationOpen} onOpenChange={setLocationOpen}>
+              <DialogTrigger asChild>
+                <button type="button" className="min-h-11 font-semibold text-primary underline underline-offset-2">{place}</button>
+              </DialogTrigger>
+              <DialogContent title="Change location">
+                <LocationPicker onApplied={(selected) => {
+                  setFilter({ zip: selected.zip, lat: undefined, lng: undefined });
+                  setLocationOpen(false);
+                }} />
+              </DialogContent>
+            </Dialog>
+            {" · "}{data ? `${data.total} things nearby` : "Searching…"}
+          </p>
+        </div>
       <nav aria-label="Search shortcuts" className="flex flex-wrap items-center gap-2">
         <Button asChild variant="secondary" size="sm">
           <Link href="/wishlist">
@@ -263,14 +206,17 @@ export function SearchView() {
           <Link href="/requests">Requests</Link>
         </Button>
       </nav>
+      </header>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <form role="search" onSubmit={submitQuery} className="flex min-w-0 flex-1 gap-2">
+        <form role="search" onSubmit={submitQuery} className="flex min-w-0 flex-1 items-end gap-2">
+          <label className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-label-md">Search</span>
           <Input
             type="search"
             name="q"
             aria-label="Search items"
-            placeholder="Search tools, tents, cameras…"
+            placeholder="What do you need? e.g. ladder"
             value={queryText}
             onChange={(e) => {
               setQueryText(e.target.value);
@@ -280,55 +226,54 @@ export function SearchView() {
             }}
             maxLength={100}
           />
+          </label>
           <Button type="submit" size="md" aria-label="Search">
             <Search aria-hidden="true" />
-            <span className="hidden sm:inline">Search</span>
+            <span>Search</span>
           </Button>
         </form>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <MobileFilters filters={filters} options={options.data} apply={apply} />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => apply({ ...filters, view: showMap ? undefined : "map" })}
-          >
-            <MapIcon aria-hidden="true" />
-            {showMap ? "Hide map" : "Show map"}
-          </Button>
+      <div className="flex flex-wrap gap-2" aria-label="Categories">
+        {options.data?.categories.map((category) => (
+          <button key={category.slug} type="button" className={chip} aria-pressed={filters.cat === category.slug}
+            onClick={() => setFilter({ cat: filters.cat === category.slug ? undefined : category.slug })}>{category.name}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2" aria-label="Filters">
+        <button type="button" className={chip} aria-pressed={!!filters.delivery} onClick={() => setFilter({ delivery: !filters.delivery })}>Delivery</button>
+        <button type="button" className={chip} aria-pressed={!!filters.bidding} onClick={() => setFilter({ bidding: !filters.bidding })}>Bidding only</button>
+        <DateRangePicker start={filters.from ?? ""} end={filters.to ?? ""} showLength={false}
+          onChange={(from, to) => setFilter({ from: from || undefined, to: to || undefined })}
+          trigger={<button type="button" data-testid="date-range-value" className={chip}>{filters.from && filters.to ? `${filters.from} – ${filters.to}` : "Dates"}</button>} />
+        <label className={select}>Max price{" "}
+          <select aria-label="Max price" value={filters.max ?? ""} disabled={!options.data} onChange={(e) => setFilter({ max: e.target.value ? Number(e.target.value) : undefined })}>
+            <option value="">Any</option>{prices.map((p) => <option key={p} value={p}>${p}/day</option>)}
+          </select>
+        </label>
+        <label className={select}>Distance{" "}
+          <select aria-label="Distance" value={String(filters.dist ?? options.data?.defaultRadiusMiles ?? "")} disabled={!options.data} onChange={(e) => setFilter({ dist: Number(e.target.value) })}>
+            {options.data && distanceOptions(options.data.maxRadiusMiles).concat(filters.dist && !distanceOptions(options.data.maxRadiusMiles).some((o) => Number(o.value) === filters.dist) ? [{ value: String(filters.dist), label: `${filters.dist} miles` }] : []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+        <label className={select}>Sort{" "}
+          <select aria-label="Sort" value={filters.sort ?? "relevance"} onChange={(e) => setFilter({ sort: e.target.value as SearchSort })}>
+            {SEARCH_SORT_OPTIONS.map((s) => <option key={s} value={s}>{s === "relevance" ? "Recommended" : s === "distance" ? "Nearest" : s === "price_asc" ? "Lowest price" : "Top rated"}</option>)}
+            {filters.sort && !SEARCH_SORT_OPTIONS.includes(filters.sort) ? <option value={filters.sort}>{filters.sort.replace("_", " ")}</option> : null}
+          </select>
+        </label>
+        {count > 0 ? <button type="button" className="min-h-11 text-label-md font-semibold text-primary" onClick={() => { clearTimeout(typingTimer.current); setQueryText(""); apply(clearedFilters(filters)); }}>Clear filters ({count})</button> : null}
+        <div role="group" aria-label="View" className="ml-auto flex overflow-hidden rounded-lg border border-border max-sm:ml-0">
+          <button type="button" aria-pressed={!showMap} onClick={() => setFilter({ view: undefined })} className="min-h-11 px-4 text-label-md font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground">List</button>
+          <button type="button" aria-pressed={showMap} onClick={() => setFilter({ view: "map" })} className="min-h-11 px-4 text-label-md font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground">Map</button>
         </div>
       </div>
-
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <aside
-          aria-label="Filters"
-          className="hidden w-72 shrink-0 rounded-lg border border-border bg-card p-5 lg:block"
-        >
-          <DesktopFilters filters={filters} options={options.data} apply={apply} />
-        </aside>
 
         <section aria-labelledby="results-heading" className="flex min-w-0 flex-1 flex-col gap-4">
           <h2 id="results-heading" className="sr-only">
             Results
           </h2>
-          <p className="text-body-lg text-muted-foreground" role="status">
-            {data
-              ? `${data.total} ${data.total === 1 ? "rental" : "rentals"} near ${place}`
-              : "Searching…"}
-          </p>
-
-          <div
-            className={cn("flex flex-col gap-4", showMap && "xl:flex-row-reverse xl:items-start")}
-          >
-            {showMap ? (
-              <div className="h-96 w-full overflow-hidden rounded-lg border border-border xl:sticky xl:top-24 xl:h-144 xl:flex-1">
-                <SearchMap results={data?.results ?? []} center={center} />
-              </div>
-            ) : null}
-
-            <div className={cn("min-w-0", showMap ? "xl:w-1/2" : "w-full")}>
+            <div className="min-w-0 w-full">
               {results.isError && !data ? (
                 <ErrorState
                   title="Couldn't load results"
@@ -340,26 +285,24 @@ export function SearchView() {
               ) : data.results.length === 0 ? (
                 <EmptyState
                   icon={Search}
-                  title="No items match"
-                  description="Try wider dates or distance."
+                  title="Nothing matches yet"
+                  description="Try another word, widen the distance or clear the filters. Or ask your neighbors for it."
                   action={
                     <div className="flex flex-wrap justify-center gap-2">
-                      {activeFilterCount(filters) > 0 ? (
-                        <Button variant="secondary" onClick={() => apply(clearedFilters(filters))}>
-                          Clear filters
-                        </Button>
-                      ) : null}
-                      <Button asChild variant="tonal">
+                      <Button asChild>
                         <Link href="/requests?tab=mine">Post a request</Link>
                       </Button>
                     </div>
                   }
                 />
+              ) : showMap ? (
+                <div className="w-full">
+                  <SearchMap results={data.results} center={center} />
+                </div>
               ) : (
                 <div
                   className={cn(
-                    "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2",
-                    showMap ? "xl:grid-cols-1" : "xl:grid-cols-3",
+                    "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
                     results.isPlaceholderData && "opacity-60",
                   )}
                   aria-busy={results.isPlaceholderData}
@@ -368,6 +311,7 @@ export function SearchView() {
                     <ListingCard
                       key={listing.id}
                       listing={listing}
+                      compact
                       priority={i < 2}
                       saved={wishlist.isSaved(listing.id)}
                       onToggleSaved={() => wishlist.toggleSaved(listing.id)}
@@ -395,9 +339,7 @@ export function SearchView() {
                 }}
               />
             </div>
-          </div>
         </section>
-      </div>
     </PageContainer>
   );
 }
