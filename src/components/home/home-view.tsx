@@ -48,24 +48,25 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
       : `Near you · ${radius}`;
 
   const hero = (
-    <div key="hero" className={signedOut ? "order-2 sm:order-1" : "order-1"}>
+    <div key="hero" className="order-1">
       <HomeHero
         badge={badge}
         location={location}
         radiusMiles={radiusMiles}
         onRadiusChange={setRadiusMiles}
+        signedOut={signedOut}
       />
     </div>
   );
-  const categories = (
-    <PageContainer key="categories" className={signedOut ? "order-3 sm:order-2" : "order-2"}>
+  const categories = !signedOut && (
+    <PageContainer key="categories" className="order-2">
       <CategoryTiles />
     </PageContainer>
   );
   const listings = (
       <PageContainer
         key="listings"
-        className={signedOut ? "order-1 flex flex-col gap-12 sm:order-3" : "order-3 flex flex-col gap-12"}
+        className="order-3 flex flex-col gap-12"
       >
         <ListingSection
           id="near"
@@ -74,7 +75,9 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
           location={location}
           ready={ready}
           emptyText="Nothing nearby yet"
+          compact={signedOut}
         />
+        {!signedOut && <>
         <ListingSection
           id="popular"
           initial={initial?.popular}
@@ -93,6 +96,7 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
           ready={ready}
           emptyText="No live bidding right now"
         />
+        </>}
       </PageContainer>
   );
 
@@ -109,13 +113,13 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
         <HowItWorks signedOut={signedOut} />
       </PageContainer>
 
-      <PageContainer>
+      {!signedOut && <PageContainer>
         <OwnerBand />
-      </PageContainer>
+      </PageContainer>}
 
-      <PageContainer>
+      {!signedOut && <PageContainer>
         <TrustRow signedOut={signedOut} />
-      </PageContainer>
+      </PageContainer>}
     </div>
   );
 }

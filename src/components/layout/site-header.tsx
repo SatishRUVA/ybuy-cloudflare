@@ -31,7 +31,9 @@ export function SiteHeader({ devSlot }: { devSlot?: React.ReactNode } = {}) {
           <Link href="/help" className="hidden min-h-11 items-center rounded-md px-2 text-label-lg text-muted-foreground hover:bg-surface-low hover:text-foreground lg:inline-flex">
             Help
           </Link>
-          <LocationChip />
+          <div className="hidden sm:block">
+            <LocationChip />
+          </div>
           <HeaderActions viewer={resolved} />
         </div>
       </div>

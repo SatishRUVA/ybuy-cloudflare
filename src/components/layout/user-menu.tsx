@@ -49,7 +49,7 @@ export function UserMenu({ viewer }: { viewer: SignedInViewer }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1 transition-colors hover:bg-selected data-[state=open]:bg-selected">
-        <Avatar name={viewer.user.displayName} src={viewer.user.avatarUrl} size="sm" decorative />
+        <Avatar name={viewer.user.displayName} src={viewer.user.avatarUrl} size="sm" decorative className="bg-accent-light text-headline-md font-bold text-accent-fill" />
         <span className="sr-only">Account menu, {viewer.user.displayName}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent>

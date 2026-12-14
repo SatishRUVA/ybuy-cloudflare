@@ -30,10 +30,10 @@ export function HowItWorks({ signedOut = false }: { signedOut?: boolean }) {
       <h2 id="home-how-heading" className="text-headline-lg text-foreground">
         How renting works
       </h2>
-      <ol className="grid list-none grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
+      <ol className={signedOut ? "grid list-none grid-cols-1 gap-4 sm:grid-cols-3" : "grid list-none grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3"}>
         {(signedOut ? VISITOR_STEPS : STEPS).map((step, i) => (
-          <li key={step.title} className="flex flex-col gap-2.5 border-t-2 border-primary pt-4">
-            <span className="text-label-lg font-bold text-primary">{i + 1}</span>
+          <li key={step.title} className={signedOut ? "flex flex-col gap-2 rounded-xl border border-border bg-card p-5" : "flex flex-col gap-2.5 border-t-2 border-primary pt-4"}>
+            <span className={signedOut ? "grid size-8 place-items-center rounded-full bg-accent-light text-label-lg font-bold text-accent-fill" : "text-label-lg font-bold text-primary"}>{i + 1}</span>
             <strong className="text-title-lg text-foreground">{step.title}</strong>
             <p className="text-label-lg font-normal text-muted-foreground">{step.body}</p>
           </li>

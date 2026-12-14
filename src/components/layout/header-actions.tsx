@@ -11,7 +11,6 @@ import { signInUrl } from "@/lib/auth/redirect";
 import { PAY_NOW_URL } from "@/lib/payments/pay-now";
 import { formatCents } from "@/lib/search/format";
 import { UserMenu } from "./user-menu";
-import { PointsBalance } from "@/components/account/points-balance";
 
 const LIST_ITEM_HREF = "/owner/listings/new";
 
@@ -60,9 +59,6 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
   const due = viewer.unpaidBalanceCents;
   return (
     <div className="flex items-center gap-2">
-      <Link href="/account" prefetch={false} className="hidden rounded-full hover:bg-selected sm:inline-flex">
-        <PointsBalance userId={viewer.user.id} compact />
-      </Link>
       {due > 0 ? (
         <Link
           href={PAY_NOW_URL}

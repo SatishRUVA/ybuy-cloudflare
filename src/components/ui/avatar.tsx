@@ -31,7 +31,7 @@ export function Avatar({ name, src, size = "sm", decorative = false, className }
     <AvatarPrimitive.Root
       aria-hidden={decorative || undefined}
       className={cn(
-        "inline-flex shrink-0 overflow-hidden rounded-full bg-selected",
+        "inline-flex shrink-0 overflow-hidden rounded-full bg-selected text-selected-foreground",
         sizes[size],
         className,
       )}
@@ -45,7 +45,7 @@ export function Avatar({ name, src, size = "sm", decorative = false, className }
       ) : null}
       <AvatarPrimitive.Fallback
         delayMs={src ? 400 : 0}
-        className="flex size-full items-center justify-center text-selected-foreground"
+        className="flex size-full items-center justify-center"
       >
         <span aria-hidden="true">{initials(name)}</span>
         {decorative ? null : <span className="sr-only">{name}</span>}

@@ -43,7 +43,10 @@ test.describe("layout shell", () => {
     await expect(primary.getByRole("link", { name: /Activity\s*, 5 activity items/ })).toBeVisible();
     await expect(primary.getByRole("link", { name: /Messages\s*, 4 unread/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Notifications, 6 unread" })).toBeVisible();
+    await expect(page.getByTestId("location-chip")).toBeVisible();
+    await expect(page.getByRole("banner").getByText(/points/i)).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("location-chip")).toBeHidden();
     const mobile = page.getByRole("navigation", { name: "Mobile" });
     await expect(mobile.getByRole("link")).toHaveCount(5);
     await expect(mobile.getByRole("link", { name: /Activity\s*, 5 activity items/ })).toBeVisible();

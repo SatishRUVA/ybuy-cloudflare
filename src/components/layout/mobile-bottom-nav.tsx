@@ -48,14 +48,14 @@ export function MobileBottomNav() {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-label-sm transition-colors",
-                    active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                    active ? "text-accent-fill" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {active ? (
                     <motion.span
                       layoutId="mobile-navigation-pill"
                       aria-hidden="true"
-                      className="absolute inset-x-1 top-1 bottom-1 rounded-xl bg-selected"
+                      className="absolute inset-x-1 top-1 bottom-1 rounded-xl bg-accent-light"
                       transition={reducedMotion ? { duration: 0 } : snappy}
                     />
                   ) : null}
@@ -68,7 +68,7 @@ export function MobileBottomNav() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={reducedMotion ? { duration: 0 } : snappy}
                   >
-                    <CountBadge count={count} className="h-4 min-w-4 px-1 text-[10px]" />
+                    <CountBadge count={count} className="h-4 min-w-4 px-1 text-label-sm" />
                   </motion.span>
                   {count > 0 ? <span className="sr-only">, {count} {isActivity ? "activity items" : "unread"}</span> : null}
                 </Link>
