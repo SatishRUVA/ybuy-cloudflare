@@ -75,7 +75,7 @@ test.describe("redirects and route protection", () => {
   test("ignores off-site return URLs", async ({ page, request }) => {
     await seedUser(request, { email: "safe@example.com", onboarded: true });
     await signInWithEmailCode(page, request, "safe@example.com", "https://evil.example/steal");
-    await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
+    await expect(page).toHaveURL(new URL("/activity", test.info().project.use.baseURL).href);
   });
 
   test("bounces signed-in users away from /sign-in", async ({ page, request }) => {
@@ -211,7 +211,7 @@ test.describe("email sign-in", () => {
     const mail = await lastEmail(request, "coder@example.com");
     await page.getByLabel("6-digit code").fill(mail.token);
     await page.getByRole("button", { name: "Verify code" }).click();
-    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page).toHaveURL(/\/onboarding\?next=%2Factivity$/);
   });
 
   // Supabase reports reused and expired links with the same code (otp_expired), so both show the

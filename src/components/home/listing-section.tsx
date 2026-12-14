@@ -114,7 +114,7 @@ export function ListingSection({
                   </div>
                   <div className="flex items-start justify-between gap-2 p-3">
                     <div className="min-w-0">
-                      <h3 className="truncate text-title-md text-foreground">
+                      <h3 className="line-clamp-2 text-title-md text-foreground">
                         <Link href={`/listings/${listing.id}`} className="after:absolute after:inset-0">{listing.title}</Link>
                       </h3>
                       {listing.area ? <p className="truncate text-label-sm text-muted-foreground">{listing.area}</p> : null}

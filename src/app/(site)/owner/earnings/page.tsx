@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { formatDateSpan } from "@/components/booking/format";
 import { DashHeader, Pager } from "@/components/dashboard/dash-ui";
 import { SectionNav } from "@/components/dashboard/section-nav";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { PageContainer } from "@/components/layout/page-container";
 import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
 import { LocalTime } from "@/components/ui/local-time";
@@ -143,6 +144,7 @@ export default async function OwnerEarningsPage({
         <DashHeader title="Earnings" intro="What you've earned, what's on the way and what's been paid out." />
         {summary.payoutsEnabled ? <StripeDashboardButton /> : null}
       </div>
+      <ActivityNav current="earnings" />
 
       {summary.cancelReview ? (
         <Banner

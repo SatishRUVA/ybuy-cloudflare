@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { gotoHydrated, resetMock, signInWithEmailCode } from "./helpers";
+import { gotoHydrated, resetMock, seedUser, signInWithEmailCode } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request);
@@ -20,9 +20,7 @@ test.describe("layout shell", () => {
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible({
       visible: desktop,
     });
-    await expect(page.getByRole("navigation", { name: "Mobile" })).toBeVisible({
-      visible: !desktop,
-    });
+    await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
     if (desktop) {
       await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link")).toHaveCount(4);
       await expect(page.getByRole("banner").getByRole("link", { name: "Help" })).toBeVisible();
@@ -52,6 +50,55 @@ test.describe("layout shell", () => {
     await expect(mobile.getByRole("link", { name: /Activity\s*, 5 activity items/ })).toBeVisible();
     await expect(mobile.getByRole("link", { name: /Messages\s*, 4 unread/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+
+  test("phone navigation contrast and signed-out visibility", async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await gotoHydrated(page, "/");
+    await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
+    await seedUser(request, { email: "contrast@example.com", onboarded: true });
+    await signInWithEmailCode(page, request, "contrast@example.com");
+    await gotoHydrated(page, "/");
+    const mobile = page.getByRole("navigation", { name: "Mobile" });
+    const colors = await mobile.getByRole("link", { name: /Explore/ }).evaluate((el) => {
+      const foreground = getComputedStyle(el).color;
+      const pill = el.querySelector("[aria-hidden='true']");
+      return { foreground, background: pill ? getComputedStyle(pill).backgroundColor : "" };
+    });
+    const luminance = (color: string) => {
+      const channels = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+      if (!channels) throw new Error(`Unexpected color: ${color}`);
+      const linear = (channel: string | undefined) => {
+        const c = Number(channel) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(channels[1]) + 0.7152 * linear(channels[2]) + 0.0722 * linear(channels[3]);
+    };
+    expect(colors.background).not.toBe("");
+    expect((luminance(colors.background) + 0.05) / (luminance(colors.foreground) + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("activity overview and prototype parity captures", async ({ page, request }) => {
+    await seedUser(request, { email: "parity@example.com", onboarded: true });
+    await signInWithEmailCode(page, request, "parity@example.com");
+    await expect(page).toHaveURL(/\/activity$/);
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, "/activity");
+      await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Activity sections" }).getByRole("link")).toHaveCount(4);
+      await page.screenshot({ path: `.logs/parity/v3/app-${width}.png`, fullPage: true });
+      await page.goto("/ybuy-customer-prototype.html#activity");
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem("ybuy-customer-app-v1") ?? "{}");
+        state.session = true;
+        localStorage.setItem("ybuy-customer-app-v1", JSON.stringify(state));
+      });
+      await page.reload();
+      await page.screenshot({ path: `.logs/parity/v3/prototype-${width}.png`, fullPage: true });
+    }
+    await page.goto("/activity?tab=saved&page=2");
+    await expect(page).toHaveURL(/\/activity\/bookings\?tab=saved&page=2$/);
   });
 
   test("has no horizontal overflow", async ({ page }) => {

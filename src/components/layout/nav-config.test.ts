@@ -41,10 +41,10 @@ describe("nav-config", () => {
     expect(showsBottomNav("/messages/t1")).toBe(false);
   });
 
-  it("points Activity at the dashboard for the current mode", () => {
+  it("points Activity at the shared overview in either mode", () => {
     const owning = withModeHome(primaryNav, "owning").find((i) => i.label === "Activity");
     const renting = withModeHome(primaryNav, "renting").find((i) => i.label === "Activity");
-    expect(owning?.href).toBe("/owner");
+    expect(owning?.href).toBe("/activity");
     expect(renting?.href).toBe("/activity");
     expect(owning && isActive("/activity", owning)).toBe(true);
     expect(owning && isActive("/owner/listings/new/photos", owning)).toBe(false);

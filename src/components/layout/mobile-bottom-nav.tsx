@@ -23,7 +23,7 @@ export function MobileBottomNav() {
   const hydrated = useHydrated();
   const signedIn = hydrated && viewer?.status === "signed-in" ? viewer : null;
   const { data: badges } = useDashboardBadges(!!signedIn);
-  if (!showsBottomNav(pathname)) return null;
+  if (!signedIn || !showsBottomNav(pathname)) return null;
   const items = withModeHome(bottomNav, signedIn?.mode ?? null);
   return (
     <>
@@ -48,7 +48,7 @@ export function MobileBottomNav() {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-label-sm transition-colors",
-                    active ? "text-accent-fill" : "text-muted-foreground hover:text-foreground",
+                    active ? "text-accent-text" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {active ? (

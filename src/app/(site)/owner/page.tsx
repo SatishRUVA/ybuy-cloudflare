@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashHeader, Pager } from "@/components/dashboard/dash-ui";
 import { SectionNav } from "@/components/dashboard/section-nav";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import {
   OwnerAuctionRow,
   OwnerBookingRow,
@@ -63,13 +64,14 @@ export default async function OwnerDashboardPage({
   const held = EarningsSummarySchema.safeParse(earnings.data);
   // Earnings wait until payout setup is done; say so only when there is something waiting.
   const heldCents = held.success && !held.data.payoutsEnabled ? held.data.accruingCents : 0;
-  const href = (s: OwnerSection, p = 1) => `/owner?section=${s}${p > 1 ? `&page=${p}` : ""}`;
+  const href = (s: OwnerSection, p = 1) => `/owner/listings?section=${s}${p > 1 ? `&page=${p}` : ""}`;
   const total = listings?.total ?? bookings?.total ?? auctions?.total ?? 0;
   const by = summary.listingsByStatus;
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." />
+      <ActivityNav current="listings" />
       {heldCents > 0 ? (
         <Banner
           tone="warning"

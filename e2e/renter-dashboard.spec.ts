@@ -74,7 +74,7 @@ async function openAs(
   page: Page,
   request: APIRequestContext,
   seed: Record<string, unknown>,
-  path = "/activity",
+  path = "/activity/bookings",
 ): Promise<string> {
   const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
   await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, ...seed } });
@@ -168,7 +168,7 @@ test("a second renter sees none of the first renter's bookings", async ({ page, 
   await expect(page.getByTestId("booking-card")).toHaveCount(1);
   await page.context().clearCookies();
   await seedUser(request, { email: "other@example.com", onboarded: true });
-  await signInWithEmailCode(page, request, "other@example.com", "/activity");
+  await signInWithEmailCode(page, request, "other@example.com", "/activity/bookings");
   await expect(page.getByRole("heading", { name: "No upcoming rentals" })).toBeVisible();
 });
 

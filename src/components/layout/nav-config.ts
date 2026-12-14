@@ -72,12 +72,7 @@ export function isActive(pathname: string, item: NavItem): boolean {
   );
 }
 
-/** "Activity" opens the dashboard for the current mode (Renting → /activity, Owning → /owner). */
-export function withModeHome<T extends NavItem>(items: T[], mode: AccountMode | null): T[] {
-  if (mode !== "owning") return items;
-  return items.map((item) =>
-    item.href === "/activity"
-      ? { ...item, href: "/owner", activePrefixes: ["/activity", ...(item.activePrefixes ?? [])] }
-      : item,
-  );
+/** Activity opens the shared overview in either mode. */
+export function withModeHome<T extends NavItem>(items: T[], _mode: AccountMode | null): T[] {
+  return items;
 }

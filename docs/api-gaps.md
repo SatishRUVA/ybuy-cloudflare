@@ -32,6 +32,12 @@ approvals and Stripe calls stay server-side.
 | booking-receipt | Receipt page, Account (14g) | `GET /api/bookings/:id/receipt` from stored booking amounts, extensions, refunds and ledger balance payments | Built in 14g-1; points await checkout redemption and a recorded points amount. |
 | tax-status | Account → Tax forms (14g) | Payout-account state gates Stripe Express dashboard access; outstanding requirements link to onboarding. Stripe issues earnings tax forms; YBuy does not host tax documents | Built in 14g-2 |
 
+## Phase 14v: Activity overview
+
+| Id | Needed by | Endpoint (proposed) | Status |
+|---|---|---|---|
+| activity-overview | Activity hub | Caller-scoped overview with lending-now count, calendar-month earnings, ordered next five renting and lending bookings including owner photos and net amounts, and complete actionable pickup, owner request, return-check, auction-payment and open-claim rows | Needed. Existing paginated dashboard functions lack a combined ordered feed and some fields; earnings summary provides last 30 days, not the calendar month. Unpaid balance and unread messages already have services. |
+
 ## Content gaps (not API)
 
 | Id | Where | Note |
