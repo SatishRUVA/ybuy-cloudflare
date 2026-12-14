@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { AMOUNTS, book, buildSnapshot, confirm, isoDate, LISTING, openDb, OTHER, OWNER, RENTER, slot, type Db } from "./helpers/handoff-db";
 import { claim, deduction, payoutsOn } from "./helpers/money-db";
 
@@ -63,6 +63,24 @@ async function applyExtension(id: string, charge: string | null, amount = 650, f
     }],
   );
 }
+
+it("normalizes line endings in newer migration function patches", () => {
+  const calls = /\bpg_get_functiondef\s*\(/gi;
+  const normalized = /\breplace\s*\(\s*pg_get_functiondef\s*\((?:'(?:''|[^'])*'|[^()']|\([^()]*\))*\)\s*,\s*E'\\r\\n'\s*,\s*E'\\n'\s*\)/gi;
+  const isNormalized = (sql: string) =>
+    [...sql.matchAll(calls)].length === [...sql.matchAll(normalized)].length;
+
+  expect(isNormalized("replace(pg_get_functiondef('public.fn()'::regprocedure), E'\\r\\n', E'\\n')")).toBe(true);
+  expect(isNormalized("pg_get_functiondef('public.fn()'::regprocedure)")).toBe(false);
+  expect(isNormalized("replace(pg_get_functiondef('public.fn()'::regprocedure), E'\\n', E'\\r\\n')")).toBe(false);
+  expect(isNormalized("replace(pg_get_functiondef('public.fn()'::regprocedure), E'\\r\\n', E'\\n'); pg_get_functiondef('public.fn()'::regprocedure)")).toBe(false);
+
+  const migrations = new URL("../migrations/", import.meta.url);
+  for (const file of readdirSync(migrations)) {
+    if (!/^\d{14}_.*\.sql$/.test(file) || file.slice(0, 14) <= "20270108150600") continue;
+    expect(isNormalized(readFileSync(new URL(file, migrations), "utf8")), file).toBe(true);
+  }
+});
 
 it("keeps the Phase 14 logic in every function it patched in place", async () => {
   const expected: Array<[string, string]> = [

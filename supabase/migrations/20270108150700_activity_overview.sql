@@ -19,7 +19,7 @@ revoke all on function public.owner_paid_out_cents(timestamptz, timestamptz) fro
 -- Preserve other changes to the existing summary and fail if either expected expression changed.
 do $$
 declare
-  src text := pg_get_functiondef('public.owner_earnings_summary()'::regprocedure);
+  src text := replace(pg_get_functiondef('public.owner_earnings_summary()'::regprocedure), E'\r\n', E'\n');
   fixed text;
   old_paid text := 'coalesce((select sum(o.amount_cents - o.reversed_cents) from public.owner_transfers o
        where o.owner_id = me and o.status = ''transferred''), 0)';
