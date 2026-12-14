@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { isProtectedPath } from "@/lib/auth/routes";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { snappy, useReducedMotionPreference } from "@/lib/ui/motion";
 import { cn } from "@/lib/utils/cn";
 import { useViewer } from "@/lib/queries/use-viewer";
@@ -17,8 +18,9 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const reducedMotion = useReducedMotionPreference();
   const { data: viewer } = useViewer();
+  const hydrated = useHydrated();
   if (!showsBottomNav(pathname)) return null;
-  const items = withModeHome(bottomNav, viewer?.status === "signed-in" ? viewer.mode : null);
+  const items = withModeHome(bottomNav, hydrated && viewer?.status === "signed-in" ? viewer.mode : null);
   return (
     <>
       <div aria-hidden="true" data-mobile-nav className="h-16 lg:hidden" />

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { LocalTime } from "@/components/ui/local-time";
 import { apiCall, ApiError, errorText } from "@/lib/api/call";
 import { updateMyProfile } from "@/lib/api/profile";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useLocation } from "@/lib/location/location-context";
 import { placeName } from "@/lib/location/places";
 import { queryKeys } from "@/lib/queries/keys";
@@ -31,13 +32,14 @@ const h2 = "text-title-lg text-foreground";
 function ProfileSection({ returnTo }: { returnTo: string }) {
   const profile = useMyProfile();
   const auth = useAuthUser();
+  const hydrated = useHydrated();
   const config = useAppConfig();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [v, setV] = useState({ firstName: "", lastName: "", city: "", postalCode: "" });
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
-  const p = profile.data;
+  const p = hydrated ? profile.data : undefined;
   useEffect(() => {
     if (p) setV({ firstName: p.firstName ?? "", lastName: p.lastName ?? "", city: p.city ?? "", postalCode: p.postalCode ?? "" });
   }, [p]);
@@ -88,9 +90,9 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>
-      {config.data && auth.data ? (
+      {hydrated && config.data && auth.data ? (
         <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} verifiedPhone={p?.phone} onDone={returnTo ? () => router.push(returnTo) : undefined} />
-      ) : <p role="status">{config.isError || auth.isError ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
+      ) : <p role="status">{hydrated && (config.isError || auth.isError) ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );
 }

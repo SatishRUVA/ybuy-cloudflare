@@ -3,6 +3,7 @@
 import { CircleCheck } from "lucide-react";
 import type { AccountMode } from "@/lib/api/schemas/profile";
 import { CountBadge } from "@/components/ui/count-badge";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useDashboardBadges } from "@/lib/queries/use-dashboard-badges";
 import { MODE_HOME, useSwitchAccountMode } from "@/lib/queries/use-account-mode";
 import { useViewer } from "@/lib/queries/use-viewer";
@@ -20,8 +21,9 @@ const modes: { id: AccountMode; label: string }[] = [
  */
 export function ModeSwitch({ className }: { className?: string }) {
   const { data: viewer } = useViewer();
+  const hydrated = useHydrated();
   const switchMode = useSwitchAccountMode();
-  const current = viewer?.status === "signed-in" ? viewer.mode : null;
+  const current = hydrated && viewer?.status === "signed-in" ? viewer.mode : null;
   const badges = useDashboardBadges(current !== null).data;
 
   return (
@@ -31,7 +33,7 @@ export function ModeSwitch({ className }: { className?: string }) {
     >
       {modes.map((m) => {
         const active = m.id === current;
-        const count = badges ? (m.id === "renting" ? badges.renting : badges.owning) : 0;
+        const count = hydrated && badges ? (m.id === "renting" ? badges.renting : badges.owning) : 0;
         const countLabel =
           count > 0 ? (m.id === "renting" ? `${count} upcoming` : `${count} in the next 7 days`) : null;
         return (

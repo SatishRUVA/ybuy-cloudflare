@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useRealtimeUnread } from "@/lib/queries/use-realtime-unread";
 import { useViewer } from "@/lib/queries/use-viewer";
 import { HeaderActions } from "./header-actions";
@@ -10,8 +11,9 @@ import { PrimaryNav } from "./primary-nav";
 /** Session-aware site header used on every consumer screen (audit I8). */
 export function SiteHeader({ devSlot }: { devSlot?: React.ReactNode } = {}) {
   const { data: viewer, isError } = useViewer();
+  const hydrated = useHydrated();
   // If the session lookup fails, fall back to the signed-out header rather than a broken one.
-  const resolved = isError ? ({ status: "signed-out" } as const) : viewer;
+  const resolved = !hydrated ? undefined : isError ? ({ status: "signed-out" } as const) : viewer;
   const signedIn = resolved?.status === "signed-in" ? resolved : null;
   useRealtimeUnread(signedIn?.user.id ?? null);
 

@@ -234,7 +234,6 @@ test("signed-out home puts listings first on phones and explains renting", async
 });
 
 test("home and listing hydrate without mismatched content", async ({ page, context, baseURL }) => {
-  test.fixme(true, "14m: passes alone but #418 reproduced after search; development diff at ListingReport expects a sign-in <a> instead of server <div dir=\"ltr\" data-orientation=\"horizontal\">. Cause unresolved.");
   const errors: string[] = [];
   if (!baseURL) throw new Error("Playwright baseURL is required");
   await context.addCookies([
@@ -248,7 +247,7 @@ test("home and listing hydrate without mismatched content", async ({ page, conte
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  for (const route of ["/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
+  for (const route of ["/search", "/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
     await gotoHydrated(page, route);
     await page.waitForTimeout(500);
   }

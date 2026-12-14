@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PageContainer } from "@/components/layout/page-container";
 import type { HomeSectionId } from "@/lib/home/sections";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useLocation } from "@/lib/location/location-context";
 import { placeName } from "@/lib/location/places";
 import { useHomeLocation } from "@/lib/queries/use-home";
@@ -27,7 +28,8 @@ export function HomeView({ initial }: { initial?: Partial<Record<HomeSectionId, 
   }, [saved, place]);
   const options = useSearchOptions();
   const auth = useAuthUser();
-  const signedOut = auth.isSuccess && !auth.data;
+  const hydrated = useHydrated();
+  const signedOut = hydrated && auth.isSuccess && !auth.data;
   const [radiusMiles, setRadiusMiles] = useState(DEFAULT_RADIUS_MILES);
   // Read after mount: sessionStorage isn't available during SSR, and a different first render
   // would cause a hydration mismatch in the badge.
