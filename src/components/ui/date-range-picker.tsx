@@ -291,7 +291,7 @@ export function DateRangePicker({
               .querySelector<HTMLElement>('[data-date][tabindex="0"]')
               ?.focus();
           }}
-          className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[44rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-raised data-[state=open]:animate-enter"
+          className="z-50 max-h-popover w-[44rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-raised data-[state=open]:animate-enter"
         >
           {panel}
         </PopoverPrimitive.Content>

@@ -241,7 +241,7 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
               </p>
               {pending.approved ? (
                 <Button variant="accent" onClick={() => void payExtension(pending.id)} loading={busy}
-                  disabled={busy} className="min-w-[11rem]">
+                  disabled={busy} className="min-w-44">
                   {busy ? "Opening payment…" : `Pay ${formatCents(pending.totalCents)}`}
                 </Button>
               ) : <p className="text-body-md">Waiting for the owner to respond.</p>}
@@ -263,7 +263,7 @@ export function ExtensionPanel({ bookingId, role }: { bookingId: string; role: "
                 <DialogClose asChild><Button variant="ghost">Keep current dates</Button></DialogClose>
                 <Button variant="accent" onClick={() => void submit()} loading={busy}
                   disabled={!quote || quote.newEndDate !== endDate || !windowStart || loadingQuote}
-                  className="min-w-[11rem]">
+                  className="min-w-44">
                   {busy && quote?.chargeClass === "charge" && !quote.approvalRequired
                     ? "Opening payment…"
                     : quote?.approvalRequired

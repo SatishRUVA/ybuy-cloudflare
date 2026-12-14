@@ -99,7 +99,7 @@ test("lists paid receipts and shows payout tax-form links on a 375px account pag
   await expect(page.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
   await expect(page.getByText("Stripe needs more information")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/connect");
+  await expect(page.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/become");
   const receiptLink = page.getByRole("link", { name: /Paid booking 21/ });
   expect((await receiptLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

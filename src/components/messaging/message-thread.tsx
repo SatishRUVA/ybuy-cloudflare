@@ -215,7 +215,7 @@ export function MessageThread({ bookingId, userId, online, typing, onTyping, onB
             <label htmlFor="message-body" className="sr-only">Message the {other.toLowerCase()}</label>
             <Textarea id="message-body" rows={1} value={draft} onChange={(event) => { setDraft(event.target.value); onTyping(thread.threadId, Boolean(event.target.value.trim())); }} onBlur={() => onTyping(thread.threadId, false)} onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (draft.trim()) void send({ body: draft }); }
-            }} maxLength={thread.messageMaxChars} className="max-h-40 min-h-11 flex-1 [field-sizing:content]" />
+            }} maxLength={thread.messageMaxChars} className="field-sizing-content max-h-40 min-h-11 flex-1" />
             <Button type="submit" disabled={sending || !draft.trim()}>Send</Button>
           </form>
           {containsPhoneNumber(draft) ? <p className="text-body-sm text-muted-foreground">Phone numbers are hidden before sending.</p> : null}

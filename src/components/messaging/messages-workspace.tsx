@@ -49,7 +49,7 @@ export function MessagesWorkspace({ threads, selected, mobileSelected, userId }:
   const selectedStatus = openThread ? presence.statuses[openThread.threadId] : undefined;
 
   return (
-    <div data-message-conversation={mobileSelected ? "true" : undefined} className="mx-auto flex h-[calc(100dvh-8rem)] min-h-[32rem] w-full max-w-page flex-col md:px-4 md:py-6">
+    <div data-message-conversation={mobileSelected ? "true" : undefined} className="mx-auto flex h-messages min-h-128 w-full max-w-page flex-col md:px-4 md:py-6">
       <h1 className="mb-4 hidden text-headline-md md:block">Messages</h1>
       {presence.unavailable ? <Banner tone="info" title="Live status unavailable. Messages still work." /> : null}
       <div className="flex min-h-0 flex-1 overflow-hidden bg-card md:rounded-xl md:border md:border-border">
