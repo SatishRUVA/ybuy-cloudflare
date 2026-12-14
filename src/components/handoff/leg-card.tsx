@@ -47,6 +47,52 @@ function noShowCopy(state: HandoffState, leg: HandoffLeg) {
   return "The renter didn't show up. You keep the rental and service fee (and any delivery you attempted). Protection, installation and the unused return leg are refunded to the renter, and the security hold is released.";
 }
 
+/**
+ * Renter's pickup checklist. The PIN completes the handoff, so it stays hidden until the renter has checked the
+ * item and compared it with the owner's condition photos (shown under "Condition reports"). The renter's own
+ * photos are added right after pickup, when they accept the condition or flag a problem (respond_condition).
+ */
+function PickupChecklist({ bookingId, leg, issuePin }: { bookingId: string; leg: HandoffLeg; issuePin: boolean }) {
+  const [itemWorks, setItemWorks] = useState(false);
+  const [matchesPhotos, setMatchesPhotos] = useState(false);
+
+  return (
+    <section aria-labelledby={`pickup-checklist-${leg.id}`} className="flex flex-col gap-3 rounded-lg border border-border bg-surface-low p-3" data-testid="pickup-checklist">
+      <h4 id={`pickup-checklist-${leg.id}`} className="text-label-lg text-foreground">
+        Before you show your PIN
+      </h4>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-md text-foreground">
+        <input type="checkbox" checked={itemWorks} onChange={(event) => setItemWorks(event.target.checked)} />
+        <span>1. Check the item works</span>
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-body-md text-foreground">
+        <input type="checkbox" checked={matchesPhotos} onChange={(event) => setMatchesPhotos(event.target.checked)} />
+        <span>2. Check it matches the owner&apos;s condition photos</span>
+      </label>
+      <p className="text-body-sm text-muted-foreground">
+        Something wrong? Don&apos;t give your PIN yet: message the owner first. Right after pickup you can accept the
+        condition or flag a problem with your own photos.
+      </p>
+      <div className="flex flex-col gap-2">
+        <p className="text-label-lg text-foreground">3. Give your PIN</p>
+        {itemWorks && matchesPhotos ? (
+          issuePin ? (
+            <ShowPin bookingId={bookingId} leg={leg} />
+          ) : (
+            <p role="status" className="text-body-md text-muted-foreground">
+              Once you&apos;ve arrived, you can show your PIN.
+            </p>
+          )
+        ) : (
+          <p role="status" className="text-body-md text-muted-foreground">
+            Complete steps 1 and 2 to show your PIN.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function LegCard({
   bookingId,
   listingId,
@@ -74,6 +120,7 @@ export function LegCard({
   const when = leg.windowStart && leg.windowEnd ? formatSlotFull(leg.windowStart, leg.windowEnd, tz, viewerTz) : "No window chosen yet";
   const at = (iso: string) => formatTime(iso, { tz: viewerTz ?? tz });
   const done = leg.status === "completed";
+  const renterPickup = state.role === "renter" && leg.leg === "pickup" && !done;
   const error = dialog ? null : errorMessage(action.error);
   const initialDate = (leg.windowStart ?? new Date().toISOString()).slice(0, 10);
   const r = leg.reschedule;
@@ -166,7 +213,11 @@ export function LegCard({
             <MapPinCheck aria-hidden="true" className="size-5" /> I&apos;ve arrived
           </Button>
         ) : null}
-        {has(leg, "issue_pin") ? <ShowPin bookingId={bookingId} leg={leg} /> : null}
+        {renterPickup ? (
+          <PickupChecklist bookingId={bookingId} leg={leg} issuePin={has(leg, "issue_pin")} />
+        ) : has(leg, "issue_pin") ? (
+          <ShowPin bookingId={bookingId} leg={leg} />
+        ) : null}
         {has(leg, "verify_pin") ? <EnterPin bookingId={bookingId} leg={leg} /> : null}
         {has(leg, "fallback") ? (
           <Button variant="link" onClick={() => setDialog("fallback")} className="self-start">

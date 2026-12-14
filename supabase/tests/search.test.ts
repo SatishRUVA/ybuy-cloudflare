@@ -331,6 +331,24 @@ describe("search: sorting", () => {
     ]);
   });
 
+  it("top rated first, then rating count, with unrated listings after rated results", async () => {
+    await db.exec("reset role;");
+    await db.query(
+      `insert into public.rating_stats (subject_kind, subject_id, avg_rating, review_count)
+       values ('listing', $1, 5, 1), ('listing', $2, 5, 3)`,
+      [ids["1"], ids["2"]],
+    );
+    await db.exec("set role anon;");
+    const result = await search({ sort: "rating" });
+    expect(result.results.map((item) => item.title)).toEqual([
+      "Pressure washer",
+      "Cordless drill",
+      "Two person kayak",
+      "Camping tent",
+    ]);
+    expect(result.results[0]).toMatchObject({ ratingAvg: 5, ratingCount: 3 });
+  });
+
   it("newest first", async () => {
     expect(await titles({ sort: "newest" })).toEqual([
       "Camping tent",

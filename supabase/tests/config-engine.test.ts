@@ -206,7 +206,9 @@ it("requires fresh code for normal flag changes and checks flags inside other fe
   ]);
   await t.fails(
     `select public.create_booking($1::uuid, $2::uuid, current_date + 2, current_date + 3,
-       1, 'delivery', '{}'::jsonb, '{}'::jsonb)`,
+       1, 'delivery', '{}'::jsonb, '{}'::jsonb, false, false, null::public.delivery_type,
+       null, null, null, null::uuid, null::uuid, null::timestamptz, null::timestamptz,
+       '{"dailyRateCents":500,"discountTiers":[]}'::jsonb)`,
     /feature_disabled/,
     [RENTER, LISTING],
   );

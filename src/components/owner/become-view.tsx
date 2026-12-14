@@ -68,7 +68,7 @@ export function BecomeView({ payout, draftId, result }: Props) {
           </div>
         </div>
         {ready ? (
-          <p className="flex items-center gap-2 text-body-md text-success">
+          <p className="flex items-center gap-2 text-body-md text-success-foreground">
             <CircleCheck aria-hidden="true" className="size-5" />
             Details submitted · Payouts enabled
           </p>

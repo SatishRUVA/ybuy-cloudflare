@@ -113,7 +113,10 @@ async function bookAsService() {
       `select public.create_booking(renter => $1, target => $2, start_date => '2099-03-10',
          end_date => '2099-03-11', quantity => 1, handoff => 'pickup',
          amounts => '{"rentalCents":500,"discountCents":0,"serviceFeeCents":50,"deliveryCents":0,"installationCents":0,"protectionCents":0,"taxCents":0,"totalCents":550,"holdCents":0}'::jsonb,
-         quote => '{}'::jsonb) as r`,
+         quote => '{}'::jsonb, protection => false, installation => false, delivery_type => null,
+         delivery_street => null, delivery_unit => null, delivery_postal_code => null,
+         drop_off_slot => null, return_slot => null, pickup_window => null, return_window => null,
+         p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) as r`,
       [RENTER, LIVE],
     ),
   );

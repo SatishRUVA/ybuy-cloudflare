@@ -446,6 +446,99 @@ describe("POST /api/stripe/webhook: balances and chargebacks (Phase 9d)", () => 
     });
   });
 
+  describe("POST /api/stripe/webhook: extension Checkout", () => {
+    const EXTENSION = "60000000-0000-4000-8000-000000000002";
+    const piRetrieve = vi.spyOn(stripe.paymentIntents, "retrieve");
+    const extensionEvent = (id: string) => checkoutEvent(id, "checkout.session.completed", {
+      id: `cs_${id}`,
+      amount_total: 4300,
+      payment_intent: "pi_extension",
+      metadata: { kind: "extension", extension_id: EXTENSION, booking_id: BOOKING },
+      client_reference_id: EXTENSION,
+    });
+
+    beforeEach(() => {
+      vi.stubEnv("RESEND_API_KEY", "");
+      piRetrieve.mockResolvedValue({
+        id: "pi_extension",
+        latest_charge: { id: "ch_extension", balance_transaction: { id: "txn_extension", fee: 125 } },
+      } as unknown as Stripe.Response<Stripe.PaymentIntent>);
+    });
+
+    it("applies a paid extension using the Checkout money object", async () => {
+      rpc.mockImplementation(async (fn: string) => fn === "apply_extension_payment"
+        ? { data: { outcome: "confirmed", bookingId: BOOKING }, error: null }
+        : { data: null, error: null });
+      const res = await deliver(extensionEvent("evt_extension_paid"));
+      expect(res.json).toEqual({ received: true, outcome: "confirmed" });
+      expect(rpc).toHaveBeenCalledWith("apply_extension_payment", {
+        o: {
+          id: "cs_evt_extension_paid",
+          metadata: { kind: "extension", extension_id: EXTENSION, booking_id: BOOKING },
+          payment_intent: "pi_extension",
+          amount_total: 4300,
+          payment_status: "paid",
+          charge_id: "ch_extension",
+          fee_cents: 125,
+          card_last4: null,
+        },
+        p_actor: "webhook",
+      });
+      expect(rpc).not.toHaveBeenCalledWith("apply_stripe_event", expect.anything());
+      expect(rpc).not.toHaveBeenCalledWith("apply_stripe_money_event", expect.anything());
+    });
+
+    it("treats a duplicate paid extension as already applied", async () => {
+      rpc.mockImplementation(async (fn: string) => fn === "apply_extension_payment"
+        ? { data: { outcome: "already_applied", bookingId: BOOKING }, error: null }
+        : { data: null, error: null });
+      const res = await deliver(extensionEvent("evt_extension_duplicate"));
+      expect(res.json).toEqual({ received: true, outcome: "already_applied" });
+      expect(refundsCreate).not.toHaveBeenCalled();
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it("refunds a paid extension that arrived after its hold closed", async () => {
+      const refundId = "70000000-0000-4000-8000-0000000000f2";
+      rpc.mockImplementation(async (fn: string) => {
+        if (fn === "apply_extension_payment") {
+          return {
+            data: {
+              outcome: "refund_required",
+              bookingId: BOOKING,
+              paymentIntentId: "pi_extension",
+              amountCents: 4300,
+              refundId,
+              refundStripeKey: "extension_refund:60000000-0000-4000-8000-000000000002",
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      });
+      refundsCreate.mockResolvedValue({
+        id: "re_extension",
+        status: "succeeded",
+      } as Stripe.Response<Stripe.Refund>);
+      const res = await deliver(extensionEvent("evt_extension_late"));
+      expect(res.json).toEqual({ received: true, outcome: "refund_required" });
+      expect(refundsCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment_intent: "pi_extension",
+          amount: 4300,
+          metadata: { booking_id: BOOKING, payment_refund_id: refundId },
+        }),
+        { idempotencyKey: "extension_refund:60000000-0000-4000-8000-000000000002" },
+      );
+      expect(rpc).toHaveBeenCalledWith("record_refund_result_by_id", {
+        p_refund: refundId,
+        p_refund_id: "re_extension",
+        p_ok: true,
+        p_error: null,
+      });
+    });
+  });
+
   it("refunds a duplicate balance payment through the shared idempotent refund path", async () => {
     const refundId = "70000000-0000-4000-8000-0000000000f1";
     money({

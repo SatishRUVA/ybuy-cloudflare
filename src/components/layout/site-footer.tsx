@@ -21,7 +21,7 @@ const groups = [
     heading: "Support",
     links: [
       { href: "/help", label: "Help center" },
-      { href: "/help#safety", label: "Safety" },
+      { href: "/safety", label: "Safety" },
       { href: "/help#security", label: "Security" },
     ],
   },
@@ -54,7 +54,7 @@ export function SiteFooter() {
                     <Link
                       href={link.href}
                       prefetch={isProtectedPath(link.href) ? false : undefined}
-                      className="inline-flex min-h-11 items-center text-body-md text-muted-foreground hover:text-primary hover:underline"
+                      className="inline-flex min-h-11 min-w-11 items-center text-body-md text-muted-foreground hover:text-primary hover:underline"
                     >
                       {link.label}
                     </Link>

@@ -28,17 +28,20 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <header>
         <h1 className="text-headline-lg text-foreground">Help center</h1>
         <p className="text-body-lg text-muted-foreground">Quick answers, and a way to reach us.</p>
+        <Link href="/safety" className="inline-flex min-h-11 items-center text-primary hover:underline">
+          Safety on YBuy
+        </Link>
       </header>
       <nav aria-label="Help topics" className="flex flex-wrap gap-2">
         {FAQ.map((s) => (
-          <Link key={s.id} href={`#${s.id}`} className="rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
+          <Link key={s.id} href={`#${s.id}`} className="inline-flex min-h-11 min-w-11 items-center rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
             {s.title}
           </Link>
         ))}
-        <Link href="#dispute" className="rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
+        <Link href="#dispute" className="inline-flex min-h-11 min-w-11 items-center rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
           My cases
         </Link>
-        <Link href="#contact" className="rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
+        <Link href="#contact" className="inline-flex min-h-11 min-w-11 items-center rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
           Contact us
         </Link>
       </nav>

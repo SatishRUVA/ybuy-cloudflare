@@ -150,7 +150,6 @@ test(`verifies the onboarding phone using a phone-change SMS code (${reducedMoti
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
   await page.getByLabel("6-digit SMS code").fill("654321");
-  await page.getByRole("button", { name: "Verify phone" }).click();
   const celebration = page.locator("[data-reward-celebration]");
   await expect(celebration).toBeVisible();
   await expect(celebration.getByRole("status")).toHaveText("500 points added. 5 dollars rental credit.");

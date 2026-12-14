@@ -8,7 +8,7 @@ export function TurnstileCheck({ onToken }: { onToken: (token: string | null) =>
   const [failed, setFailed] = useState(false);
   const siteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   if (!siteKey) {
-    return <p role="alert" className="text-body-sm text-destructive">Security check is unavailable. Please try again later.</p>;
+    return <p role="alert" className="text-body-sm text-destructive-foreground">Security check is unavailable. Please try again later.</p>;
   }
   function fail() {
     onToken(null);
@@ -30,7 +30,7 @@ export function TurnstileCheck({ onToken }: { onToken: (token: string | null) =>
         options={{ size: "flexible" }}
       />
       {failed ? (
-        <p role="alert" className="text-body-sm text-destructive">
+        <p role="alert" className="text-body-sm text-destructive-foreground">
           Security check failed. Check your connection, refresh the page, and try again.
         </p>
       ) : null}

@@ -18,6 +18,13 @@ export const listMessages = async (db: RpcClient, bookingId: string, before?: nu
 export const sendMessage = async (db: RpcClient, bookingId: string, body: string) =>
   MessageSchema.parse(await callRpc(db, "send_message", { target: bookingId, p_body: body }));
 
+export const sendMessagePhoto = async (db: RpcClient, bookingId: string, photoPath: string) =>
+  MessageSchema.parse(await callRpc(db, "send_message_photo", { target: bookingId, p_path: photoPath }));
+
+export const markMessageThreadRead = async (db: RpcClient, threadId: string) => {
+  await callRpc(db, "mark_message_thread_read", { p_thread: threadId });
+};
+
 export const markThreadRead = async (db: RpcClient, bookingId: string) => {
   await callRpc(db, "mark_thread_read", { target: bookingId });
 };

@@ -166,7 +166,10 @@ async function runBalances() {
     const booking = (await c.query(
       `select (public.create_booking(renter => $1, target => $2, start_date => $3::date,
          end_date => $4::date, quantity => 1, handoff => 'pickup', amounts => $5::jsonb,
-         quote => '{"concurrencyTest":true}'::jsonb) ->> 'id') as id`,
+         quote => '{"concurrencyTest":true}'::jsonb, protection => false, installation => false,
+         delivery_type => null, delivery_street => null, delivery_unit => null, delivery_postal_code => null,
+         drop_off_slot => null, return_slot => null, pickup_window => null, return_window => null,
+         p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) ->> 'id') as id`,
       [renters[0], balanceListing, start, end, JSON.stringify(amounts)],
     )).rows[0].id;
     const charge = (await c.query(
@@ -215,7 +218,10 @@ async function attempt(client, renter) {
     const { rows } = await client.query(
       `select public.create_booking(renter => $1, target => $2, start_date => $3::date,
          end_date => $4::date, quantity => 1, handoff => 'pickup', amounts => $5::jsonb,
-         quote => '{"concurrencyTest":true}'::jsonb) as b`,
+         quote => '{"concurrencyTest":true}'::jsonb, protection => false, installation => false,
+         delivery_type => null, delivery_street => null, delivery_unit => null, delivery_postal_code => null,
+         drop_off_slot => null, return_slot => null, pickup_window => null, return_window => null,
+         p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) as b`,
       [renter, listing, start, end, JSON.stringify(amounts)],
     );
     // Keep the transaction (and the row lock) open so the other requests have to wait.
@@ -448,7 +454,10 @@ async function setupPinBooking() {
     const { rows } = await c.query(
       `select (public.create_booking(renter => $1, target => $2, start_date => '2099-08-10', end_date => '2099-08-11',
          quantity => 1, handoff => 'pickup', amounts => $3::jsonb,
-         quote => '{"concurrencyTest":true}'::jsonb) ->> 'id') as id`,
+         quote => '{"concurrencyTest":true}'::jsonb, protection => false, installation => false,
+         delivery_type => null, delivery_street => null, delivery_unit => null, delivery_postal_code => null,
+         drop_off_slot => null, return_slot => null, pickup_window => null, return_window => null,
+         p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) ->> 'id') as id`,
       [renter, pinListing, JSON.stringify(amounts)],
     );
     const booking = rows[0].id;

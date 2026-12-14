@@ -59,5 +59,5 @@ export function useWishlist() {
     toggle.mutate({ listingId, save: !savedIds.has(listingId) });
   }
 
-  return { isSaved: (id: string) => savedIds.has(id), toggleSaved };
+  return { isSaved: (id: string) => savedIds.has(id), savedCount: savedIds.size, toggleSaved };
 }

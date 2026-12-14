@@ -133,6 +133,7 @@ describe("POST /api/bookings", () => {
       delivery_postal_code: "68132",
       drop_off_slot: SLOT_A,
       return_slot: SLOT_B,
+      p_pricing_inputs: { dailyRateCents: 500, discountTiers: [] },
       amounts: {
         rentalCents: 1500,
         discountCents: 0,
@@ -157,6 +158,19 @@ describe("POST /api/bookings", () => {
     const res = await post({ ...pickup, totalCents: 1 });
     expect(res.status).toBe(400);
     expect(writerRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns a fresh total when pricing changes during booking", async () => {
+    readerRpc.mockResolvedValueOnce({ data: inputs(), error: null });
+    readerRpc.mockResolvedValueOnce({ data: inputs({ dailyRateCents: 600 }), error: null });
+    writerRpc.mockResolvedValueOnce({ data: null, error: { message: "price_changed" } });
+    const res = await post(pickup);
+    expect(res.status).toBe(409);
+    expect(res.json).toMatchObject({
+      error: "price_changed",
+      quoteTotalCents: 1766,
+      newTotalCents: 2119,
+    });
   });
 
   it("returns both totals and requires confirmation when the server quote increased", async () => {

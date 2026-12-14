@@ -2,6 +2,7 @@
 
 import { Gavel, Star, Truck } from "lucide-react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { ListingAuction } from "@/lib/auctions/schema";
@@ -9,6 +10,7 @@ import { formatCardTimeLeft } from "@/lib/auctions/view";
 import { useNow } from "@/lib/queries/use-auction";
 import { formatDailyRate, formatDistance, formatMoney } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
+import { soft, useReducedMotionPreference } from "@/lib/ui/motion";
 import { HeartButton } from "./heart-button";
 
 const formatOpenDate = (iso: string) =>
@@ -54,6 +56,7 @@ export function ListingCard({
   auction?: ListingAuction | undefined;
   clockOffsetMs?: number;
 }) {
+  const reducedMotion = useReducedMotionPreference();
   const bidding = Boolean(auction && (auction.phase === "live" || auction.phase === "scheduled"));
   const href = bidding ? `/listings/${listing.id}/bid` : `/listings/${listing.id}`;
   // One handoff line for every card: auctions are pickup only for now, even if the listing
@@ -64,16 +67,28 @@ export function ListingCard({
       ? `Pickup or delivery from ${formatMoney(listing.tripFeeCents)}`
       : "Free pickup";
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card">
+    <motion.article
+      initial="rest"
+      variants={{ rest: { y: 0 }, hover: { y: -4 } }}
+      whileHover={reducedMotion ? undefined : "hover"}
+      transition={soft}
+      className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card"
+    >
       <div className="relative aspect-4/3 w-full bg-surface-high">
-        <ImageWithFallback
-          src={listing.photoPath}
-          alt=""
-          fill
-          sizes="(min-width: 80rem) 280px, (min-width: 40rem) 45vw, 100vw"
-          priority={priority}
-          className="object-cover"
-        />
+        <motion.div
+          variants={{ rest: { scale: 1 }, hover: { scale: 1.04 } }}
+          transition={soft}
+          className="absolute inset-0"
+        >
+          <ImageWithFallback
+            src={listing.photoPath}
+            alt=""
+            fill
+            sizes="(min-width: 80rem) 280px, (min-width: 40rem) 45vw, 100vw"
+            priority={priority}
+            className="object-cover"
+          />
+        </motion.div>
         {/* At most one badge: bidding wins over delivery. */}
         {bidding || listing.biddingEnabled ? (
           <StatusPill tone="warning" icon={Gavel} className="absolute top-3 left-3">
@@ -130,6 +145,6 @@ export function ListingCard({
           <p className="shrink-0 text-price-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

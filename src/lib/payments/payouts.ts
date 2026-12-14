@@ -21,6 +21,9 @@ const CandidatesSchema = z.object({
   missingFees: z.array(
     z.object({ bookingId: z.uuid(), paymentIntentId: z.string(), chargeId: z.string().nullable() }),
   ),
+  extensionsMissingCharge: z.array(
+    z.object({ extensionId: z.uuid(), bookingId: z.uuid(), paymentIntentId: z.string() }),
+  ).default([]),
   moneyCheckFailures: z.array(z.uuid()),
 });
 
@@ -31,6 +34,7 @@ export type PayoutSummary = {
   deferred: number;
   reconciled: number;
   fees: number;
+  extensionCharges: number;
   checkFailures: number;
   reversed: number;
   errors: number;
@@ -75,6 +79,7 @@ export async function runPayouts(deps: PayoutDeps): Promise<PayoutSummary> {
     deferred: 0,
     reconciled: 0,
     fees: 0,
+    extensionCharges: 0,
     checkFailures: 0,
     reversed: 0,
     errors: 0,
@@ -144,6 +149,29 @@ export async function runPayouts(deps: PayoutDeps): Promise<PayoutSummary> {
     } catch (err) {
       s.errors += 1;
       console.error("[payouts] fee backfill failed", { bookingId: f.bookingId, err });
+    }
+  }
+  for (const extension of c.extensionsMissingCharge) {
+    try {
+      const charge = await paymentIntentFee(deps.stripe, extension.paymentIntentId);
+      if (!charge) continue;
+      const result = await rpc(deps.db, "record_extra_charge_fee", {
+        p_payment_intent: extension.paymentIntentId,
+        p_charge_id: charge.chargeId,
+        p_fee_cents: charge.feeCents,
+        p_actor: "cron",
+      }) as { outcome?: string } | null;
+      if (result?.outcome === "recorded") {
+        s.extensionCharges += 1;
+        if (charge.feeCents !== null) s.fees += 1;
+      }
+    } catch (err) {
+      s.errors += 1;
+      console.error("[payouts] extension charge backfill failed", {
+        extensionId: extension.extensionId,
+        bookingId: extension.bookingId,
+        err,
+      });
     }
   }
   return s;

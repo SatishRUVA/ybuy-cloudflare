@@ -388,7 +388,7 @@ export function StepItem({ data, config, error, saving, save, preview }: StepPro
                         {category.name}
                       </span>
                     ) : (
-                      <span className="text-label-md text-destructive">Not set</span>
+                      <span className="text-label-md text-destructive-foreground">Not set</span>
                     )}
                   </dd>
                 </div>

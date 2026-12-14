@@ -1,8 +1,11 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
+import Link from "next/link";
+import { X } from "lucide-react";
+import { LngLatBounds, Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { publicEnv } from "@/lib/env";
 import { formatDailyRate } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
@@ -13,6 +16,7 @@ setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const DEFAULT_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const AREA_RADIUS_METERS = 800;
 const SOURCE = "areas";
+type MapListingPreview = { id: string; title: string; price: string; area: string };
 
 /** A 24-sided polygon around a point: the map shows a neighbourhood-sized area, not a pin. */
 function areaPolygon(lat: number, lng: number): [number, number][] {
@@ -44,6 +48,7 @@ export default function SearchMap({
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<MapListingPreview | null>(null);
 
   useEffect(() => {
     if (!container.current) return;
@@ -112,22 +117,21 @@ export default function SearchMap({
           paint: { "line-color": color, "line-width": 2 },
         });
         map.on("click", "areas-fill", (e) => {
-          const props = e.features?.[0]?.properties as
-            { id: string; title: string; price: string; area: string } | undefined;
-          if (!props) return;
-          const node = document.createElement("div");
-          const link = document.createElement("a");
-          link.href = `/listings/${props.id}`;
-          link.textContent = props.title;
-          link.className = "text-label-lg text-primary underline";
-          const meta = document.createElement("p");
-          meta.textContent = `${props.price}${props.area ? ` · near ${props.area}` : ""}`;
-          meta.className = "text-body-md text-foreground";
-          node.append(link, meta);
-          new Popup({ closeButton: true, maxWidth: "240px" })
-            .setLngLat(e.lngLat)
-            .setDOMContent(node)
-            .addTo(map);
+          const properties = e.features?.[0]?.properties as
+            | { id?: unknown; title?: unknown; price?: unknown; area?: unknown }
+            | undefined;
+          if (
+            typeof properties?.id !== "string" ||
+            typeof properties.title !== "string" ||
+            typeof properties.price !== "string"
+          )
+            return;
+          setSelected({
+            id: properties.id,
+            title: properties.title,
+            price: properties.price,
+            area: typeof properties.area === "string" ? properties.area : "",
+          });
         });
         map.on("mouseenter", "areas-fill", () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", "areas-fill", () => (map.getCanvas().style.cursor = ""));
@@ -145,6 +149,10 @@ export default function SearchMap({
     else map.once("load", apply);
   }, [results, center.lat, center.lng]);
 
+  useEffect(() => {
+    if (selected && !results.some((result) => result.id === selected.id)) setSelected(null);
+  }, [results, selected]);
+
   if (failed) {
     return (
       <div
@@ -156,12 +164,42 @@ export default function SearchMap({
     );
   }
   return (
-    <div
-      ref={container}
-      data-testid="search-map"
-      role="region"
-      aria-label="Map of approximate listing areas"
-      className="size-full overflow-hidden rounded-lg"
-    />
+    <div className="relative size-full">
+      <div
+        ref={container}
+        data-testid="search-map"
+        role="region"
+        aria-label="Map of approximate listing areas"
+        className="size-full overflow-hidden rounded-lg"
+      />
+      {selected ? (
+        <section
+          aria-label="Selected listing preview"
+          data-testid="map-pin-preview"
+          className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-raised"
+        >
+          <div className="min-w-0">
+            <h3 className="truncate text-title-md text-foreground">{selected.title}</h3>
+            <p className="truncate text-body-md text-muted-foreground">
+              {selected.price}
+              {selected.area ? ` · near ${selected.area}` : ""}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button asChild size="sm">
+              <Link href={`/listings/${selected.id}`}>View</Link>
+            </Button>
+            <button
+              type="button"
+              aria-label="Close listing preview"
+              className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-low focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => setSelected(null)}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }

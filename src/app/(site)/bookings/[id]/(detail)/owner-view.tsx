@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
+import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
@@ -73,6 +74,7 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
         Message the renter
       </Link>
       <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
+      {["confirmed", "ready", "in_progress"].includes(b.status) ? <ExtensionPanel bookingId={b.id} role="owner" /> : null}
       {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
       <Link href={`/help?booking=${b.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
         Report a problem

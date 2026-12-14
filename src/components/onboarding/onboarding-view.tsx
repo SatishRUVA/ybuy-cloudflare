@@ -28,6 +28,7 @@ import type { AppConfig } from "@/lib/api/schemas/config";
 import type { Profile } from "@/lib/api/schemas/profile";
 import { isAuthErrorCode } from "@/lib/auth/errors";
 import { safeNextPath, signInUrl } from "@/lib/auth/redirect";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { queryKeys } from "@/lib/queries/keys";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { useAuthUser, useMyProfile } from "@/lib/queries/use-profile";
@@ -45,8 +46,9 @@ export function OnboardingView() {
   const profile = useMyProfile();
   const authUser = useAuthUser();
   const config = useAppConfig();
+  const hydrated = useHydrated();
 
-  if (profile.error instanceof NotSignedInError || (authUser.isSuccess && authUser.data === null)) {
+  if (hydrated && (profile.error instanceof NotSignedInError || (authUser.isSuccess && authUser.data === null))) {
     return (
       <PageContainer className="py-10">
         <EmptyState
@@ -63,7 +65,7 @@ export function OnboardingView() {
     );
   }
 
-  if (profile.isError || authUser.isError || config.isError) {
+  if (hydrated && (profile.isError || authUser.isError || config.isError)) {
     return (
       <PageContainer className="py-10">
         <ErrorState
@@ -79,7 +81,7 @@ export function OnboardingView() {
     );
   }
 
-  if (!profile.data || !authUser.data || !config.data) {
+  if (!hydrated || !profile.data || !authUser.data || !config.data) {
     return (
       <PageContainer className="flex flex-col gap-4 py-8">
         <span className="sr-only" role="status">
@@ -208,7 +210,7 @@ function OnboardingForm({
     return (
       <PageContainer className="max-w-xl py-10">
         <p className="mb-4 text-label-md text-primary">Step 3 of 3</p>
-        <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} onDone={enter} onSkip={enter} />
+        <PhoneVerification rewards={config.rewards} verified={user.phoneConfirmed} verifiedPhone={profile.phone} onDone={enter} onSkip={enter} />
       </PageContainer>
     );
   }
@@ -391,7 +393,7 @@ function OnboardingForm({
                 aria-describedby={errors.acceptTerms ? "terms-error" : undefined}
               />
               {errors.acceptTerms ? (
-                <p id="terms-error" className="text-body-md text-destructive">
+                <p id="terms-error" className="text-body-md text-destructive-foreground">
                   <span className="sr-only">Error:</span> {errors.acceptTerms.message}
                 </p>
               ) : null}

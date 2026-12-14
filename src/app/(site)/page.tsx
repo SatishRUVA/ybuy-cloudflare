@@ -6,7 +6,7 @@ import { searchListings, type SearchResponse } from "@/lib/search/service";
 import { getSupabaseAnonClient } from "@/lib/supabase/anon";
 
 export const metadata: Metadata = {
-  title: "YBuy: rent almost anything from your neighbours",
+  title: "Rent almost anything from your neighbours",
   description: "Find tools, gear and party supplies near you, for a day or a week.",
 };
 

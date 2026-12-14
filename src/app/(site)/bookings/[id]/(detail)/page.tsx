@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
+import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
 import { ListingWindow } from "@/components/booking/listing-window";
 import { ReviewPanel } from "@/components/reviews/review-panel";
@@ -164,6 +165,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
           >
             Rental agreement{d.termsVersion ? ` · version ${d.termsVersion}` : ""}
           </a>
+          {d.confirmedAt ? <Link href={`/bookings/${d.id}/receipt`} className="inline-flex min-h-11 w-fit items-center text-label-md text-primary hover:underline">Receipt</Link> : null}
         </div>
       </div>
       {next ? <p className="text-body-lg text-foreground">{next}</p> : null}
@@ -187,6 +189,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
       {HANDOFF_STATUSES.has(d.status) ? (
         <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
       ) : null}
+      {["confirmed", "ready", "in_progress"].includes(d.status) ? <ExtensionPanel bookingId={d.id} role="renter" /> : null}
       {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
       <Link href={`/help?booking=${d.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
         Report a problem

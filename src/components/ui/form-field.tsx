@@ -73,9 +73,9 @@ export function FormField({
           id={errorId}
           className={cn(
             "flex items-start gap-1.5 text-body-md",
-            tone === "error" && "text-destructive",
+            tone === "error" && "text-destructive-foreground",
             tone === "warning" && "text-warning-foreground",
-            tone === "success" && "text-success",
+            tone === "success" && "text-success-foreground",
           )}
         >
           {tone === "error" ? (

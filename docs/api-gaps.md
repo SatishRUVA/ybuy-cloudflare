@@ -19,6 +19,19 @@ prefer the portal action because it enforces the role check, guardrail and audit
 The portals never execute Stripe themselves — refunds beyond a staff limit become Super Admin
 approvals and Stripe calls stay server-side.
 
+## Phase 14: customer redesign
+
+| Id | Needed by | Endpoint (proposed) | Status |
+|---|---|---|---|
+| search-sort | Search filters (14c) | `GET /api/search?sort=relevance|distance|price_asc|rating&max=&dist=` | **Built in 14c.** Sort, max price, and distance are URL-backed; the server validates them and applies ordering/filtering in `search_listings`. |
+| user-blocks | Profile, messages, requests (14d) | `POST/DELETE /api/users/:id/block`, `GET /api/account/blocked`; DB-enforced in messaging, booking and request RPCs | Built in 14d; existing messages remain readable and open bookings continue via Support. |
+| user-reports | Profile, listing, chat (14d) | `POST /api/reports` and message report endpoint → Trust & Safety queue | Built in 14d. Staff cannot yet view private chat photos attached to reports (Phase 15). |
+| message-receipts | Messenger (14e) | `read_at` on messages + `POST /api/messages/:threadId/read`; typing via Realtime presence | Built in 14e. Presence still needs validation against local Supabase. |
+| booking-extend | Booking detail (14f) | `GET/POST /api/bookings/:id/extension`, `/quote`, `/respond`, `/checkout` → quote, owner approval or instant, Stripe charge and webhook-confirmed ledger | Built in 14f-2; zero/waived extensions confirm server-side, paid extensions by webhook; late or mismatched payments are refunded. |
+| booking-late | Booking detail (14f) | `POST /api/bookings/:id/late` `{minutes, note}` → message + notification | Built in 14f-1. |
+| booking-receipt | Receipt page, Account (14g) | `GET /api/bookings/:id/receipt` from stored booking amounts, extensions, refunds and ledger balance payments | Built in 14g-1; points await checkout redemption and a recorded points amount. |
+| tax-status | Account → Tax forms (14g) | Payout-account state gates Stripe Express dashboard access; outstanding requirements link to onboarding. Stripe issues earnings tax forms; YBuy does not host tax documents | Built in 14g-2 |
+
 ## Content gaps (not API)
 
 | Id | Where | Note |

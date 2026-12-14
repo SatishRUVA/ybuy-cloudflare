@@ -9,16 +9,17 @@ import { Spinner } from "./spinner";
  * sm 44px (minimum tap target), md 48px, lg 52px (primary / sticky CTA).
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 select-none active:scale-[0.98] motion-reduce:active:scale-100 relative disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-[background-color,border-color,color,transform,box-shadow] duration-150 select-none active:scale-96 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary relative disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:bg-primary-strong active:bg-primary-strong/90",
+        accent: "bg-accent-fill text-accent-fill-foreground hover:bg-accent-fill/90 active:brightness-95",
         secondary:
           "border border-border bg-card text-foreground hover:border-primary hover:text-primary active:bg-surface-low",
         tonal: "bg-selected text-selected-foreground hover:bg-surface-highest",
         ghost: "text-muted-foreground hover:bg-surface-low hover:text-foreground",
-        destructive: "bg-destructive text-white hover:bg-destructive-foreground active:brightness-95",
+        destructive: "bg-destructive-foreground text-white hover:bg-destructive-foreground/90 active:brightness-95",
         link: "h-auto min-h-11 px-0 text-primary underline-offset-4 hover:underline",
       },
       size: {

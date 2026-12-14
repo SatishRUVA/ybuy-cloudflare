@@ -132,6 +132,7 @@ export async function createBooking(
     handoff: req.handoff,
     amounts: quoteAmounts(quote),
     quote,
+    p_pricing_inputs: priced.pricingInputs,
     protection: req.protection === true,
     installation: req.installation === true,
     delivery_type: delivery?.type ?? null,
@@ -145,6 +146,18 @@ export async function createBooking(
   });
   if (error) {
     const mapped = mapBookingDbError(error as { message: string; details?: string | null });
+    if (mapped?.body.error === "price_changed") {
+      const current = await quoteListing(reader, bookingQuoteRequest(req), today);
+      if (!current.ok) return { ok: false, status: current.status, body: current.body as QuoteErrorBody };
+      return {
+        ...mapped,
+        body: {
+          ...mapped.body,
+          quoteTotalCents: req.quoteTotalCents,
+          newTotalCents: current.quote.total.amountCents,
+        },
+      };
+    }
     if (mapped) return mapped;
     throw new BookingError(error.message);
   }

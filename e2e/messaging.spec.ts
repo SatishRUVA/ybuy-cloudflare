@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { MOCK, resetMock, seedUser, signInWithEmailCode, waitForHeader } from "./helpers";
+import { MOCK, resetMock, seedUser, signInWithEmailCode, solidPng, waitForHeader } from "./helpers";
 
 // Booking messages (Phase 8b) against the mock Supabase. The mock stands in for the SECURITY
 // DEFINER functions; parties, redaction, rate limit and unread rules are covered by
@@ -47,14 +47,14 @@ test("shows role labels, hides phone numbers and keeps dates", async ({ page, re
   const box = page.getByLabel("Message the owner");
   await box.fill("Text me on +1 (555) 123-4567");
   await expect(thread).toContainText("Phone numbers are hidden before sending.");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   const mine = thread.getByTestId("message").nth(1);
   await expect(mine).toContainText("[phone hidden]");
   await expect(mine).toContainText("A phone number was hidden.");
   await expect(mine).not.toContainText("555");
 
   await box.fill("Pickup 2026-12-05 at 9");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   const dated = thread.getByTestId("message").nth(2);
   await expect(dated).toContainText("2026-12-05");
   await expect(dated).not.toContainText("phone number was hidden");
@@ -65,16 +65,34 @@ test("reports the other person's message, not your own", async ({ page, request 
   await waitForHeader(page);
 
   const thread = page.getByTestId("thread");
-  page.once("dialog", (d) => void d.accept("Rude"));
-  await thread.getByRole("button", { name: "Report" }).click();
-  await expect(thread.getByRole("button", { name: "Reported" })).toBeDisabled();
-  const reports = (await (await request.get(`${MOCK}/__mock/messaging/reports`)).json()) as { reason: string }[];
-  expect(reports).toEqual([{ messageId: 1, reason: "Rude" }]);
+  await thread.getByRole("button", { name: "Report message" }).click();
+  await page.getByLabel(/Details/).fill("Rude");
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(thread.getByText("Report sent to Trust & Safety.")).toBeVisible();
+  const { reports } = (await (await request.get(`${MOCK}/__mock/safety`)).json()) as {
+    reports: { target_type: string; target_id: string; details: string }[];
+  };
+  expect(reports).toContainEqual({ target_type: "message", target_id: "1", reason: "scam_fraud", details: "Rude" });
 
   await page.getByLabel("Message the owner").fill("Thanks");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(thread.getByTestId("message")).toHaveCount(2);
-  await expect(thread.getByRole("button", { name: "Report", exact: true })).toHaveCount(0);
+  await expect(thread.getByRole("button", { name: "Report message" })).toHaveCount(1);
+});
+
+test("sends with Enter, shows seen receipts and attaches a photo", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, EMAIL, PAGE);
+  const thread = page.getByTestId("thread");
+  await page.getByLabel("Message the owner").fill("See you soon");
+  await page.getByLabel("Message the owner").press("Enter");
+  await expect(thread.getByText("Delivered")).toBeVisible();
+  await request.post(`${MOCK}/__mock/messaging/seen`, { data: { bookingId: BOOKING } });
+  await page.reload();
+  await expect(thread.getByText(/Seen/)).toBeVisible();
+  const status = await page.evaluate(async () => (await fetch("/api/messages/90000000-0000-4000-8000-000000000001/read", { method: "POST" })).status);
+  expect(status).toBe(200);
+  await page.getByLabel("Choose a photo").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: solidPng(300, 300) });
+  await expect(thread.getByRole("img", { name: "Photo sent in this conversation" })).toBeVisible();
 });
 
 test("a booking without a thread shows the closed message", async ({ page, request }) => {

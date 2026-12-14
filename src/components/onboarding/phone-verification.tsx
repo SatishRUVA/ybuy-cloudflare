@@ -1,30 +1,51 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { AsYouType } from "libphonenumber-js";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { Phone } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { SuccessCheck } from "@/components/ui/success-check";
 import { PhoneMfaRequiredError, requestPhoneCode, verifyPhoneCode, verifyPhoneMfa } from "@/lib/api/phone";
 import { getSignupRewardStatus, type SignupRewardStatus } from "@/lib/api/rewards";
 import type { AppConfig } from "@/lib/api/schemas/config";
 import { isDevTestOtpTarget } from "@/lib/auth/sms-config";
 import { queryKeys } from "@/lib/queries/keys";
+import { verificationPhone } from "@/lib/validation/phone";
 import { RewardCelebration } from "./reward-celebration";
 
+function formatPhone(value: string) {
+  if (!/^\+?[0-9().\s-]*$/.test(value) || (value.startsWith("+") && !value.startsWith("+1"))) return value;
+  let digits = value.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1);
+  return new AsYouType("US").input(digits);
+}
+
+function maskedPhone(value: string) {
+  const digits = value.replace(/\D/g, "").slice(-10);
+  return digits.length === 10 ? `(${digits.slice(0, 3)}) ***-${digits.slice(6)}` : "";
+}
+
 export function PhoneVerification({
-  rewards, verified = false, onDone, onSkip,
+  rewards, verified = false, verifiedPhone, onDone, onSkip,
 }: {
   rewards: AppConfig["rewards"];
   verified?: boolean;
+  verifiedPhone?: string | null;
   onDone?: () => void;
   onSkip?: () => void;
 }) {
   const queryClient = useQueryClient();
   const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [confirmedPhone, setConfirmedPhone] = useState(verifiedPhone ?? "");
   const [code, setCode] = useState("");
   const [factorId, setFactorId] = useState<string | null>(null);
   const [authenticatorCode, setAuthenticatorCode] = useState("");
@@ -40,6 +61,7 @@ export function PhoneVerification({
   const verifiedInThisFlow = useRef(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const phoneId = useId();
   const credit = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 })
     .format(Math.round(rewards.signupPoints * rewards.valueOf100PointsCents / 100) / 100)
     .replace(/\.00$/, "");
@@ -54,6 +76,10 @@ export function PhoneVerification({
   useEffect(() => {
     if (factorId) codeRef.current?.focus();
   }, [factorId]);
+
+  useEffect(() => {
+    if (sentTo && !factorId && !busy) codeRef.current?.focus();
+  }, [sentTo, factorId, busy]);
 
   useEffect(() => {
     if (!verified || !done || verifiedInThisFlow.current) return;
@@ -87,11 +113,17 @@ export function PhoneVerification({
   }
 
   async function send() {
+    const canonicalPhone = sentTo ?? verificationPhone(phone);
+    if (!canonicalPhone) {
+      setPhoneError("Enter a valid US phone number.");
+      return;
+    }
+    setPhoneError(null);
     setBusy(true);
     setError(null);
     try {
       if (!baseline.current) baseline.current = await getSignupRewardStatus();
-      const canonical = await requestPhoneCode(sentTo ?? phone);
+      const canonical = await requestPhoneCode(canonicalPhone);
       deadline.current = Date.now() + 60_000;
       setRemaining(60);
       setSentTo(canonical);
@@ -106,20 +138,24 @@ export function PhoneVerification({
     }
   }
 
-  async function verify() {
-    if (!sentTo || attempts >= 3) return;
+  async function verify(value = code) {
+    if (!sentTo || attempts >= 3 || busy || !/^\d{6}$/.test(value)) return;
     setBusy(true);
     setError(null);
     try {
-      await verifyPhoneCode(sentTo, code);
+      await verifyPhoneCode(sentTo, value);
     } catch (cause) {
       if (cause instanceof PhoneMfaRequiredError) setFactorId(cause.factorId);
-      else setAttempts((n) => n + 1);
+      else {
+        setAttempts((n) => n + 1);
+        setCode("");
+      }
       setError(cause instanceof Error ? cause.message : "Could not verify the code. Try again.");
       setBusy(false);
       return;
     }
     verifiedInThisFlow.current = true;
+    setConfirmedPhone(sentTo);
     setDone(true);
     setSentTo(null);
     setCode("");
@@ -153,18 +189,24 @@ export function PhoneVerification({
 
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5" aria-labelledby="phone-title">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="phone-title" className="text-title-lg">{done ? "Phone verified" : "Add your phone"}</h2>
-        {!done && rewards.enabled ? <span className="rounded-full bg-warning-container px-3 py-1 text-label-md text-warning-foreground">+{rewards.signupPoints} points {"\u00b7"} {credit} rental credit</span> : null}
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={done ? "grid size-10 shrink-0 place-items-center rounded-lg bg-success-container text-success-foreground" : "grid size-10 shrink-0 place-items-center rounded-lg bg-selected text-selected-foreground"}>
+          {done ? <SuccessCheck className="size-5" /> : <Phone aria-hidden="true" className="size-5" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="phone-title" className="text-title-lg">{done ? "Phone verified" : sentTo && !factorId ? "Enter the 6-digit code" : "Add your phone"}</h2>
+          {done && confirmedPhone ? <p className="text-body-md text-muted-foreground">{maskedPhone(confirmedPhone)}</p> : null}
+        </div>
+        {!done && !sentTo && rewards.enabled ? <span className="rounded-full bg-warning-container px-3 py-1 text-label-md text-warning-foreground">+{rewards.signupPoints} points</span> : null}
+        {done && receipt?.grant && (receipt.status === "granted" || receipt.status === "already_granted") ? <span className="text-label-md text-success-foreground">+{receipt.grant.points} pts added</span> : null}
+        {done && !celebrate ? <Button variant="link" disabled={busy} onClick={() => {
+          setDone(false); setSentTo(null); setError(null); setReceipt(null);
+          baseline.current = null; verifiedInThisFlow.current = false;
+        }}>Change</Button> : null}
       </div>
-      {!done ? <p className="text-body-md text-muted-foreground">
-        {rewards.enabled ? `Add phone, earn ${rewards.signupPoints} points (${credit}) in rental credit. Points are never paid out.` : "Verify your phone for support call-backs. Messages are always available."}
+      {!done && !sentTo && !factorId ? <p className="text-body-md text-muted-foreground">
+        So Support can call you back about a booking. You can always reach us by message.
       </p> : null}
-      {!done && isDevTestOtpTarget() && !factorId ? (
-        <p className="text-body-sm text-muted-foreground">
-          Test mode: use 555-555-0100, code 000000. Each test number earns the bonus once. Use 555-555-0101, 0102{"\u2026"} for more accounts.
-        </p>
-      ) : null}
       {error ? <Banner tone="error" title={error} /> : null}
       {done ? (
         <>
@@ -177,10 +219,6 @@ export function PhoneVerification({
               {receipt?.status === "pending" ? <p className="text-body-md">Phone verified. Your signup bonus is awaiting confirmation.</p> : null}
               {receipt?.status === "granted" || receipt?.status === "already_granted" ? <p className="text-body-md">Your signup bonus was already added.</p> : null}
               {onDone && receipt ? <Button disabled={busy} onClick={onDone}>Continue</Button> : null}
-              {!onSkip ? <Button variant="secondary" disabled={busy} onClick={() => {
-                setDone(false); setSentTo(null); setError(null); setReceipt(null);
-                baseline.current = null; verifiedInThisFlow.current = false;
-              }}>Change phone</Button> : null}
             </>
           )}
           {error ? <Button variant="secondary" disabled={busy} onClick={() => void refreshReward()}>Retry reward status</Button> : null}
@@ -198,23 +236,34 @@ export function PhoneVerification({
             </>
           ) : sentTo ? (
             <>
-              <p className="text-body-md">Enter the code sent to {sentTo}.</p>
-              <FormField label="6-digit SMS code" required>
-                {(p) => <Input {...p} ref={codeRef} value={code} onChange={(e) => { setCode(e.target.value); setError(null); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />}
-              </FormField>
+              <p className="text-body-md text-muted-foreground">
+                Sent to {new AsYouType("US").input(sentTo).replace(/^\+1 /, "")} {"\u00b7"}{" "}
+                <Button type="button" variant="link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setError(null); }}>Change number</Button>
+              </p>
+              <InputOTP ref={codeRef} aria-label="6-digit SMS code" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" value={code} disabled={busy || attempts >= 3}
+                onChange={(value) => { setCode(value); setError(null); }}
+                onComplete={(value) => { if (!busy && attempts < 3) void verify(value); }}>
+                <InputOTPGroup>{[0, 1, 2].map((index) => <InputOTPSlot key={index} index={index} />)}</InputOTPGroup>
+                <InputOTPGroup>{[3, 4, 5].map((index) => <InputOTPSlot key={index} index={index} />)}</InputOTPGroup>
+              </InputOTP>
               {attempts >= 3 ? <p role="alert">Three attempts used. Resend for a new code.</p> : null}
-              <Button type="submit" loading={busy} disabled={busy || attempts >= 3 || !/^\d{6}$/.test(code)}>Verify phone</Button>
               <Button type="button" variant="secondary" disabled={busy || remaining > 0} onClick={() => void send()}>
                 {remaining > 0 ? `Resend in ${remaining}s` : "Resend code"}
               </Button>
-              <Button type="button" variant="link" disabled={busy} onClick={() => { setSentTo(null); setError(null); }}>Change number</Button>
             </>
           ) : (
             <>
-              <FormField label="Phone number" hint="US numbers only. We'll text you a verification code." required>
-                {(p) => <Input {...p} ref={phoneRef} type="tel" autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} />}
-              </FormField>
-              <Button type="submit" loading={busy} disabled={busy}>Send code</Button>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={phoneId} className="text-label-md">Phone number</label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Input id={phoneId} ref={phoneRef} type="tel" inputMode="tel" autoComplete="tel-national" aria-required="true" aria-invalid={phoneError ? true : undefined} aria-describedby={`${phoneId}-hint${phoneError ? ` ${phoneId}-error` : ""}`} leadingIcon={<span className="text-label-md">+1</span>} value={phone}
+                    onChange={(e) => { setPhone(formatPhone(e.target.value)); setError(null); }}
+                    onBlur={() => setPhoneError(verificationPhone(phone) ? null : "Enter a valid US phone number.")} />
+                  <Button type="submit" loading={busy} disabled={busy}>Send code</Button>
+                </div>
+                <p id={`${phoneId}-hint`} className="text-body-sm text-muted-foreground">US numbers only. Your number is never shown to other people.</p>
+                {phoneError ? <p id={`${phoneId}-error`} className="text-body-sm text-destructive-foreground">{phoneError}</p> : null}
+              </div>
             </>
           )}
         </form>
@@ -229,6 +278,11 @@ export function PhoneVerification({
             </>
           } />
         </Dialog>
+      ) : null}
+      {!done && isDevTestOtpTarget() && !factorId ? (
+        <p className="rounded-lg border border-dashed border-violet-500 bg-violet-50 p-3 text-body-sm text-violet-900">
+          <strong>Dev only:</strong> Test mode: use 555-555-0100, code 000000. Each test number earns the bonus once. Use 555-555-0101, 0102{"\u2026"} for more accounts.
+        </p>
       ) : null}
     </section>
   );

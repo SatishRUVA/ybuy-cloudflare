@@ -50,8 +50,13 @@ function reset() {
     owner: { listings: new Map(), payouts: new Map(), deleted: [], ai: { mode: "ok", calls: 0, lastBody: null } }, // Phase 6 owner wizard
     pickup: new Map(), // Phase 8a: listing id -> pickup window slots (/__mock/pickup-slots)
     handoff: new Map(), // Phase 8a: booking id -> handoff state as the renter sees it (/__mock/handoff)
+    extensions: new Map(), // Phase 14f: quote and pending extension fixtures
     msg: { threads: new Map(), notes: [], prefs: [], reports: [] }, // Phase 8b: messaging and notifications (/__mock/messaging, /__mock/notifications)
+    safety: { blocks: new Map(), listingOwners: new Map(), requestOwners: new Map(), reports: [] },
     dash: new Map(), // Phase 7: user id -> dashboard fixtures seeded by /__mock/dashboard
+    receipts: new Map(), // user id -> booking id -> receipt
+    paidReceiptLists: new Map(), // user id -> paid receipt list rows
+    payoutAccounts: new Map(), // user id -> payout account fixture
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
     balances: [], // Phase 9d: renter balances seeded by /__mock/balances ({ renterId, ...item, status })
@@ -772,6 +777,20 @@ const CATALOG = [
   opensOn: i === 13 ? daysFromNow(30) : null,
   closesOn: i === 13 ? daysFromNow(60) : i === 14 ? daysFromNow(-5) : null,
   closed: i === 14,
+  ratingAvg: {
+    "Cordless drill": 4.7,
+    "Pressure washer": 4.9,
+    "Camping tent": 4.3,
+    "Pop-up canopy": 5,
+    "Camp stove kit": 4.8,
+  }[title] ?? null,
+  ratingCount: {
+    "Cordless drill": 6,
+    "Pressure washer": 3,
+    "Camping tent": 2,
+    "Pop-up canopy": 4,
+    "Camp stove kit": 10,
+  }[title] ?? 0,
 }));
 
 // ---- listing detail / quote fixtures (stand-ins for get_listing_detail / get_quote_inputs) ----
@@ -952,6 +971,7 @@ const OWNER_TIERS = [
   { label: "Over the limit", min_value_cents: 500001, max_value_cents: null, outcome: "reject" },
 ];
 const OWNER_CONFIG = {
+  checkout_session_minutes: 30,
   min_listing_photos: 3, max_listing_photos: 8, max_photo_bytes: 3145728, max_rental_days: 30,
   max_discount_tiers: 3, max_discount_bps: 5000, max_blocked_ranges: 50, max_delivery_fee_cents: 5000,
   default_delivery_radius_miles: 10, max_delivery_radius_miles: 25, delivery_slot_minutes: 180,
@@ -966,6 +986,10 @@ const pgError = (message, details = null) => ({ code: "P0001", message, details,
 function createBooking(b) {
   const l = CATALOG.find((x) => x.id === b.target);
   if (!l) return [400, pgError("listing_not_found")];
+  const owner = state.safety.listingOwners.get(b.target);
+  if (state.safety.blocks.get(b.renter)?.has(owner) || state.safety.blocks.get(owner)?.has(b.renter)) {
+    return [400, pgError("blocked_pair")];
+  }
   // Phase 9d: the real block is in public.create_booking (supabase/tests/renter-balances).
   if (state.balances.some((x) => x.renterId === b.renter && x.status === "open")) return [400, pgError("unpaid_balance")];
   if (state.owned.has(b.target)) return [400, pgError("own_listing")];
@@ -1007,7 +1031,7 @@ function stripeSession(s) {
     payment_method_types: ["card"],
     customer: s.customer,
     client_reference_id: s.bookingId,
-    metadata: s.balanceId ? { kind: "balance", balance_id: s.balanceId, booking_id: s.bookingId } : { booking_id: s.bookingId },
+    metadata: s.metadata,
     expires_at: s.expiresAt,
     status: s.status,
     payment_status: s.status === "complete" ? "paid" : "unpaid",
@@ -1027,6 +1051,12 @@ function createStripeSession(form) {
     id: `cs_test_mock_${randomBytes(6).toString("hex")}`,
     bookingId: form.get("metadata[booking_id]"),
     balanceId: form.get("metadata[balance_id]"),
+    metadata: Object.fromEntries([...form]
+      .filter(([k]) => k.startsWith("metadata["))
+      .map(([k, v]) => [k.slice(9, -1), v])),
+    paymentIntentMetadata: Object.fromEntries([...form]
+      .filter(([k]) => k.startsWith("payment_intent_data[metadata]["))
+      .map(([k, v]) => [k.slice("payment_intent_data[metadata][".length, -1), v])),
     customer: form.get("customer"),
     amountTotal,
     expiresAt: Number(form.get("expires_at")),
@@ -1037,6 +1067,7 @@ function createStripeSession(form) {
     cancelUrl: form.get("cancel_url"),
     status: "open",
     paymentIntent: null,
+    chargeId: null,
   };
   state.stripe.sessions.set(s.id, s);
   return s;
@@ -1400,6 +1431,24 @@ async function handleStripe(req, res, p, raw) {
   if (p === "/v1/checkout/sessions" && req.method === "POST") {
     return reply(200, stripeSession(createStripeSession(form)));
   }
+  const paymentIntent = /^\/v1\/payment_intents\/([^/]+)$/.exec(p);
+  if (paymentIntent) {
+    const s = [...state.stripe.sessions.values()].find((item) => item.paymentIntent === paymentIntent[1]);
+    if (!s) return json(res, 404, { error: { type: "invalid_request_error", code: "resource_missing" } });
+    return reply(200, {
+      id: s.paymentIntent,
+      object: "payment_intent",
+      amount_received: s.amountTotal,
+      latest_charge: {
+        id: s.chargeId,
+        object: "charge",
+        payment_intent: s.paymentIntent,
+        payment_method_details: { card: { last4: "4242" } },
+        balance_transaction: { id: `txn_${s.chargeId}`, fee: 0 },
+      },
+      metadata: s.paymentIntentMetadata,
+    });
+  }
   const one = /^\/v1\/checkout\/sessions\/([^/]+)(\/expire)?$/.exec(p);
   if (one) {
     const s = state.stripe.sessions.get(one[1]);
@@ -1434,7 +1483,7 @@ const ZIPS = {
   75038: { lat: 32.8734, lng: -96.968 },
 };
 
-function searchCatalog(a) {
+function searchCatalog(a, userId = null) {
   const q = (a.q ?? "").trim().toLowerCase();
   const zip = a.center_lat == null && a.zip_code ? ZIPS[a.zip_code] : null;
   if (a.center_lat == null && a.zip_code && !zip) return [];
@@ -1443,7 +1492,7 @@ function searchCatalog(a) {
     lng: a.center_lng ?? zip?.lng ?? CENTER.lng,
   };
   const radiusM = Math.min(a.radius_miles ?? 25, 100) * 1609.344;
-  let rows = CATALOG.filter((l) => !l.closed).map((l) => ({
+  let rows = CATALOG.filter((l) => !l.closed && !state.safety.blocks.get(userId)?.has(state.safety.listingOwners.get(l.id))).map((l) => ({
     ...l,
     dist: haversine(center.lat, center.lng, l.lat, l.lng),
   })).filter(
@@ -1465,6 +1514,8 @@ function searchCatalog(a) {
       price_asc: (x, y) => x.rate - y.rate,
       price_desc: (x, y) => y.rate - x.rate,
       newest: (x, y) => y.created - x.created,
+      rating: (x, y) =>
+        (y.ratingAvg ?? -1) - (x.ratingAvg ?? -1) || y.ratingCount - x.ratingCount,
     }[a.sort_by] ?? ((x, y) => x.dist - y.dist);
   rows.sort((x, y) => by(x, y) || x.dist - y.dist);
   const size = Math.min(a.page_size ?? PAGE_SIZE, 48);
@@ -1484,6 +1535,8 @@ function searchCatalog(a) {
     trip_fee_cents: l.delivery ? 1500 : null,
     bidding_enabled: l.bidding,
     photo_path: null,
+    rating_avg: l.ratingAvg,
+    rating_count: l.ratingCount,
     available_from: l.opensOn && l.opensOn > daysFromNow(0) ? l.opensOn : null,
     total_count: total,
   }));
@@ -1705,6 +1758,14 @@ const server = createServer(async (req, res) => {
     if (p === "/__mock/health") return json(res, 200, { ok: true });
     if (p === "/__mock/search-fail")
       return ((state.searchFailures = body().count ?? 1), json(res, 200, { ok: true }));
+    if (p === "/__mock/safety") {
+      if (req.method === "GET") return json(res, 200, { reports: state.safety.reports });
+      for (const [listingId, ownerId] of Object.entries(body().listingOwners ?? {}))
+        state.safety.listingOwners.set(listingId, ownerId);
+      for (const [requestId, ownerId] of Object.entries(body().requestOwners ?? {}))
+        state.safety.requestOwners.set(requestId, ownerId);
+      return json(res, 200, { ok: true });
+    }
     if (p === "/__mock/quote-fail")
       return ((state.quoteFailures = body().count ?? 1), json(res, 200, { ok: true }));
     if (p === "/__mock/units") {
@@ -1791,6 +1852,7 @@ const server = createServer(async (req, res) => {
       if (s.status === "open") {
         s.status = "complete";
         s.paymentIntent = `pi_mock_${randomBytes(4).toString("hex")}`;
+        s.chargeId = `ch_mock_${randomBytes(4).toString("hex")}`;
         const ev = signedEvent("checkout.session.completed", s);
         if (state.stripe.defer) state.stripe.deferred.push(ev);
         else await deliverEvent(ev);
@@ -2263,7 +2325,48 @@ const server = createServer(async (req, res) => {
     }
 
     if (p === "/rest/v1/rpc/list_reviews") {
-      return json(res, 200, { average: null, count: 0, items: [], ownerId: null, owner: null });
+      return json(res, 200, { average: null, count: 0, items: [], ownerId: state.safety.listingOwners.get(body().p_id) ?? null, owner: null });
+    }
+    if (p === "/rest/v1/rpc/public_profile") {
+      const user = state.users.get(body().p_id);
+      const profile = user && state.profiles.get(user.id);
+      if (!profile?.onboarding_completed_at) return json(res, 200, null);
+      const viewer = bearerUser(req);
+      const hidden = state.safety.blocks.get(viewer?.id)?.has(user.id);
+      return json(res, 200, {
+        id: user.id, firstName: profile.first_name, lastInitial: profile.last_name?.[0] ?? null,
+        avatarPath: profile.avatar_path, city: profile.city, memberSince: user.created_at,
+        emailVerified: Boolean(user.email_confirmed_at), owner: null, renter: null,
+        liveListings: hidden ? [] : CATALOG.filter((l) => !l.closed && state.safety.listingOwners.get(l.id) === user.id)
+          .map((l) => ({ id: l.id, title: l.title, dailyRateCents: l.rate, area: l.area, photoPath: null })),
+      });
+    }
+    const safetyRpc = /^\/rest\/v1\/rpc\/(blocked_pair_bookings|block_user|unblock_user|my_blocked_users|report_user)$/.exec(p);
+    if (safetyRpc) {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, pgError("unauthorized"));
+      const a = body();
+      const blocks = state.safety.blocks.get(user.id) ?? new Set();
+      state.safety.blocks.set(user.id, blocks);
+      if (safetyRpc[1] === "my_blocked_users") {
+        return json(res, 200, [...blocks].map((id) => {
+          const profile = state.profiles.get(id);
+          return { id, firstName: profile.first_name, lastInitial: profile.last_name?.[0] ?? null, avatarPath: profile.avatar_path };
+        }));
+      }
+      if (safetyRpc[1] === "report_user") {
+        state.safety.reports.push({ target_type: a.p_target_type, target_id: a.p_target_id, reason: a.p_reason, details: a.p_details });
+        return json(res, 200, { ok: true });
+      }
+      if (!state.profiles.has(a.p_user)) return json(res, 400, pgError("profile_not_found"));
+      if (safetyRpc[1] === "block_user") blocks.add(a.p_user);
+      if (safetyRpc[1] === "unblock_user") {
+        blocks.delete(a.p_user);
+        return json(res, 200, { ok: true });
+      }
+      const bookings = [...state.msg.threads.entries()].filter(([, thread]) => thread.otherUserId === a.p_user)
+        .map(([id, thread]) => ({ id, listingTitle: thread.listingTitle }));
+      return json(res, 200, { ok: true, blockedByViewer: blocks.has(a.p_user), bookings });
     }
     // ---------------- Public config (stand-in for get_app_config) ----------------
     if (p === "/rest/v1/rpc/get_app_config") {
@@ -2342,7 +2445,7 @@ const server = createServer(async (req, res) => {
         state.searchFailures -= 1;
         return json(res, 500, { message: "mock: search failure" });
       }
-      return json(res, 200, searchCatalog(body()));
+      return json(res, 200, searchCatalog(body(), bearerUser(req)?.id));
     }
 
     // ---------------- Listing detail and quotes ----------------
@@ -2437,6 +2540,18 @@ const server = createServer(async (req, res) => {
       }
       const [status, out] = createBooking(body());
       return json(res, status, out);
+    }
+    if (p === "/rest/v1/rpc/reply_to_item_request") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const owner = state.safety.requestOwners.get(a.p_request);
+      if (!owner) return json(res, 400, pgError("request_not_found"));
+      if (state.safety.listingOwners.get(a.p_listing) !== user.id) return json(res, 400, pgError("not_allowed"));
+      if (state.safety.blocks.get(user.id)?.has(owner) || state.safety.blocks.get(owner)?.has(user.id)) {
+        return json(res, 400, pgError("blocked_pair"));
+      }
+      return json(res, 200, { ok: true });
     }
 
     // ---------------- Auctions (Phase 5b) ----------------
@@ -2647,7 +2762,108 @@ const server = createServer(async (req, res) => {
       }
       return json(res, 200, st);
     }
-    const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation)$/.exec(p);
+    if (p === "/__mock/extension") {
+      const fixture = body();
+      state.extensions.set(fixture.bookingId, { ...fixture, pending: null });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/begin_extension_checkout") {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const extension = [...state.extensions.values()].find((x) => x.pending?.id === a.p_extension);
+      if (!extension?.pending || extension.pending.chargeClass !== "charge") return json(res, 400, pgError("extension_closed"));
+      if (extension.pending.approvalRequired && !extension.pending.approved) {
+        return json(res, 400, pgError("extension_approval_required"));
+      }
+      if (extension.pending.checkoutSessionId && Date.parse(extension.pending.checkoutExpiresAt) > Date.now()) {
+        return json(res, 400, pgError("extension_payment_in_progress"));
+      }
+      extension.pending.checkoutSessionId = a.p_session_id;
+      extension.pending.checkoutExpiresAt = a.p_session_expires_at;
+      return json(res, 200, { id: a.p_extension, expiresAt: a.p_session_expires_at });
+    }
+    if (p === "/rest/v1/rpc/apply_extension_payment") {
+      const { o } = body();
+      const extensionId = o?.metadata?.extension_id;
+      const extension = [...state.extensions.values()].find((x) => x.paidExtensionIds?.has(extensionId) || x.pending?.id === extensionId);
+      if (!extension) return json(res, 200, { outcome: "ignored" });
+      extension.paidExtensionIds ??= new Set();
+      if (extension.paidExtensionIds.has(extensionId)) {
+        return json(res, 200, { outcome: "already_applied", bookingId: extension.bookingId });
+      }
+      const pending = extension.pending;
+      if (!pending || o.payment_status !== "paid") return json(res, 200, { outcome: "ignored" });
+      if (o.amount_total !== pending.totalCents || Date.parse(pending.expiresAt) <= Date.now()) {
+        const refundId = (pending.refundId ??= randomUUID());
+        return json(res, 200, {
+          outcome: "refund_required",
+          bookingId: extension.bookingId,
+          paymentIntentId: o.payment_intent,
+          amountCents: o.amount_total,
+          refundId,
+          refundStripeKey: `extension_refund:${extensionId}`,
+        });
+      }
+      extension.paidExtensionIds.add(extensionId);
+      for (const d of state.dash.values()) {
+        if (d.details?.[extension.bookingId]) d.details[extension.bookingId].endDate = pending.newEndDate;
+      }
+      extension.pending = null;
+      return json(res, 200, { outcome: "confirmed", bookingId: extension.bookingId });
+    }
+    if ([
+      "/rest/v1/rpc/claim_notification_emails",
+      "/rest/v1/rpc/claim_ops_alert_emails",
+      "/rest/v1/rpc/claim_support_emails",
+    ].includes(p)) {
+      return json(res, 200, []);
+    }
+    const extensionRpc = /^\/rest\/v1\/rpc\/(pending_booking_extension|quote_booking_extension|submit_booking_extension|respond_booking_extension)$/.exec(p);
+    if (extensionRpc) {
+      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const a = body();
+      const extension = state.extensions.get(a.p_booking);
+      if (extensionRpc[1] === "pending_booking_extension") {
+        if (!extension?.pending) return json(res, 200, null);
+        const { approved = false, checkoutSessionId = null, checkoutExpiresAt = null, ...pending } = extension.pending;
+        return json(res, 200, { ...pending, approved, checkoutSessionId, checkoutExpiresAt });
+      }
+      if (!extension) return json(res, 400, pgError("booking_not_found"));
+      if (extensionRpc[1] === "quote_booking_extension") {
+        return json(res, 200, { ...extension.quote, newEndDate: a.p_new_end });
+      }
+      if (extensionRpc[1] === "submit_booking_extension") {
+        if (a.p_expected_total !== extension.quote.totalCents) return json(res, 400, pgError("price_changed"));
+        const id = randomUUID();
+        if (extension.quote.approvalRequired || extension.quote.chargeClass === "charge") {
+          extension.pending = { id, newEndDate: a.p_new_end, totalCents: extension.quote.totalCents,
+            expiresAt: new Date(Date.now() + 3600000).toISOString(),
+            chargeClass: extension.quote.chargeClass, approvalRequired: extension.quote.approvalRequired,
+            approved: !extension.quote.approvalRequired };
+          return json(res, 200, { id, status: "pending" });
+        }
+        for (const d of state.dash.values()) {
+          if (d.details?.[a.p_booking]) d.details[a.p_booking].endDate = a.p_new_end;
+        }
+        return json(res, 200, { id, status: "confirmed" });
+      }
+      if (!extension.pending || extension.pending.id !== a.p_extension) return json(res, 400, pgError("extension_closed"));
+      if (!a.p_approve) {
+        extension.pending = null;
+        return json(res, 200, { status: "released" });
+      }
+      if (extension.pending.chargeClass === "charge") {
+        extension.pending.approved = true;
+        return json(res, 200, { id: extension.pending.id, status: "pending", expiresAt: extension.pending.expiresAt });
+      }
+      const endDate = extension.pending.newEndDate;
+      extension.pending = null;
+      for (const d of state.dash.values()) {
+        if (d.details?.[a.p_booking]) d.details[a.p_booking].endDate = endDate;
+      }
+      return json(res, 200, { status: "confirmed" });
+    }
+    const handoffRpc = /^\/rest\/v1\/rpc\/(get_handoff_state|mark_arrived|mark_on_my_way|issue_handoff_pin|respond_condition|confirm_installation|running_late_options|send_running_late)$/.exec(p);
     if (handoffRpc) {
       const user = bearerUser(req);
       if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
@@ -2658,6 +2874,18 @@ const server = createServer(async (req, res) => {
       const leg = st.legs.find((l) => l.id === a.p_leg);
       const now = new Date().toISOString();
       const fn = handoffRpc[1];
+      if (fn === "running_late_options") return json(res, 200, {
+        available: true, options: [15, 30, 60, -1], graceMinutes: 60, dailyRateBps: 10000, maxDays: 30,
+      });
+      if (fn === "send_running_late") {
+        const label = a.p_minutes === -1 ? "60+" : String(a.p_minutes);
+        const message = { id: 1, body: `Running ${label} minutes late.${a.p_note ? ` ${a.p_note}` : ""}`,
+          redacted: false, createdAt: now, readAt: null, photoPath: null, mine: true, role: "renter", senderName: "You" };
+        const thread = state.msg.threads.get(bookingId);
+        if (thread) thread.messages = [...(thread.messages ?? []), message];
+        state.msg.notes.push({ type: "booking_update", bookingId, payload: { event: "running_late" }, readAt: null });
+        return json(res, 200, message);
+      }
       if (fn === "mark_arrived" && leg) {
         leg.youArrivedAt = now;
         leg.actions = leg.actions.filter((x) => x !== "arrived" && x !== "on_my_way").concat(["issue_pin", "fallback"]);
@@ -2682,7 +2910,13 @@ const server = createServer(async (req, res) => {
     // supabase/tests/messaging.test.ts and notifications.test.ts. ----
     if (p === "/__mock/messaging") {
       const b = body();
-      state.msg.threads.set(b.bookingId, { viewerRole: "renter", otherName: "Olivia", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      state.msg.threads.set(b.bookingId, { threadId: "90000000-0000-4000-8000-000000000001", viewerRole: "renter", otherName: "Olivia", otherUserId: "00000000-0000-4000-8000-000000000001", listingTitle: "Folding tables", unread: 0, ...b.thread });
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/messaging/seen") {
+      const th = state.msg.threads.get(body().bookingId);
+      if (!th) return json(res, 404, { error: "thread not found" });
+      for (const message of th.messages ?? []) if (message.mine) message.readAt = new Date().toISOString();
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/notifications") {
@@ -2692,11 +2926,14 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (p === "/__mock/messaging/reports") return json(res, 200, state.msg.reports);
-    const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|send_message|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
+    const msgRpc = /^\/rest\/v1\/rpc\/(get_viewer_unread|list_messages|mark_thread_read|mark_message_thread_read|send_message|send_message_photo|report_message|list_threads|list_notifications|mark_notifications_read|get_notification_preferences|set_notification_preference)$/.exec(p);
     if (msgRpc) {
-      if (!bearerUser(req)) return json(res, 401, { code: "42501", message: "permission denied" });
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
       const a = body();
       const th = state.msg.threads.get(a.target);
+      const blockedByViewer = th ? Boolean(state.safety.blocks.get(user.id)?.has(th.otherUserId)) : false;
+      const blocked = blockedByViewer || (th ? Boolean(state.safety.blocks.get(th.otherUserId)?.has(user.id)) : false);
       switch (msgRpc[1]) {
         case "get_viewer_unread":
           return json(res, 200, {
@@ -2706,23 +2943,51 @@ const server = createServer(async (req, res) => {
         case "list_messages":
           if (!th) return json(res, 400, pgError("thread_closed"));
           return json(res, 200, {
-            threadId: "90000000-0000-4000-8000-000000000001",
+            threadId: th.threadId,
             viewerRole: th.viewerRole,
             otherRole: th.viewerRole === "renter" ? "owner" : "renter",
             otherName: th.otherName,
+            otherAvatarPath: null,
+            otherUserId: th.otherUserId,
+            blocked,
+            blockedByViewer,
             listingTitle: th.listingTitle,
-            messages: th.messages ?? [],
+            listingPhotoPath: null,
+            bookingStatus: "confirmed",
+            startDate: "2099-01-01",
+            endDate: "2099-01-03",
+            photoMaxBytes: 3000000,
+            messageMaxChars: 2000,
+            messages: (th.messages ?? []).map((message) => ({ readAt: null, photoPath: null, ...message })),
             hasMore: false,
           });
         case "mark_thread_read":
           if (th) th.unread = 0;
           return json(res, 200, null);
+        case "mark_message_thread_read": {
+          const target = [...state.msg.threads.values()].find((thread) => thread.threadId === a.p_thread);
+          if (!target) return json(res, 400, pgError("booking_not_found"));
+          target.unread = 0;
+          for (const message of target.messages ?? []) if (!message.mine) message.readAt ??= new Date().toISOString();
+          return json(res, 200, null);
+        }
         case "send_message": {
           if (!th) return json(res, 400, pgError("thread_closed"));
+          if (blocked) return json(res, 400, pgError("blocked_pair"));
           const text = String(a.p_body ?? "").trim();
           if (!text) return json(res, 400, pgError("invalid_message"));
           const hidden = text.replace(/(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g, "[phone hidden]");
-          const m = { id: (th.messages ?? []).length + 1, body: hidden, redacted: hidden !== text, createdAt: new Date().toISOString(), mine: true, role: th.viewerRole, senderName: "You" };
+          const m = { id: (th.messages ?? []).length + 1, body: hidden, redacted: hidden !== text, createdAt: new Date().toISOString(), readAt: null, photoPath: null, mine: true, role: th.viewerRole, senderName: "You" };
+          th.messages = [...(th.messages ?? []), m];
+          return json(res, 200, m);
+        }
+        case "send_message_photo": {
+          if (!th) return json(res, 400, pgError("thread_closed"));
+          if (blocked) return json(res, 400, pgError("blocked_pair"));
+          if (!state.objects.has(`message-photos/${a.p_path}`)) return json(res, 400, pgError("invalid_request"));
+          const m = { id: (th.messages ?? []).length + 1, body: "Photo", redacted: false,
+            createdAt: new Date().toISOString(), readAt: null, photoPath: a.p_path,
+            mine: true, role: th.viewerRole, senderName: "You" };
           th.messages = [...(th.messages ?? []), m];
           return json(res, 200, m);
         }
@@ -2730,7 +2995,14 @@ const server = createServer(async (req, res) => {
           state.msg.reports.push({ messageId: a.p_message, reason: a.p_reason });
           return json(res, 200, null);
         case "list_threads":
-          return json(res, 200, []);
+          return json(res, 200, [...state.msg.threads.entries()].filter(([, thread]) => thread.messages?.length).map(([bookingId, thread]) => {
+            const last = thread.messages.at(-1);
+            return { bookingId, threadId: thread.threadId, listingTitle: thread.listingTitle,
+              otherRole: thread.viewerRole === "renter" ? "owner" : "renter", otherUserId: thread.otherUserId,
+              otherName: thread.otherName, otherAvatarPath: null, listingPhotoPath: null,
+              blocked: Boolean(state.safety.blocks.get(user.id)?.has(thread.otherUserId) || state.safety.blocks.get(thread.otherUserId)?.has(user.id)),
+              lastAt: last.createdAt, lastBody: last.body, lastMine: last.mine, unread: thread.unread };
+          }));
         case "list_notifications":
           return json(res, 200, { items: state.msg.notes });
         case "mark_notifications_read": {
@@ -2758,6 +3030,38 @@ const server = createServer(async (req, res) => {
       const b = body();
       state.dash.set(b.userId, b);
       return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/receipt") {
+      const b = body();
+      state.receipts.set(b.userId, b.receipts);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/account") {
+      const b = body();
+      state.paidReceiptLists.set(b.userId, b.paidReceipts ?? []);
+      if (b.payoutAccount) state.payoutAccounts.set(b.userId, b.payoutAccount);
+      else state.payoutAccounts.delete(b.userId);
+      return json(res, 200, { ok: true });
+    }
+    if (p === "/rest/v1/rpc/booking_receipt") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      return json(res, 200, state.receipts.get(user.id)?.[body().p_booking] ?? null);
+    }
+    if (p === "/rest/v1/rpc/my_paid_booking_receipts") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const rows = state.paidReceiptLists.get(user.id) ?? [];
+      const pageSize = 20;
+      const page = Math.min(Number(body().p_page) || 1, Math.max(1, Math.ceil(rows.length / pageSize)));
+      const start = (page - 1) * pageSize;
+      return json(res, 200, { items: rows.slice(start, start + pageSize), page, pageSize, total: rows.length });
+    }
+    if (p === "/rest/v1/rpc/payout_account_for") {
+      if (req.headers.authorization !== `Bearer ${SERVICE_KEY}`) {
+        return json(res, 401, { code: "42501", message: "permission denied" });
+      }
+      return json(res, 200, state.payoutAccounts.get(body().p_owner) ?? null);
     }
     // ---------------- Paid cancellations and owner earnings (Phase 9b). Stand-ins; the real tiers, fees
     // and buckets are covered by supabase/tests/cancellation, owner-cancel and earnings. ----
@@ -2913,6 +3217,14 @@ const server = createServer(async (req, res) => {
           : json(res, 406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" })
         : json(res, 200, rows);
     if (p === "/rest/v1/platform_config") return ownerRows([OWNER_CONFIG]);
+    if (p === "/rest/v1/booking_extensions") {
+      const extension = [...state.extensions.values()].find((x) =>
+        x.bookingId === eq("booking_id") && x.pending?.id === eq("id"),
+      );
+      return ownerRows(extension
+        ? [{ approved_at: extension.pending.approved ? new Date().toISOString() : null }]
+        : []);
+    }
     if (p === "/rest/v1/categories") return json(res, 200, [{ id: OWNER_CATEGORY, name: "Tools" }]);
     if (p === "/rest/v1/listing_value_tiers") return json(res, 200, OWNER_TIERS);
     if (p === "/rest/v1/owner_payout_accounts") {
@@ -3273,12 +3585,19 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": obj.type ?? "image/webp" });
       return res.end(obj.bytes);
     }
-    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence|dispute-evidence)\/(.+)$/.exec(p);
+    const privateUpload = /^\/storage\/v1\/object\/(handoff-photos|claim-evidence|dispute-evidence|message-photos)\/(.+)$/.exec(p);
     if (privateUpload && (req.method === "POST" || req.method === "PUT")) {
       if (!bearerUser(req)) return json(res, 403, { statusCode: "403", error: "Unauthorized", message: "denied" });
       const key = `${privateUpload[1]}/${decodeURIComponent(privateUpload[2])}`;
       state.objects.set(key, filePart(raw, req.headers["content-type"]));
       return json(res, 200, { Key: key, Id: randomUUID() });
+    }
+    const privatePhoto = /^\/storage\/v1\/object\/(?:authenticated\/)?message-photos\/(.+)$/.exec(p);
+    if (privatePhoto && req.method === "GET" && bearerUser(req)) {
+      const obj = state.objects.get(`message-photos/${decodeURIComponent(privatePhoto[1])}`);
+      if (!obj) return json(res, 404, { message: "Object not found" });
+      res.writeHead(200, { "content-type": obj.type ?? "image/png" });
+      return res.end(obj.bytes);
     }
     const upload = /^\/storage\/v1\/object\/(avatars)\/(.+)$/.exec(p);
     if (upload && (req.method === "POST" || req.method === "PUT")) {

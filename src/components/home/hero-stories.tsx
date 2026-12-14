@@ -124,7 +124,7 @@ function usePrefersReducedMotion() {
 
 const toneClasses = {
   sage: "bg-selected text-primary",
-  sand: "bg-warning-container text-warning",
+  sand: "bg-warning-container text-warning-foreground",
 };
 
 /**
@@ -168,7 +168,7 @@ export function HeroStories() {
               tabIndex={i === index ? 0 : -1}
               onClick={() => setIndex(i)}
               onKeyDown={onKeyDown}
-              className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-0 pt-1.5 pb-1 text-left text-white"
+              className="min-h-11 min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-0 pt-1.5 pb-1 text-left text-white"
             >
               <span className="block h-1 overflow-hidden rounded-full bg-white/20">
                 <span
@@ -196,7 +196,7 @@ export function HeroStories() {
           type="button"
           onClick={() => setPaused((p) => !p)}
           aria-pressed={paused}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-white/25 text-white transition-colors hover:bg-white/10"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-white/25 text-white transition-colors hover:bg-white/10"
         >
           {paused ? <Play aria-hidden="true" className="size-4" /> : <Pause aria-hidden="true" className="size-4" />}
           <span className="sr-only">{paused ? "Play stories" : "Pause stories"}</span>

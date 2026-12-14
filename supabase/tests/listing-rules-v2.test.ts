@@ -124,7 +124,16 @@ async function book(target: string, start: string, end: string, o: Record<string
   await as("service_role");
   const args = {
     renter: RENTER, target, start_date: start, end_date: end, quantity: 1, handoff: "pickup",
-    amounts: JSON.stringify(AMOUNTS), quote: JSON.stringify({ snapshot: true }), ...o,
+    amounts: JSON.stringify(AMOUNTS), quote: JSON.stringify({ snapshot: true }),
+    protection: false, installation: false, delivery_type: null, delivery_street: null,
+    delivery_unit: null, delivery_postal_code: null, drop_off_slot: null, return_slot: null,
+    pickup_window: null, return_window: null,
+    p_pricing_inputs: JSON.stringify((await db.query<{ r: unknown }>(
+      `select jsonb_build_object('dailyRateCents', daily_rate_cents,
+        'discountTiers', public.listing_discount_tiers_json(listing_id)) as r
+       from public.listing_pricing where listing_id = $1`, [target],
+    )).rows[0]!.r),
+    ...o,
   };
   const keys = Object.keys(args);
   return db.query(

@@ -88,6 +88,7 @@ done; this is what stands between it and real customers. Details live in
       returns 200 (pg_cron uses the same route; do **not** add Vercel Cron, Hobby only allows daily jobs).
 - [ ] Custom domain (Project → Settings → Domains), HTTPS is automatic; set `NEXT_PUBLIC_SITE_URL` to it
       and redeploy. Update the Supabase Vault `app_base_url` secret to the same URL.
+- [ ] Set `ALLOW_INDEXING=1` on production only.
 - [ ] Firewall (Pro): rate-limit rule for `/api/*` (for example 100 requests per minute per IP) and
       `/sign-in`; bot protection on. Do not rate-limit `/api/stripe/*` or `/api/cron/*`.
 - [ ] Observability: Vercel Logs; add an alert on error rate (Pro: Observability / log drains).
@@ -124,6 +125,45 @@ done; this is what stands between it and real customers. Details live in
 - [ ] Damage waiver wording ("waiver", not "insurance") and claim rules match the terms (api-gaps
       `legal-protection`).
 
+### 5a. Compliance audit (Dec 11, 2026): to do before launch
+
+From the 14-point "don't get sued" audit of the prototypes. Deferred on purpose; not legal advice.
+Final wording of every policy needs counsel sign-off.
+
+**P0: before launch**
+- [ ] Legal pages: `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/refunds`, `/legal/accessibility`,
+      `/legal/copyright`, versioned in Supabase with "Last updated", linked in a site-wide footer.
+- [ ] Sign-up: unticked "I agree to the Terms and Privacy Policy" checkbox; record user, policy, version and time;
+      re-prompt when the Terms version changes.
+- [ ] Remove unsupported claims: replace "Phone and ID verified" with what is true per user ("Email and age
+      verified"; "ID verified" only after a passed Stripe Identity check). Audit "verified / insured /
+      guaranteed / safe / protected" copy.
+- [ ] Listing photos: required "I took these photos or have the right to use them" checkbox, stored on the listing.
+- [ ] Copyright (DMCA): register a designated agent with the US Copyright Office (renew every 3 years), publish
+      it on `/legal/copyright`, add "Report this listing or photo" → Trust & Safety queue.
+- [ ] Refund page generated from the same config the app uses (fees, $50 waiver cap, deposit timing).
+
+**P1: first month**
+- [ ] All-in price on cards and listing page once dates are picked; owners see earnings after the 12% fee.
+- [ ] Reviews policy (FTC 16 CFR Part 465): completed bookings only, no incentives, no self/linked reviews,
+      owners can reply but not edit or hide; "Report review" with moderation for policy reasons only.
+- [ ] Account → Privacy: "Download my data" (JSON) and "Delete my account" (blocked while bookings, payouts or
+      disputes are open; keep records tax and Stripe require).
+- [ ] Separate, unticked marketing-email opt-in; store and allow withdrawing every consent.
+
+**P2: when analytics, embeds or new states are added**
+- [ ] Cookie banner (Accept all / Reject all / Choose, equal weight) + cookie settings link, or cookieless analytics.
+- [ ] Maps and video load only after click or consent (Stripe is essential).
+- [ ] Data map and retention schedule in admin; scheduled deletion or anonymisation job.
+- [ ] Check state privacy laws (Nebraska Data Privacy Act exempts SBA small businesses except selling sensitive
+      data without consent) before expanding to other states.
+
+**Staff tools**
+- [ ] Admin → Legal & compliance: policy versions and acceptance counts, consent records, retention schedule,
+      DMCA agent details and renewal date.
+- [ ] Support case types: copyright takedown, review report, data export/deletion request, privacy question →
+      Trust & Safety with a deadline.
+
 ## 6. Final manual test script
 
 Use live mode with two real accounts (A owns, B rents) and small amounts. Tick each.
@@ -156,6 +196,42 @@ Use live mode with two real accounts (A owns, B rents) and small amounts. Tick e
 16. Chargeback test: Stripe test dispute card in test mode first; confirm the ops alert arrives.
 17. Mobile: run steps 3-4 on a phone (iOS Safari and Android Chrome).
 18. Lighthouse on the homepage and a listing (mobile): compare with api-gaps `perf` and `bundle`.
+
+### Phase 14: dev site with Stripe test mode
+
+Use the deployed dev site and Stripe **test mode**, not live keys or real cards. Use separate owner A
+and renter B, test listings with open return windows, and Stripe test cards. Check that the dev Stripe
+webhook is enabled. Keep the booking references for checking receipts and refunds.
+
+1. **Instant extension:** B starts an active rental on an instant-book listing, chooses Extend rental,
+   a later date and an available return window, then confirms a zero or waived quote. **See:** the quote
+   and any waiver before confirming; the booking shows the new return date and window afterwards.
+2. **Paid extension:** B requests a chargeable extension and pays at test Checkout; for a request-mode
+   listing, have A approve it before B pays. Return to the booking without reloading. **See:** the
+   request waits for approval where applicable, then "Confirming payment..." until the webhook processes
+   payment; the return date updates on its own. Closing Checkout without paying must not extend it.
+3. **Extension refund:** In a controlled dev test, delay delivery of a paid extension webhook until
+   its reservation expires, then deliver the signed test event. **See:** the original return date
+   remains, a full refund is recorded in test Stripe and on the receipt, and B is notified. Do not
+   use a live event or issue a manual Dashboard refund as a substitute for this automatic-refund test.
+4. **Receipts:** As B, open the booking receipt and Account → Receipts, including the refunded booking;
+   print or save a receipt as PDF. **See:** booking and confirmed extension amounts, any refund, card
+   last four, and total; refunded paid bookings remain listed and the print view omits navigation.
+5. **Tax forms:** As A with a test Connect payout account, open Account → Tax forms; if Stripe requires
+   information, follow the setup link. **See:** the Stripe-issued-forms explanation and dashboard
+   button, plus the outstanding-requirements prompt when applicable. Without a payout account the card
+   is absent.
+6. **Pickup checklist:** At pickup, as B open the booking and arrive. **See:** no PIN until B checks
+   that the item works and matches A's condition photos; after both checks, show the PIN. Complete pickup,
+   then accept or flag the condition and add photos there if needed.
+7. **Safety:** Open Safety from Help and the footer. **See:** meeting and pickup guidance, emergency
+   advice to call 911 first, protection information, reporting and the Blocked people link.
+8. **Report and block:** As B report A or a message, then block A; try a new message, booking and request
+   reply from the blocked pair. **See:** a report confirmation, refused new interactions, readable
+   existing messages, and A in Account → Blocked people; unblock and confirm A disappears from that list.
+   Existing bookings continue through Support.
+9. **Signed-out phone home:** Sign out and open the home page at phone width. **See:** listings before
+   the hero, truthful trust information and the three renting steps, without horizontal scrolling.
 
 ## 7. Open external reviews (not code)
 

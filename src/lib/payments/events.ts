@@ -116,6 +116,11 @@ export const isBalanceCheckout = (event: Stripe.Event) =>
   (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
   (event.data.object as Stripe.Checkout.Session).metadata?.kind === "balance";
 
+/** A renter paying for a booking extension (Checkout metadata kind=extension). */
+export const isExtensionCheckout = (event: Stripe.Event) =>
+  (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+  (event.data.object as Stripe.Checkout.Session).metadata?.kind === "extension";
+
 /** Cumulative money the bank took and gave back for a dispute (its balance transactions). */
 export function disputeFunds(d: Pick<Stripe.Dispute, "balance_transactions">): { withdrawn: number; reinstated: number } {
   let withdrawn = 0;
@@ -253,6 +258,17 @@ async function handleMoneyEvent(event: Stripe.Event, deps: PaymentDeps): Promise
   return result;
 }
 
+async function handleExtensionCheckout(event: Stripe.Event, deps: PaymentDeps): Promise<PaymentOutcome> {
+  const { data, error } = await deps.db.rpc("apply_extension_payment", {
+    o: await moneyEventObject(event, deps.stripe),
+    p_actor: "webhook",
+  });
+  if (error) throw new PaymentError(`apply_extension_payment: ${error.message}`);
+  const result = PaymentOutcomeSchema.parse(data);
+  await runSideEffects(result, deps);
+  return result;
+}
+
 async function rpcOutcome(db: RpcClient, fn: string, args: Record<string, unknown>) {
   const { data, error } = await db.rpc(fn, args);
   if (error) throw new PaymentError(`${fn}: ${error.message}`);
@@ -269,6 +285,7 @@ export async function handleStripeEvent(
   deps: PaymentDeps,
 ): Promise<PaymentOutcome | MoneyEventOutcome> {
   // Queued notification emails from these go out with the next reconciliation run.
+  if (isExtensionCheckout(event)) return handleExtensionCheckout(event, deps);
   if (MONEY_EVENTS.has(event.type) || isBalanceCheckout(event)) return handleMoneyEvent(event, deps);
   const args = stripeEventArgs(event);
   if (!args) return { outcome: "ignored" };

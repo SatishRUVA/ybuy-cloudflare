@@ -47,18 +47,31 @@ import { Search } from "lucide-react";
 /* Demo values below are illustrative props for this dev-only page, not product data. */
 
 const swatches = [
-  ["bg-background", "background #FAF8F4"],
+  ["bg-background", "background #FAF8F5"],
+  ["bg-surface", "surface #FFFFFF"],
   ["bg-card", "card #FFFFFF"],
-  ["bg-surface-low", "surface-low #F3F1EC"],
-  ["bg-surface-high", "surface-high #EAE7E0"],
-  ["bg-primary", "primary #0F5A43"],
-  ["bg-primary-strong", "primary-strong #003828"],
-  ["bg-selected", "selected #E3F1EA"],
-  ["bg-warning", "warning #B76A1E (icons only)"],
-  ["bg-warning-container", "warning-container #FDF3E7"],
-  ["bg-destructive", "destructive #BA1A1A"],
-  ["bg-destructive-container", "destructive-container #FFDAD6"],
-  ["bg-input", "input border #8A978F"],
+  ["bg-surface-low", "surface-low #F4F1EC"],
+  ["bg-surface-high", "surface-high #F1EDE7"],
+  ["bg-border", "border #E9E5DF"],
+  ["bg-primary", "primary #202B3C"],
+  ["bg-primary-strong", "primary-strong #182333"],
+  ["bg-secondary", "secondary #E9A23B (highlights only)"],
+  ["bg-accent", "accent #F26A4F (no small text)"],
+  ["bg-accent-fill", "accent-fill #C94A31 (white text)"],
+  ["bg-selected", "selected #ECEDF1"],
+  ["bg-success", "success #27856A (icons / fills)"],
+  ["bg-success-foreground", "success text #1D6E53"],
+  ["bg-success-container", "success-container #E2F2EC"],
+  ["bg-warning", "warning #B7791F (icons / borders)"],
+  ["bg-warning-foreground", "warning text #8A5A12"],
+  ["bg-warning-container", "warning-container #FBF0DC"],
+  ["bg-destructive", "destructive #D14343 (icons / fills)"],
+  ["bg-destructive-foreground", "destructive text #B83636"],
+  ["bg-destructive-container", "destructive-container #FBE7E7"],
+  ["bg-info", "info #5268D8 (icons / fills)"],
+  ["bg-info-foreground", "info text #3F53BE"],
+  ["bg-info-container", "info-container #E8EBFB"],
+  ["bg-input", "input border #858B95"],
 ] as const;
 
 const typeScale = [
@@ -117,11 +130,12 @@ export function Gallery() {
       <header className="flex flex-col gap-2">
         <h1 className="text-display-sm text-foreground md:text-display-lg">Component gallery</h1>
         <p className="text-body-lg text-muted-foreground">
-          Phase 1 tokens and base components. Dev-only route; returns 404 in production builds.
+          Marketplace tokens and base components. Staff portals keep their own palette. Dev-only
+          route; returns 404 in production builds.
         </p>
       </header>
 
-      <Section id="tokens" title="Colour tokens">
+      <Section id="tokens" title="Marketplace colour tokens">
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {swatches.map(([cls, label]) => (
             <li key={cls} className="flex items-center gap-3">
@@ -149,6 +163,7 @@ export function Gallery() {
       <Section id="buttons" title="Buttons">
         <div className="flex flex-wrap items-center gap-3">
           <Button size="lg">Continue to payment</Button>
+          <Button variant="accent">List an item</Button>
           <Button>Book instantly</Button>
           <Button size="sm">Place bid</Button>
           <Button variant="secondary">Message owner</Button>

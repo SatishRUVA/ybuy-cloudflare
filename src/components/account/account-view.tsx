@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { LocalTime } from "@/components/ui/local-time";
 import { apiCall, ApiError, errorText } from "@/lib/api/call";
 import { updateMyProfile } from "@/lib/api/profile";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useLocation } from "@/lib/location/location-context";
 import { placeName } from "@/lib/location/places";
 import { queryKeys } from "@/lib/queries/keys";
@@ -18,7 +20,11 @@ import { useMyProfile } from "@/lib/queries/use-profile";
 import { useAuthUser } from "@/lib/queries/use-profile";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { PhoneVerification } from "@/components/onboarding/phone-verification";
+import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import type { PayoutAccount } from "@/lib/payments/connect";
+import type { PaidReceiptPage } from "@/lib/receipt/schema";
 import { PointsBalance } from "./points-balance";
+import { BlockedPeople } from "./blocked-people";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
 const h2 = "text-title-lg text-foreground";
@@ -26,13 +32,14 @@ const h2 = "text-title-lg text-foreground";
 function ProfileSection({ returnTo }: { returnTo: string }) {
   const profile = useMyProfile();
   const auth = useAuthUser();
+  const hydrated = useHydrated();
   const config = useAppConfig();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [v, setV] = useState({ firstName: "", lastName: "", city: "", postalCode: "" });
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, setPending] = useState(false);
-  const p = profile.data;
+  const p = hydrated ? profile.data : undefined;
   useEffect(() => {
     if (p) setV({ firstName: p.firstName ?? "", lastName: p.lastName ?? "", city: p.city ?? "", postalCode: p.postalCode ?? "" });
   }, [p]);
@@ -83,14 +90,95 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>
-      {config.data && auth.data ? (
-        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} onDone={returnTo ? () => router.push(returnTo) : undefined} />
-      ) : <p role="status">{config.isError || auth.isError ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
+      {hydrated && config.data && auth.data ? (
+        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} verifiedPhone={p?.phone} onDone={returnTo ? () => router.push(returnTo) : undefined} />
+      ) : <p role="status">{hydrated && (config.isError || auth.isError) ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );
 }
 
-function PayoutsSection() {
+function ReceiptsSection({ receipts, returnTo }: { receipts: PaidReceiptPage; returnTo: string }) {
+  const pageHref = (page: number) => {
+    const query = new URLSearchParams({ receiptsPage: String(page) });
+    if (returnTo) query.set("next", returnTo);
+    return `/account?${query.toString()}`;
+  };
+  const date = (value: string) =>
+    new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
+  const lastPage = Math.max(1, Math.ceil(receipts.total / receipts.pageSize));
+
+  return (
+    <section aria-labelledby="receipts-h" className={card}>
+      <h2 id="receipts-h" className={h2}>Receipts</h2>
+      {receipts.items.length === 0 ? (
+        <p className="text-body-md text-muted-foreground">No paid bookings yet.</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-2">
+            {receipts.items.map((receipt) => (
+              <li key={receipt.id}>
+                <Link
+                  href={`/bookings/${receipt.id}/receipt`}
+                  aria-labelledby={`receipt-label-${receipt.id}`}
+                  className="flex min-h-11 flex-col justify-center gap-1 rounded-md border border-border p-3 text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span id={`receipt-label-${receipt.id}`} className="sr-only">
+                    Receipt for {receipt.item}, paid <LocalTime iso={receipt.paidAt} variant="date" year />
+                  </span>
+                  <span className="text-label-lg">{receipt.item}</span>
+                  <span className="text-body-sm text-muted-foreground">
+                    Reference {receipt.publicCode ?? receipt.id.slice(0, 8)} · {date(`${receipt.startDate}T00:00:00Z`)}
+                    {" – "}{date(`${receipt.endDate}T00:00:00Z`)} · Paid <LocalTime iso={receipt.paidAt} year />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {lastPage > 1 ? (
+            <nav aria-label="Receipt pages" className="flex flex-wrap items-center gap-2">
+              {receipts.page > 1 ? (
+                <Button asChild variant="secondary" className="min-h-11">
+                  <Link href={pageHref(receipts.page - 1)}>Previous</Link>
+                </Button>
+              ) : null}
+              <span className="text-body-sm text-muted-foreground">
+                Page {receipts.page} of {lastPage}
+              </span>
+              {receipts.page < lastPage ? (
+                <Button asChild variant="secondary" className="min-h-11">
+                  <Link href={pageHref(receipts.page + 1)}>Next</Link>
+                </Button>
+              ) : null}
+            </nav>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TaxFormsSection({ payoutAccount }: { payoutAccount: PayoutAccount }) {
+  return (
+    <section aria-labelledby="tax-forms-h" className={card}>
+      <h2 id="tax-forms-h" className={h2}>Tax forms</h2>
+      <p className="text-body-md text-muted-foreground">Tax forms for your earnings are issued by Stripe.</p>
+      {payoutAccount.requirementsDue.length > 0 ? (
+        <Banner
+          tone="warning"
+          title="Stripe needs more information"
+          description={
+            <Link href="/owner/become" className="inline-flex min-h-11 items-center text-primary hover:underline">
+              Continue payout setup
+            </Link>
+          }
+        />
+      ) : null}
+      <StripeDashboardButton />
+    </section>
+  );
+}
+
+function PayoutsSection({ hasPayoutAccount }: { hasPayoutAccount: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [notOnboarded, setNotOnboarded] = useState(false);
   async function open() {
@@ -115,15 +203,17 @@ function PayoutsSection() {
           tone="info"
           title="You haven't finished payout setup yet."
           description={
-            <Link href="/owner/connect" className="text-primary hover:underline">
+            <Link href="/owner/become" className="text-primary hover:underline">
               Set up payouts
             </Link>
           }
         />
       ) : null}
-      <Button variant="secondary" className="self-start" onClick={() => void open()}>
-        Open Stripe dashboard
-      </Button>
+      {!hasPayoutAccount ? (
+        <Button variant="secondary" className="self-start min-h-11" onClick={() => void open()}>
+          Open Stripe dashboard
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -247,7 +337,19 @@ function DeleteSection() {
   );
 }
 
-export function AccountView({ email, providers, returnTo = "" }: { email: string | null; providers: string[]; returnTo?: string }) {
+export function AccountView({
+  email,
+  providers,
+  returnTo = "",
+  receipts,
+  payoutAccount,
+}: {
+  email: string | null;
+  providers: string[];
+  returnTo?: string;
+  receipts: PaidReceiptPage;
+  payoutAccount: PayoutAccount | null;
+}) {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <ProfileSection returnTo={returnTo} />
@@ -275,7 +377,10 @@ export function AccountView({ email, providers, returnTo = "" }: { email: string
         <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
       </section>
       <RecentPlacesSection />
-      <PayoutsSection />
+      <BlockedPeople />
+      <ReceiptsSection receipts={receipts} returnTo={returnTo} />
+      {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
+      <PayoutsSection hasPayoutAccount={payoutAccount !== null} />
       <DeleteSection />
     </div>
   );

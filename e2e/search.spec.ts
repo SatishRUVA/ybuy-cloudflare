@@ -21,10 +21,35 @@ test.beforeEach(async ({ request }) => {
   await resetMock(request);
 });
 
+test("uses the detected place unless the URL specifies a location", async ({ page }) => {
+  await page.route("**/api/location", (route) =>
+    route.fulfill({ json: { place: { city: "Irving", zip: "75039" }, source: "ip", saved: false, recent: [] } }),
+  );
+  const search = page.waitForRequest((request) =>
+    request.url().includes("/api/search?") && request.url().includes("zip=75039"),
+  );
+  await gotoHydrated(page, "/search");
+  await search;
+  await expect(status(page)).toContainText("near Irving");
+
+  const explicit = page.waitForRequest((request) =>
+    request.url().includes("/api/search?") && request.url().includes("zip=68102"),
+  );
+  await page.goto("/search?zip=68102");
+  await explicit;
+  await expect(status(page)).toContainText("near ZIP 68102");
+});
+
 test("shows results with the card details and a total", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await expect(cards(page)).toHaveCount(6);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("13 rentals near Omaha");
+  await expect(page.getByRole("link", { name: "Saved (0)" })).toHaveAttribute("href", "/wishlist");
+  await expect(
+    page.getByRole("navigation", { name: "Search shortcuts" }).getByRole("link", {
+      name: "Requests",
+    }),
+  ).toHaveAttribute("href", "/requests");
   const first = cards(page).first();
   await expect(first.getByRole("link", { name: "Extension ladder" })).toBeVisible();
   await expect(first.getByText("$25/day")).toBeVisible();
@@ -55,10 +80,10 @@ test("filters sync to the URL and survive a reload", async ({ page }) => {
   });
   await expect(page).toHaveURL(/cat=outdoors/);
   await expect(page).toHaveURL(/delivery=1/);
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
 
   await page.reload();
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
   await withFilters(page, async (scope) => {
     await expect(scope.getByRole("switch", { name: "Delivery available" })).toBeChecked();
     await expect(scope.getByRole("button", { name: "Outdoors" })).toHaveAttribute(
@@ -68,16 +93,16 @@ test("filters sync to the URL and survive a reload", async ({ page }) => {
     await scope.getByRole("button", { name: "Reset all" }).click();
   });
   await expect(page).not.toHaveURL(/cat=|delivery=/);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("13 rentals near Omaha");
 });
 
 test("shared URLs apply every filter", async ({ page }) => {
   await gotoHydrated(page, "/search?cat=party&bidding=1");
-  await expect(status(page)).toHaveText("2 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("2 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Bounce house" })).toBeVisible();
 
   await page.goto("/search?max=20&sort=price_asc");
-  await expect(status(page)).toHaveText("4 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("4 rentals near Omaha");
   await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 });
 
@@ -85,26 +110,28 @@ test("distance and date filters narrow the results", async ({ page }) => {
   await gotoHydrated(page, "/search?sort=price_desc");
   await withFilters(page, async (scope) => {
     await scope.getByRole("combobox", { name: "Distance" }).click();
-  await scope.getByRole("option", { name: "Within 5 miles" }).click();
+    await page.getByRole("option", { name: "Within 5 miles" }).click();
   });
   await expect(page).toHaveURL(/dist=5/);
-  await expect(status(page)).toHaveText("7 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("7 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toBeVisible();
 
   await withFilters(page, async (scope) => {
     await pickRange(page, "2027-03-11", "2027-03-12", scope);
   });
   await expect(page).toHaveURL(/from=2027-03-11&to=2027-03-12/);
-  await expect(status(page)).toHaveText("6 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("6 rentals near Omaha");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toHaveCount(0);
 });
 
 test("sorting and pagination update the URL", async ({ page }) => {
   await gotoHydrated(page, "/search");
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Price: high to low" }).click();
-  await expect(page).toHaveURL(/sort=price_desc/);
-  await expect(cards(page).first().getByRole("link", { name: "Bounce house" })).toBeVisible();
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Lowest price" }).click();
+  });
+  await expect(page).toHaveURL(/sort=price_asc/);
+  await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2/);
@@ -128,8 +155,10 @@ test("typing in the search box replaces history; applying filters pushes it", as
   await expect(cards(page)).toHaveCount(1);
   expect(await page.evaluate(() => history.length)).toBe(before);
 
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Price: low to high" }).click();
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Lowest price" }).click();
+  });
   await expect(page).toHaveURL(/sort=price_asc/);
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
   await page.goBack();
@@ -143,10 +172,10 @@ test("results filters offer distance choices, not a ZIP field", async ({ page })
   await withFilters(page, async (scope) => {
     await expect(scope.getByLabel("Or search near a city or ZIP code")).toHaveCount(0);
     await scope.getByRole("combobox", { name: "Distance" }).click();
-    await scope.getByRole("option", { name: "Any distance" }).click();
+    await page.getByRole("option", { name: "Any distance" }).click();
   });
   await expect(page).toHaveURL(/dist=100/);
-  await expect(status(page)).toHaveText("13 rentals near Omaha, NE");
+  await expect(status(page)).toHaveText("14 rentals near Omaha");
 });
 
 test("empty state suggests wider dates or distance", async ({ page }) => {
@@ -165,7 +194,7 @@ test("error state offers a retry", async ({ page, request }) => {
   await expect(cards(page).first()).toBeVisible();
 });
 
-test("map toggles on demand, in the URL, with approximate areas only", async ({ page }) => {
+test("top-rated sort and max price update results; map areas open a preview", async ({ page }) => {
   await page.route("https://tiles.openfreemap.org/**", (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
@@ -175,13 +204,42 @@ test("map toggles on demand, in the URL, with approximate areas only", async ({ 
   });
 
   await gotoHydrated(page, "/search");
-  await expect(cards(page).first()).toBeVisible();
+  await withFilters(page, async (scope) => {
+    await scope.getByRole("combobox", { name: "Sort by" }).click();
+    await page.getByRole("option", { name: "Top rated" }).click();
+    const maxPrice = scope.getByRole("slider", { name: "Max daily price" });
+    await expect(maxPrice).toBeEnabled();
+    await maxPrice.focus();
+    await maxPrice.press("Home");
+    const step = Number(await maxPrice.getAttribute("step") ?? "1");
+    for (let i = 0; i < Math.round(20 / step); i += 1) await maxPrice.press("ArrowRight");
+  });
+  await expect(page).toHaveURL(/max=20/);
+  await expect(page).toHaveURL(/sort=rating/);
+  await expect(cards(page).first().getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search items" }).fill("pop-up canopy");
+  await expect(page).toHaveURL(/q=pop-up/);
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
   await expect(page.getByTestId("search-map")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Show map" }).click();
   await expect(page).toHaveURL(/view=map/);
   await expect(page.getByTestId("search-map")).toBeVisible();
-  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+  const canvas = page.locator(".maplibregl-canvas");
+  await expect(canvas).toBeVisible();
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error("Map canvas has no bounds");
+  const preview = page.getByTestId("map-pin-preview");
+  await expect(async () => {
+    await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
+    await expect(preview).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await expect(preview.getByRole("link", { name: "View" })).toHaveAttribute(
+    "href",
+    /\/listings\//,
+  );
   await expectNoA11yViolations(page);
 
   expect(bodies.join("")).not.toMatch(/address|street/i);

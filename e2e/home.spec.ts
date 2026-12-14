@@ -4,6 +4,41 @@ import { gotoHydrated, pickRange, resetMock } from "./helpers";
 
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 
+const customerRoutes = [
+  "/",
+  "/sign-in",
+  "/search",
+  "/safety",
+  "/requests",
+  "/payments/due",
+  "/wishlist",
+  "/users/user-1",
+  "/bookings/booking-1/success",
+  "/bookings/booking-1/receipt",
+  "/bookings/booking-1/messages",
+  "/owner/listings/listing-1/live",
+  "/owner/listings/listing-1/edit",
+  "/bookings/booking-1/confirm/pickup",
+  "/owner/listings/listing-1/bidding",
+  "/bookings/booking-1/cancelled",
+  "/owner/listings/new",
+  "/owner/earnings",
+  "/bookings/booking-1",
+  "/activity",
+  "/account",
+  "/book/listing-1/review",
+  "/owner/become",
+  "/bids",
+  "/onboarding",
+  "/help",
+  "/legal/terms",
+  "/legal/privacy",
+  "/notifications",
+  "/messages",
+  "/listings/listing-1",
+  "/listings/listing-1/bid",
+];
+
 /** Which section a request belongs to, from its URL filters. */
 const kind = (url: string) =>
   url.includes("bidding=1") ? "bidding" : url.includes("sort=distance") ? "near" : "popular";
@@ -167,3 +202,143 @@ test("home page does not overflow horizontally", async ({ page }) => {
   );
   expect(overflow).toBe(false);
 });
+
+test("signed-out home puts listings first on phones and explains renting", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, "/");
+    const near = section(page, "Near you");
+    await expect(near.getByRole("article").first()).toBeVisible();
+    const hero = section(page, "Someone on your street already owns it.");
+    const nearBox = await near.boundingBox();
+    const heroBox = await hero.boundingBox();
+    const howBox = await page.getByText("How renting works", { exact: true }).boundingBox();
+    const categoryBox = await page.getByTestId("category-chips").boundingBox();
+    expect(nearBox).not.toBeNull();
+    expect(heroBox).not.toBeNull();
+    expect(howBox).not.toBeNull();
+    expect(categoryBox).not.toBeNull();
+    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
+    expect(Math.max(nearBox!.y, heroBox!.y)).toBeLessThan(howBox!.y);
+    expect(width === 375 ? nearBox!.y : heroBox!.y).toBeLessThan(categoryBox!.y);
+    for (const text of [
+      "Email verification",
+      "Card payments at checkout",
+      "Optional damage protection",
+      "Find it nearby",
+      "Book and pay on YBuy",
+      "Pick up with a PIN",
+    ]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+});
+
+test("home and listing hydrate without mismatched content", async ({ page, context, baseURL }) => {
+  const errors: string[] = [];
+  if (!baseURL) throw new Error("Playwright baseURL is required");
+  await context.addCookies([
+    {
+      name: "ybuy_loc",
+      value: encodeURIComponent(JSON.stringify({ city: "Omaha", zip: "68102" })),
+      url: baseURL,
+    },
+  ]);
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  for (const route of ["/search", "/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
+    await gotoHydrated(page, route);
+    await page.waitForTimeout(500);
+  }
+  expect(errors.filter((error) => /hydrat|#418|did not match|didn't match|server rendered/i.test(error))).toEqual([]);
+});
+
+test("page titles contain the brand once", async ({ page }) => {
+  for (const route of ["/", "/listings/5eed0000-0000-4000-8000-000000000001"]) {
+    await gotoHydrated(page, route);
+    expect((await page.title()).match(/YBuy/gi)).toHaveLength(1);
+  }
+});
+
+test("signed-out home keeps one reading order and adapts the visual order", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, "/");
+    const near = section(page, "Near you");
+    await expect(near.getByRole("article").first()).toBeVisible();
+    await expect(page.getByText("Email verification", { exact: true })).toBeVisible();
+    const heroPrecedesListings = await near.evaluate((node) => {
+      const hero = document.getElementById("home-hero-heading");
+      if (!hero) throw new Error("Home hero not found");
+      return Boolean(hero.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(heroPrecedesListings).toBe(true);
+    const nearBox = await near.boundingBox();
+    const heroBox = await page.getByRole("region", { name: "Someone on your street already owns it." }).boundingBox();
+    expect(nearBox).not.toBeNull();
+    expect(heroBox).not.toBeNull();
+    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
+  }
+});
+
+for (const width of [375, 1280]) {
+  for (const route of customerRoutes) {
+    test(`${route} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `${route} overflows at ${width}px`).toBe(false);
+
+      if (width === 375) {
+        const undersized = await page
+          .locator("button:visible, input:visible, textarea:visible, [role=button]:visible, a[href]:visible")
+          .evaluateAll((elements) => {
+            const { scrollX, scrollY } = window;
+            const undersized = elements.flatMap((element) => {
+              if (element.matches('a[href="#main"]') || element.closest("p") && element.matches("a")) return [];
+              let rect = element.getBoundingClientRect();
+              const article = element.matches("a") ? element.closest("article") : null;
+              const pseudo = getComputedStyle(element, "::after");
+              if (article && pseudo.content !== "none" && pseudo.position === "absolute" &&
+                  pseudo.pointerEvents !== "none") {
+                article.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+                const card = article.getBoundingClientRect();
+                const points: [number, number][] = [
+                  [card.left + 12, card.top + card.height / 2],
+                  [card.left + card.width / 2, card.top + card.height / 2],
+                  [card.left + 12, card.bottom - 12],
+                ];
+                if (points.some(([x, y]) => document.elementFromPoint(x, y)?.closest("a") === element)) {
+                  rect = card;
+                }
+              }
+              if (rect.width >= 44 && rect.height >= 44) return [];
+              const label =
+                element.getAttribute("aria-label") ||
+                element.textContent?.trim().replace(/\s+/g, " ").slice(0, 40) ||
+                element.tagName.toLowerCase();
+              return [`${label} (${Math.round(rect.width)}x${Math.round(rect.height)})`];
+            });
+            window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+            return undersized;
+          });
+        expect(undersized, `${route} has targets below 44px`).toEqual([]);
+      }
+
+      await page.keyboard.press("Tab");
+      const focusVisible = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (!(element instanceof HTMLElement) || !element.matches(":focus-visible")) return false;
+        const style = getComputedStyle(element);
+        return (
+          (style.outlineStyle !== "none" && style.outlineWidth !== "0px") ||
+          style.boxShadow !== "none"
+        );
+      });
+      expect(focusVisible, `${route} has no visible keyboard focus at ${width}px`).toBe(true);
+    });
+  }
+}

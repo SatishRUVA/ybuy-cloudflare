@@ -6,7 +6,7 @@ import { getPayoutState } from "@/lib/api/owner-listings";
 import { signInUrl } from "@/lib/auth/redirect";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Start owning · YBuy", robots: { index: false } };
+export const metadata: Metadata = { title: "Start owning", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 type Result = "complete" | "pending" | "error" | null;

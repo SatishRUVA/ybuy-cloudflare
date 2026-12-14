@@ -12,7 +12,7 @@ export function Logo({ className }: { className?: string }) {
       <svg
         viewBox="0 0 32 32"
         aria-hidden="true"
-        className="size-8 shrink-0 text-primary transition-transform group-hover:scale-105"
+        className="size-8 shrink-0 text-accent transition-transform group-hover:scale-105"
       >
         <rect width="32" height="32" rx="10" fill="currentColor" />
         <path

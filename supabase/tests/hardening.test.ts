@@ -72,6 +72,9 @@ describe("security audit", () => {
       "listing_photos_are_public",
       // Feature gates expose only enabled/disabled state; they do not return user or flag configuration.
       "flag_enabled", "feature_gate", "rewards_access", "referral_access",
+      // Phase 14d: search (run as the caller, including signed-out visitors) hides listings of people the
+      // caller blocked; for anonymous callers auth.uid() is null and this always returns false.
+      "viewer_has_blocked",
     ]);
     const unexpected = rows.filter((r) => !reviewed.has(r));
     expect(unexpected).toEqual([]);

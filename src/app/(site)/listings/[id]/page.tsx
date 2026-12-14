@@ -8,6 +8,7 @@ import { BidDatesCard } from "@/components/listing/bid-dates-card";
 import { ListingGallery } from "@/components/listing/gallery";
 import { ListingTabs } from "@/components/listing/listing-tabs";
 import { OwnerCard } from "@/components/listing/owner-card";
+import { ListingReport } from "@/components/safety/listing-report";
 import { Banner } from "@/components/ui/banner";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
@@ -129,7 +130,7 @@ export default async function ListingPage({ params }: Props) {
       <nav aria-label="Breadcrumb" className="mb-4 text-body-md text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
-            <Link href="/search" className="underline-offset-4 hover:underline">
+            <Link href="/search" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline">
               Search
             </Link>
           </li>
@@ -139,7 +140,7 @@ export default async function ListingPage({ params }: Props) {
               <li>
                 <Link
                   href={`/search?cat=${encodeURIComponent(listing.category.slug)}`}
-                  className="underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline"
                 >
                   {listing.category.name}
                 </Link>
@@ -193,6 +194,7 @@ export default async function ListingPage({ params }: Props) {
             {!closed && listing.biddingEnabled ? <BidDatesCard listingId={listing.id} /> : null}
           </header>
           {listing.owner ? <OwnerCard owner={listing.owner} ownerId={reviews.ownerId} rating={reviews.owner} /> : null}
+          {!closed ? <ListingReport listingId={listing.id} ownerId={reviews.ownerId} /> : null}
           <ListingTabs listing={listing} reviews={reviews} />
         </div>
         {closed ? null : (

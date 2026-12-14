@@ -56,7 +56,10 @@ it("an unprotected booking has no protection terms", async () => {
   const r = await t.one<{ id: string }>(
     `select public.create_booking(renter => $2, target => $1, start_date => $3::date, end_date => $4::date,
        quantity => 1, handoff => 'pickup', amounts => $5::jsonb, quote => '{}'::jsonb,
-       pickup_window => $6::timestamptz, return_window => $7::timestamptz) as r`,
+       pickup_window => $6::timestamptz, return_window => $7::timestamptz,
+       protection => false, installation => false, delivery_type => null, delivery_street => null,
+       delivery_unit => null, delivery_postal_code => null, drop_off_slot => null, return_slot => null,
+       p_pricing_inputs => '{"dailyRateCents":500,"discountTiers":[]}'::jsonb) as r`,
     [LISTING, RENTER, isoDate(3), isoDate(4), JSON.stringify(amounts), slot(3, 9), slot(4, 10)],
   );
   await t.as("superuser");

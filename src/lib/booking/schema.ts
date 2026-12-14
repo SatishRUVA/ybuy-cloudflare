@@ -60,6 +60,7 @@ export type CreateBookingResponse = z.infer<typeof CreateBookingResponseSchema>;
 export const BOOKING_ERROR_STATUS = {
   listing_not_found: 404,
   own_listing: 403,
+  blocked_pair: 403,
   invalid_request: 400,
   invalid_dates: 400,
   address_required: 400,
@@ -85,6 +86,7 @@ export type BookingErrorCode = keyof typeof BOOKING_ERROR_STATUS;
 export const BOOKING_ERROR_MESSAGE: Record<BookingErrorCode, string> = {
   listing_not_found: "This listing isn't available.",
   own_listing: "You can't book your own listing.",
+  blocked_pair: "You can't book this person's listing.",
   invalid_request: "Check your booking details and try again.",
   invalid_dates: "Check the dates and try again.",
   address_required: "Add a delivery address and choose a delivery option.",

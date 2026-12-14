@@ -170,7 +170,7 @@ export function StaffSignInForm({
               </Button>
             ) : null}
             {configError ? (
-              <p role="alert" className="text-body-sm text-destructive">
+              <p role="alert" className="text-body-sm text-destructive-foreground">
                 Google sign-in settings could not be loaded. You can use email instead.
               </p>
             ) : null}
@@ -231,7 +231,7 @@ export function StaffSignInForm({
           </label> : null}
           {stage === "email" ? <TurnstileCheck key={captchaVersion} onToken={setCaptchaToken} /> : null}
           {error ? (
-            <p role="alert" className="text-body-md text-destructive">
+            <p role="alert" className="text-body-md text-destructive-foreground">
               {error}
             </p>
           ) : null}

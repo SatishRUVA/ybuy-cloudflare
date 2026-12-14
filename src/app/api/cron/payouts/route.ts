@@ -6,7 +6,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /**
  * POST /api/cron/payouts (Authorization: Bearer CRON_SECRET), every 10 minutes from pg_cron.
- * Sends due owner transfers, reconciles pending ones and backfills charge fees.
+ * Sends due owner transfers, reconciles pending ones and backfills charge fees and extension charges.
  * 200 summary · 401 · 500 · 503
  */
 export async function POST(request: Request) {

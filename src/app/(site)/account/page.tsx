@@ -3,21 +3,44 @@ import { redirect } from "next/navigation";
 import { AccountView } from "@/components/account/account-view";
 import { PageContainer } from "@/components/layout/page-container";
 import { safeNextPath, signInUrl } from "@/lib/auth/redirect";
+import { getPayoutAccount } from "@/lib/payments/connect";
+import { getPaidReceiptPage } from "@/lib/receipt/service";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Account settings", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string; receiptsPage?: string }>;
+}) {
   const db = await getSupabaseServerClient();
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!user) redirect(signInUrl("/account"));
+  if (!db) throw new Error("Account service unavailable");
+  const admin = getSupabaseAdminClient();
+  if (!admin) throw new Error("Connect service unavailable");
   const providers = [...new Set((user.identities ?? []).map((i) => i.provider))];
-  const next = safeNextPath((await searchParams).next, "");
+  const query = await searchParams;
+  const parsedPage = Number(query.receiptsPage);
+  const receiptsPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const [receipts, payoutAccount] = await Promise.all([
+    getPaidReceiptPage(db, receiptsPage),
+    getPayoutAccount(admin, user.id),
+  ]);
+  const next = safeNextPath(query.next, "");
   return (
     <PageContainer className="flex flex-col gap-8 py-8">
       <h1 className="text-headline-md text-foreground">Account settings</h1>
-      <AccountView email={user.email ?? null} providers={providers} returnTo={next} />
+      <AccountView
+        email={user.email ?? null}
+        providers={providers}
+        returnTo={next}
+        receipts={receipts}
+        payoutAccount={payoutAccount}
+      />
     </PageContainer>
   );
 }

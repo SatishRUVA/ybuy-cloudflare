@@ -187,7 +187,7 @@ export function HelpAssistant() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className={`fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-40 rounded-full shadow-raised lg:bottom-5 ${open || otherOverlayOpen ? "invisible" : ""}`}>
+        <Button data-help-trigger className={`fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+7.5rem)] z-40 rounded-full shadow-raised lg:bottom-5 ${open || otherOverlayOpen ? "invisible" : ""}`}>
           Help
         </Button>
       </DialogTrigger>

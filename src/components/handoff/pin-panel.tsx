@@ -91,7 +91,7 @@ function Scanner({ legId, onPin, onClose }: { legId: string; onPin: (pin: string
   return (
     <div className="flex flex-col gap-2">
       {problem ? (
-        <p role="alert" className="text-body-md text-destructive">
+        <p role="alert" className="text-body-md text-destructive-foreground">
           {problem}
         </p>
       ) : (

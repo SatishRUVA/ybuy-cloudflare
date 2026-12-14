@@ -72,7 +72,7 @@ describe("parseFilters (lenient, page URL)", () => {
 
 describe("parseFiltersStrict (endpoint)", () => {
   it("accepts a valid query", () => {
-    expect(parseFiltersStrict(p("q=tent&dist=5")).ok).toBe(true);
+    expect(parseFiltersStrict(p("q=tent&dist=5&max=20&sort=rating")).ok).toBe(true);
   });
 
   it.each([
@@ -94,6 +94,12 @@ describe("toSearchString", () => {
     const f = parseFilters(p("cat=tools&sort=relevance&page=1&view=list&delivery=1&q=a%20b"));
     expect(toSearchString(f)).toBe("q=a+b&cat=tools&delivery=1");
     expect(parseFilters(p(toSearchString(f)))).toEqual({ q: "a b", cat: "tools", delivery: true });
+  });
+
+  it("round-trips top-rated sorting with price and distance filters", () => {
+    const filters = parseFilters(p("max=20&dist=25&sort=rating"));
+    expect(filters).toEqual({ max: 20, dist: 25, sort: "rating" });
+    expect(toSearchString(filters)).toBe("max=20&dist=25&sort=rating");
   });
 });
 
@@ -123,6 +129,14 @@ describe("buildRpcArgs", () => {
       bidding_only: false,
       page_number: 1,
       q: null,
+    });
+  });
+
+  it("passes top-rated sort and server-side max-price and distance filters", () => {
+    expect(buildRpcArgs({ max: 20, dist: 25, sort: "rating" })).toMatchObject({
+      max_price_cents: 2000,
+      radius_miles: 25,
+      sort_by: "rating",
     });
   });
 });

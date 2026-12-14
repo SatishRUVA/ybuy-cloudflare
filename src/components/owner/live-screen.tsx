@@ -47,7 +47,7 @@ function Next({
         aria-hidden="true"
         className={cn(
           "grid size-11 place-items-center rounded-md",
-          highlight ? "bg-card text-warning" : "bg-selected text-primary",
+          highlight ? "bg-card text-warning-foreground" : "bg-selected text-primary",
         )}
       >
         <Icon className="size-5.5" />

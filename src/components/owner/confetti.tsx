@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#0F5A43", "#2E8B6A", "#9ED3BC", "#E3F1EA", "#B76A1E", "#F2C48D"];
+const COLORS = ["primary", "accent", "secondary", "selected", "warning-container", "accent-fill"];
 const MS = 3200;
 
 /** A short burst of confetti from both sides. Draws nothing when the visitor prefers reduced motion. */
@@ -14,6 +14,8 @@ export function Confetti() {
     if (!c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = c.getContext("2d");
     if (!ctx) return;
+    const styles = getComputedStyle(c);
+    const colors = COLORS.map((color) => styles.getPropertyValue(`--color-${color}`).trim());
     const dpr = window.devicePixelRatio || 1;
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -31,7 +33,7 @@ export function Confetti() {
         h: 8 + Math.random() * 8,
         r: Math.random() * 6,
         vr: (Math.random() - 0.5) * 0.35,
-        color: COLORS[i % COLORS.length]!,
+        color: colors[i % colors.length]!,
       };
     });
     const t0 = performance.now();

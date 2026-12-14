@@ -21,6 +21,10 @@ vi.mock("@/lib/supabase/browser", () => ({
   getSupabaseBrowserClient: () => ({ rpc: (...args: unknown[]) => rpc(...args) }),
 }));
 
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
 const configRows = [
   {
     key: "service_fee_bps",
@@ -201,10 +205,10 @@ beforeEach(() => {
   });
 });
 
-function chooseReason(label: string) {
+async function chooseReason(label: string) {
   fireEvent.click(screen.getByRole("combobox", { name: "Reason code" }));
-  fireEvent.click(screen.getByRole("option", { name: label }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Note" }), {
+  fireEvent.click(await screen.findByRole("option", { name: label }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Note" }), {
     target: { value: "Reviewed by Super Admin" },
   });
 }
@@ -213,7 +217,7 @@ it("decides an approval from the audit-backed queue with a reason", async () => 
   render(<ApprovalsView />);
   fireEvent.click(await screen.findByText("req-1"));
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-  chooseReason("Approved after review");
+  await chooseReason("Approved after review");
   fireEvent.click(screen.getByRole("button", { name: "Approve request" }));
 
   await waitFor(() =>
@@ -228,11 +232,11 @@ it("decides an approval from the audit-backed queue with a reason", async () => 
 it("changes a configuration value, schedules it and records the reason", async () => {
   render(<ConfigView />);
   fireEvent.click(await screen.findByText("service_fee_bps"));
-  fireEvent.click(screen.getByRole("button", { name: "Change value" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Change value" }));
   fireEvent.change(screen.getByRole("textbox", { name: "New value" }), { target: { value: "1500" } });
   fireEvent.change(screen.getByLabelText("Effective at"), { target: { value: "2026-12-01T10:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Add reason" }));
-  chooseReason("Fee adjustment");
+  await chooseReason("Fee adjustment");
   fireEvent.click(screen.getByRole("button", { name: "Save change" }));
 
   await waitFor(() =>
@@ -287,7 +291,7 @@ it("reverts and cancels scheduled configuration with a version id", async () => 
   render(<ConfigView />);
   fireEvent.click(await screen.findByText("service_fee_bps"));
   fireEvent.click(screen.getByRole("button", { name: "Revert" }));
-  chooseReason("Correction");
+  await chooseReason("Correction");
   fireEvent.click(screen.getByRole("button", { name: "Revert" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("config_revert", {
@@ -298,7 +302,7 @@ it("reverts and cancels scheduled configuration with a version id", async () => 
 
   fireEvent.click(await screen.findByText("points_per_dollar"));
   fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled" }));
-  chooseReason("Correction");
+  await chooseReason("Correction");
   fireEvent.click(screen.getByRole("button", { name: "Cancel change" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("config_cancel_scheduled", {
@@ -332,7 +336,7 @@ it("saves flag settings and supports emergency off", async () => {
   render(<FlagsView />);
   fireEvent.click(await screen.findByText("auction_enabled"));
   fireEvent.click(screen.getByRole("button", { name: "Save flag" }));
-  chooseReason("Incident response");
+  await chooseReason("Incident response");
   fireEvent.click(screen.getByRole("button", { name: "Confirm flag" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("flag_set", {
@@ -348,7 +352,7 @@ it("saves flag settings and supports emergency off", async () => {
 
   fireEvent.click(await screen.findByText("auction_enabled"));
   fireEvent.click(screen.getByRole("button", { name: "Emergency off" }));
-  chooseReason("Incident response");
+  await chooseReason("Incident response");
   fireEvent.click(screen.getByRole("button", { name: "Turn off now" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("flag_emergency_off", {
@@ -369,7 +373,7 @@ it("sets staff refund limits in cents from dollar inputs", async () => {
     target: { value: "1000" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Set refund limits" }));
-  chooseReason("Policy update");
+  await chooseReason("Policy update");
   fireEvent.click(screen.getByRole("button", { name: "Save limits" }));
 
   await waitFor(() =>
@@ -392,7 +396,7 @@ it("filters configuration history by key and reverts a version", async () => {
   );
   fireEvent.click(await screen.findByText("service_fee_bps"));
   fireEvent.click(screen.getByRole("button", { name: "Revert to previous" }));
-  chooseReason("Correction");
+  await chooseReason("Correction");
   fireEvent.click(screen.getByRole("button", { name: "Revert version" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("config_revert", {
