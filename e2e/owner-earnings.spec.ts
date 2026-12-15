@@ -86,6 +86,14 @@ test("empty tab", async ({ page, request }) => {
   await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
 });
 
+test("earnings uses activity tabs without a mode switch", async ({ page, request }) => {
+  const { id } = await seedUser(request, { email: "owner@example.com", onboarded: true });
+  await request.post(`${MOCK}/__mock/earnings`, { data: { userId: id, summary } });
+  await signInWithEmailCode(page, request, "owner@example.com", "/owner/earnings");
+  await expect(page.getByRole("heading", { name: "Earnings" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Account mode" })).toHaveCount(0);
+});
+
 test("paid payouts use a table on desktop and cards on phones", async ({ page, request }) => {
   const { id } = await seedUser(request, { email: "owner@example.com", onboarded: true });
   await request.post(`${MOCK}/__mock/earnings`, {

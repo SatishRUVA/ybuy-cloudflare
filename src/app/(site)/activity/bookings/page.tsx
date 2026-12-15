@@ -84,7 +84,7 @@ export default async function RenterActivityPage({
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
-      <DashHeader title="Your activity" intro="Bookings, saved listings and bids." />
+      <DashHeader title="Your activity" intro="Bookings, saved listings and bids." showMode={false} />
       <ActivityNav current="bookings" />
       {due > 0 ? (
         <Banner

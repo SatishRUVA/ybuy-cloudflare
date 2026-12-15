@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SwitchField } from "@/components/ui/switch";
 import { Banner } from "@/components/ui/banner";
+import { LocalTime } from "@/components/ui/local-time";
 import type { NotificationItem, Preference } from "@/lib/messaging/schema";
 import { queryKeys } from "@/lib/queries/keys";
 
@@ -35,15 +36,18 @@ export function NotificationCenter() {
   useEffect(() => void load(), [load]);
 
   async function markRead(ids?: number[]) {
-    const res = await fetch("/api/me/notifications", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(ids ? { ids } : {}),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/me/notifications", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(ids ? { ids } : {}),
+      });
+      if (!res.ok) throw new Error("mark read failed");
       void qc.invalidateQueries({ queryKey: queryKeys.viewer });
       const now = new Date().toISOString();
       setItems((cur) => cur?.map((i) => (!ids || ids.includes(i.id) ? { ...i, readAt: i.readAt ?? now } : i)) ?? cur);
+    } catch {
+      setError("We couldn't mark notifications as read. Try again.");
     }
   }
 
@@ -75,13 +79,12 @@ export function NotificationCenter() {
         {items && items.length === 0 && !error ? (
           <EmptyState icon={Bell} title="Nothing yet" description="Booking and handoff updates show up here." />
         ) : (
-          <ul className="flex flex-col gap-2" data-testid="notifications">
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card" data-testid="notifications">
             {items?.map((n) => (
-              <li key={n.id} className={n.readAt ? "rounded-lg border border-border bg-card p-4" : "rounded-lg border border-primary bg-card p-4"}>
-                <p className="text-title-md text-foreground">
-                  {n.readAt ? null : <span className="sr-only">Unread. </span>}
-                  {n.title}
-                </p>
+              <li key={n.id} className="flex items-start gap-3 p-4">
+                <span className={`mt-2 size-2.5 shrink-0 rounded-full ${n.readAt ? "" : "bg-primary"}`} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                <p className="text-title-md text-foreground">{n.readAt ? null : <span className="sr-only">Unread. </span>}{n.title}</p>
                 <p className="text-body-md text-muted-foreground">
                   {n.listingTitle ? `${n.listingTitle} · ` : ""}
                   {n.body}
@@ -110,6 +113,8 @@ export function NotificationCenter() {
                     </button>
                   ) : null}
                 </div>
+                </div>
+                <span className="shrink-0 text-body-sm text-muted-foreground"><LocalTime iso={n.createdAt} variant="date" /></span>
               </li>
             ))}
           </ul>

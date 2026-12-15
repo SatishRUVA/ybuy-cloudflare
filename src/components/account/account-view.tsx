@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -31,9 +32,7 @@ const h2 = "text-title-lg text-foreground";
 
 function ProfileSection({ returnTo }: { returnTo: string }) {
   const profile = useMyProfile();
-  const auth = useAuthUser();
   const hydrated = useHydrated();
-  const config = useAppConfig();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [v, setV] = useState({ firstName: "", lastName: "", city: "", postalCode: "" });
@@ -68,10 +67,7 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
   return (
     <section aria-labelledby="profile-h" className={card}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="profile-h" className={h2}>Profile</h2>
-        {p?.id ? <PointsBalance userId={p.id} /> : null}
-      </div>
+      <h2 id="profile-h" className={h2}>Profile</h2>
       <form onSubmit={(e) => void save(e)} className="grid max-w-xl gap-3 sm:grid-cols-2">
         {msg ? <Banner tone={msg.tone} title={msg.text} className="sm:col-span-2" /> : null}
         <FormField label="First name" required>
@@ -90,8 +86,34 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>
+    </section>
+  );
+}
+
+function RewardsSection() {
+  const profile = useMyProfile();
+  const hydrated = useHydrated();
+  return (
+    <section aria-labelledby="rewards-h" className={card}>
+      <h2 id="rewards-h" className={h2}>Rewards</h2>
+      {hydrated && profile.data?.id ? <PointsBalance userId={profile.data.id} /> : (
+        <p role="status">{hydrated && profile.isError ? "Could not load rewards. Reload to try again." : "Loading rewards..."}</p>
+      )}
+    </section>
+  );
+}
+
+function VerificationSection({ returnTo }: { returnTo: string }) {
+  const profile = useMyProfile();
+  const auth = useAuthUser();
+  const config = useAppConfig();
+  const hydrated = useHydrated();
+  const router = useRouter();
+  return (
+    <section aria-labelledby="verification-h" className={card}>
+      <h2 id="verification-h" className={h2}>Verification</h2>
       {hydrated && config.data && auth.data ? (
-        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} verifiedPhone={p?.phone} onDone={returnTo ? () => router.push(returnTo) : undefined} />
+        <PhoneVerification rewards={config.data.rewards} verified={auth.data.phoneConfirmed} verifiedPhone={profile.data?.phone} onDone={returnTo ? () => router.push(returnTo) : undefined} />
       ) : <p role="status">{hydrated && (config.isError || auth.isError) ? "Could not load phone verification. Reload to try again." : "Loading phone verification..."}</p>}
     </section>
   );
@@ -99,7 +121,7 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
 
 function ReceiptsSection({ receipts, returnTo }: { receipts: PaidReceiptPage; returnTo: string }) {
   const pageHref = (page: number) => {
-    const query = new URLSearchParams({ receiptsPage: String(page) });
+    const query = new URLSearchParams({ section: "receipts", receiptsPage: String(page) });
     if (returnTo) query.set("next", returnTo);
     return `/account?${query.toString()}`;
   };
@@ -322,45 +344,66 @@ export function AccountView({
   returnTo = "",
   receipts,
   payoutAccount,
+  section,
 }: {
   email: string | null;
   providers: string[];
   returnTo?: string;
   receipts: PaidReceiptPage;
   payoutAccount: PayoutAccount | null;
+  section?: string;
 }) {
-  return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <ProfileSection returnTo={returnTo} />
+  const sections = [
+    { id: "profile", label: "Profile", content: <ProfileSection returnTo={returnTo} /> },
+    { id: "verification", label: "Verification", content: <VerificationSection returnTo={returnTo} /> },
+    { id: "payouts", label: "Payouts", content: <PayoutsSection hasPayoutAccount={payoutAccount !== null} /> },
+    { id: "receipts", label: "Receipts", content: <ReceiptsSection receipts={receipts} returnTo={returnTo} /> },
+    ...(payoutAccount ? [{ id: "taxes", label: "Tax forms", content: <TaxFormsSection payoutAccount={payoutAccount} /> }] : []),
+    { id: "rewards", label: "Rewards", content: <RewardsSection /> },
+    { id: "notifications", label: "Notifications", content: (
       <section aria-labelledby="notif-h" className={card}>
-        <h2 id="notif-h" className={h2}>
-          Notifications
-        </h2>
+        <h2 id="notif-h" className={h2}>Notifications</h2>
         <p className="text-body-md text-muted-foreground">Important alerts are always on. Choose the rest on the notifications page.</p>
-        <Button asChild variant="secondary" className="self-start">
-          <Link href="/notifications#pref-title">Notification preferences</Link>
-        </Button>
+        <Button asChild variant="secondary" className="self-start"><Link href="/notifications#pref-title">Notification preferences</Link></Button>
       </section>
-      <section aria-labelledby="signin-h" className={card}>
-        <h2 id="signin-h" className={h2}>
-          Sign-in methods
-        </h2>
-        <ul className="flex flex-col gap-1 text-body-md text-foreground">
-          {providers.map((p) => (
-            <li key={p}>
-              {PROVIDER_LABEL[p] ?? p}
-              {p === "email" && email ? ` · ${email}` : ""}
-            </li>
-          ))}
-        </ul>
-        <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
-      </section>
-      <RecentPlacesSection />
-      <BlockedPeople />
-      <ReceiptsSection receipts={receipts} returnTo={returnTo} />
-      {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
-      <PayoutsSection hasPayoutAccount={payoutAccount !== null} />
-      <DeleteSection />
+    ) },
+    { id: "security", label: "Security", content: (
+      <div className="flex flex-col gap-6">
+        <section aria-labelledby="signin-h" className={card}>
+          <h2 id="signin-h" className={h2}>Sign-in methods</h2>
+          <ul className="flex flex-col gap-1 text-body-md text-foreground">
+            {providers.map((p) => <li key={p}>{PROVIDER_LABEL[p] ?? p}{p === "email" && email ? ` · ${email}` : ""}</li>)}
+          </ul>
+          <p className="text-body-md text-muted-foreground">You can sign in with Google or an email code. There are no passwords.</p>
+        </section>
+        <RecentPlacesSection />
+        <DeleteSection />
+      </div>
+    ) },
+    { id: "blocked", label: "Blocked people", content: <BlockedPeople /> },
+  ];
+  const selected = sections.find((item) => item.id === section);
+  const active = selected ?? sections[0];
+  const href = (id?: string) => {
+    const query = new URLSearchParams();
+    if (id) query.set("section", id);
+    if (returnTo) query.set("next", returnTo);
+    const suffix = query.toString();
+    return `/account${suffix ? `?${suffix}` : ""}`;
+  };
+  return (
+    <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-start">
+      <nav aria-label="Account sections" className={`${selected ? "hidden md:block" : ""} rounded-lg border border-border bg-card p-1 md:w-64 md:shrink-0`}>
+        {sections.map((item) => (
+          <Link key={item.id} href={href(item.id)} aria-current={active?.id === item.id ? "page" : undefined} className="flex min-h-11 items-center justify-between gap-3 rounded-md px-3 text-label-lg hover:bg-surface-low aria-[current=page]:bg-selected">
+            {item.label}<ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+        ))}
+      </nav>
+      <div className={`${selected ? "" : "hidden md:block"} min-w-0 flex-1`}>
+        <Link href={href()} className="mb-3 inline-flex min-h-11 items-center text-label-lg text-primary md:hidden">‹ Account</Link>
+        {active?.content}
+      </div>
     </div>
   );
 }

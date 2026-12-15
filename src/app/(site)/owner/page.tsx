@@ -70,7 +70,7 @@ export default async function OwnerDashboardPage({
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
-      <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." />
+      <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." showMode={false} />
       <ActivityNav current="listings" />
       {heldCents > 0 ? (
         <Banner

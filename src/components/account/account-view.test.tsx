@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 it("keeps profile edits separate from verified phone updates and resumes callbacks after verification", async () => {
-  render(
+  const { rerender } = render(
     <AccountView
       email="a@example.com"
       providers={[]}
@@ -68,6 +68,7 @@ it("keeps profile edits separate from verified phone updates and resumes callbac
   fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
   await waitFor(() => expect(mocks.update).toHaveBeenCalledOnce());
   expect(mocks.update.mock.calls[0]?.[0]).not.toHaveProperty("phone");
+  rerender(<AccountView email="a@example.com" providers={[]} returnTo="/?help=callback" receipts={receipts} payoutAccount={payoutAccount} section="verification" />);
   fireEvent.click(screen.getByRole("button", { name: "Verify phone" }));
   expect(mocks.push).toHaveBeenCalledWith("/?help=callback");
 });
@@ -82,10 +83,11 @@ it("shows paid receipt links and Stripe tax-form information when a payout accou
     })),
     total: 21,
   };
-  render(<AccountView email={null} providers={[]} receipts={manyReceipts} payoutAccount={payoutAccount} />);
+  const { rerender } = render(<AccountView email={null} providers={[]} receipts={manyReceipts} payoutAccount={payoutAccount} section="receipts" />);
 
   expect(screen.getByRole("link", { name: "Receipt for Folding table 1, paid Mar 1, 2027" })).toHaveAttribute("href", `/bookings/${manyReceipts.items[0]?.id}/receipt`);
-  expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/account?receiptsPage=2");
+  expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/account?section=receipts&receiptsPage=2");
+  rerender(<AccountView email={null} providers={[]} receipts={manyReceipts} payoutAccount={payoutAccount} section="taxes" />);
   expect(screen.getByRole("heading", { name: "Tax forms" })).toBeVisible();
   expect(screen.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
@@ -98,4 +100,13 @@ it("does not show tax forms when there is no payout account", () => {
 
   expect(screen.queryByRole("heading", { name: "Tax forms" })).not.toBeInTheDocument();
   expect(screen.queryByText("Tax forms for your earnings are issued by Stripe.")).not.toBeInTheDocument();
+});
+
+it("links each available section and selects only the requested pane", () => {
+  const { rerender } = render(<AccountView email={null} providers={[]} receipts={receipts} payoutAccount={null} />);
+  expect(screen.getByRole("link", { name: "Receipts" })).toHaveAttribute("href", "/account?section=receipts");
+  expect(screen.queryByRole("link", { name: "Tax forms" })).not.toBeInTheDocument();
+  rerender(<AccountView email={null} providers={[]} receipts={receipts} payoutAccount={null} section="blocked" />);
+  expect(screen.getByRole("link", { name: "‹ Account" })).toHaveAttribute("href", "/account");
+  expect(screen.queryByRole("heading", { name: "Profile" })).not.toBeInTheDocument();
 });

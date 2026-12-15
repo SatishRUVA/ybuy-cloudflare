@@ -30,7 +30,7 @@ export default function SafetyPage() {
             </Link>
           ) : null}
           {section.id === "report-block" ? (
-            <Link href="/account#blocked" className="inline-flex min-h-11 items-center self-start text-primary hover:underline">
+            <Link href="/account?section=blocked" className="inline-flex min-h-11 items-center self-start text-primary hover:underline">
               Blocked people
             </Link>
           ) : null}

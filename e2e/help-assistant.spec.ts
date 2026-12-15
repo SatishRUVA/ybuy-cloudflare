@@ -18,3 +18,10 @@ test("help dialog is keyboard accessible and passes axe", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("help page opens the assistant from its header", async ({ page }) => {
+  await gotoHydrated(page, "/help");
+  await expect(page.getByRole("link", { name: /Safety center/ })).toBeVisible();
+  await page.getByRole("button", { name: "Ask a question" }).click();
+  await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
+});

@@ -58,7 +58,7 @@ export function MessagesWorkspace({ threads, selected, mobileSelected, userId }:
             <h2 className="text-title-lg">Chats</h2>
             <div className="flex min-h-11 items-center gap-2 rounded-lg border border-input px-3">
               <Search aria-hidden="true" className="size-5 text-muted-foreground" />
-              <input aria-label="Search messages" type="search" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 bg-transparent text-body-md outline-none" />
+              <input aria-label="Search messages" placeholder="Search messages" type="search" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 bg-transparent text-body-md outline-none" />
             </div>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -73,7 +73,7 @@ export function MessagesWorkspace({ threads, selected, mobileSelected, userId }:
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex justify-between gap-2 text-label-lg"><span className="truncate">{item.otherName ?? item.otherRole}</span><span className="shrink-0 text-body-sm text-muted-foreground">{item.lastAt ? new Date(item.lastAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""}</span></span>
                     <span className="truncate text-body-md text-muted-foreground">{item.lastMine ? "You: " : ""}{item.lastBody}</span>
-                    <span className="flex items-center gap-2 text-body-sm text-muted-foreground"><span className="relative size-8 shrink-0 overflow-hidden rounded"><ImageWithFallback src={item.listingPhotoPath} alt="" fill sizes="32px" className="object-cover" /></span><span className="truncate">{item.listingTitle}</span></span>
+                    <span className="flex items-center gap-2 text-body-sm text-muted-foreground"><span className="relative size-5 shrink-0 overflow-hidden rounded"><ImageWithFallback src={item.listingPhotoPath} alt="" fill sizes="20px" className="object-cover" /></span><span className="truncate">{item.listingTitle}</span></span>
                   </span>
                   {item.unread > 0 ? <CountBadge count={item.unread} /> : null}
                 </Link>
@@ -86,7 +86,7 @@ export function MessagesWorkspace({ threads, selected, mobileSelected, userId }:
           {selected && (mobileSelected || desktop) ? <>
             <Link href="/messages" className="flex min-h-11 items-center gap-1 px-3 text-label-lg text-primary md:hidden"><ChevronLeft aria-hidden="true" className="size-5" />Chats</Link>
             <MessageThread key={selected} bookingId={selected} userId={userId} online={selectedStatus?.online ?? false} typing={selectedStatus?.typing ?? false} onTyping={presence.setTyping} onBlocked={(id) => setBlockedThreads((current) => [...current, id])} onThreadLoaded={onThreadLoaded} />
-          </> : <div className="m-auto flex flex-col items-center gap-3 p-8 text-muted-foreground"><MessageCircle aria-hidden="true" className="size-8" /><p>Choose a conversation.</p></div>}
+          </> : <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-8 text-center text-muted-foreground"><MessageCircle aria-hidden="true" className="size-10" /><p className="text-title-md text-foreground">Pick a chat</p><p>Messages with owners and renters show here. Each chat is tied to a booking.</p></div>}
         </div>
       </div>
     </div>

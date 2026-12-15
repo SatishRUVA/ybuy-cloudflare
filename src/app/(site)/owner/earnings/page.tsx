@@ -147,7 +147,7 @@ export default async function OwnerEarningsPage({
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <DashHeader title="Earnings" intro="What you've earned, what's on the way and what's been paid out." />
+        <DashHeader title="Earnings" intro="What you've earned, what's on the way and what's been paid out." showMode={false} />
         {summary.payoutsEnabled ? <StripeDashboardButton /> : null}
       </div>
       <ActivityNav current="earnings" />

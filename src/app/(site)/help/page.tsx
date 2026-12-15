@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm } from "@/components/help/contact-form";
 import { DisputeFlow } from "@/components/help/dispute-flow";
+import { HelpHeader } from "@/components/help/help-header";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { FAQ } from "@/lib/help/faq";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -24,14 +26,28 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     : { data: null };
   const bookingCode = typeof booking?.public_code === "string" ? booking.public_code : null;
   return (
-    <PageContainer className="flex flex-col gap-10 py-8">
-      <header>
-        <h1 className="text-headline-lg text-foreground">Help center</h1>
-        <p className="text-body-lg text-muted-foreground">Quick answers, and a way to reach us.</p>
-        <Link href="/safety" className="inline-flex min-h-11 items-center text-primary hover:underline">
-          Safety on YBuy
-        </Link>
-      </header>
+    <PageContainer className="flex flex-col gap-6 py-8">
+      <HelpHeader />
+      <Link href="/safety" className="flex min-h-16 items-center gap-4 rounded-lg border border-border bg-card p-4 text-foreground hover:bg-surface-low">
+        <ShieldCheck aria-hidden="true" className="size-6 text-primary" />
+        <span className="flex-1"><span className="block text-title-md">Safety center</span><span className="text-body-sm text-muted-foreground">Meeting safely, protection, reporting and blocking</span></span>
+        <ChevronRight aria-hidden="true" className="size-5" />
+      </Link>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section id="dispute" aria-labelledby="dispute-h" className="scroll-mt-24 rounded-lg border border-border bg-card p-4">
+          <h2 id="dispute-h" className="mb-3 text-title-lg text-foreground">Booking problems and disputes</h2>
+          <DisputeFlow bookingId={bookingId} bookingCode={bookingCode} signedIn={Boolean(user)} />
+        </section>
+        <section id="contact" aria-labelledby="contact-h" className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border bg-card p-4">
+          <h2 id="contact-h" className="text-title-lg text-foreground">{bookingId ? "Report a problem" : "New request"}</h2>
+          {typeof supportEmail === "string" && supportEmail ? (
+            <p className="text-body-md text-muted-foreground">
+              Email us at <a href={`mailto:${supportEmail}`} className="text-primary hover:underline">{supportEmail}</a> or use the form.
+            </p>
+          ) : null}
+          <ContactForm bookingId={user ? bookingId : undefined} signedOut={!user} />
+        </section>
+      </div>
       <nav aria-label="Help topics" className="flex flex-wrap gap-2">
         {FAQ.map((s) => (
           <Link key={s.id} href={`#${s.id}`} className="inline-flex min-h-11 min-w-11 items-center rounded-full border border-border px-3 py-2 text-label-lg hover:border-primary">
@@ -60,27 +76,6 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           </div>
         </section>
       ))}
-      <section id="dispute" aria-labelledby="dispute-h" className="flex scroll-mt-24 flex-col gap-4">
-        <h2 id="dispute-h" className="text-title-lg text-foreground">
-          Booking problems and disputes
-        </h2>
-        <DisputeFlow bookingId={bookingId} bookingCode={bookingCode} signedIn={Boolean(user)} />
-      </section>
-      <section id="contact" aria-labelledby="contact-h" className="flex scroll-mt-24 flex-col gap-3">
-        <h2 id="contact-h" className="text-title-lg text-foreground">
-          {bookingId ? "Report a problem" : "Contact us"}
-        </h2>
-        {typeof supportEmail === "string" && supportEmail ? (
-          <p className="text-body-md text-muted-foreground">
-            Email us at{" "}
-            <a href={`mailto:${supportEmail}`} className="text-primary hover:underline">
-              {supportEmail}
-            </a>{" "}
-            or use the form.
-          </p>
-        ) : null}
-        <ContactForm bookingId={user ? bookingId : undefined} signedOut={!user} />
-      </section>
     </PageContainer>
   );
 }

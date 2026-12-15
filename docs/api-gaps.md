@@ -46,6 +46,8 @@ approvals and Stripe calls stay server-side.
 | owner-listing-metrics | Owner listing cards | Daily price, per-listing upcoming booking count, views and lifetime earnings in the owner listing response | Waiting for B1; the owner dashboard response does not provide these values. |
 | owner-listing-calendar | Owner listing detail | A listing-scoped calendar distinguishing booked, requested and owner-blocked dates with booking details | Waiting for B1; blocked dates are shown and edited in the existing wizard. Listing-specific bookings and booked/request calendar states are hidden. |
 | earnings-history | Earnings | Complete monthly earnings and per-item aggregates across all pages | Waiting for B1; paginated earnings rows cannot safely represent complete chart or item totals. |
+| help-request-list | Help | Typed customer support request details, status and links | Waiting for B1; the existing help response exposes an untyped ticket collection and only a count is shown. |
+| message-presence-history | Messages | Last-active times and typical reply times for conversation participants | Waiting for B1; only live presence is shown. |
 
 ## Content gaps (not API)
 

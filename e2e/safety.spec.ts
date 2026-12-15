@@ -54,7 +54,7 @@ test("report and block a person, hide their listing, and keep message history wi
   ).toBeVisible();
   await expect(page.getByText("You can't contact this person.")).toBeVisible();
   await expect(page.getByLabel("Message the owner")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Unblock this person" })).toHaveAttribute("href", "/account#blocked");
+  await expect(page.getByRole("link", { name: "Unblock this person" })).toHaveAttribute("href", "/account?section=blocked");
 });
 
 test("a blocked pair cannot send messages, book, or reply to a request", async ({ page, request }) => {
@@ -98,14 +98,14 @@ test("safety guidance and navigation work at phone and desktop widths", async ({
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/help");
-    await page.getByRole("link", { name: "Safety on YBuy" }).click();
+    await page.getByRole("link", { name: /Safety center/ }).click();
     await expect(page).toHaveURL(/\/safety$/);
     for (const title of [
       "Before you meet", "At pickup", "If something goes wrong",
       "How protection works", "Report or block someone",
     ]) await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText(/call 911 first/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Blocked people" })).toHaveAttribute("href", "/account#blocked");
+    await expect(page.getByRole("link", { name: "Blocked people" })).toHaveAttribute("href", "/account?section=blocked");
     await expect(page.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/help#contact");
     await expect(page.getByRole("link", { name: "Safety", exact: true })).toHaveAttribute("href", "/safety");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
