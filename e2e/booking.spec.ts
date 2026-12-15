@@ -29,7 +29,7 @@ const cta = (page: Page) => page.getByRole("button", { name: "Continue to paymen
 async function signInTo(page: Page, request: APIRequestContext, path: string, email: string) {
   await seedUser(request, { email, onboarded: true });
   await signInWithEmailCode(page, request, email, path);
-  await expect(page.getByRole("heading", { level: 1, name: "Review your booking" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm and pay" })).toBeVisible();
 }
 
 async function mockBookings(request: APIRequestContext) {
@@ -270,7 +270,7 @@ test("cancel: return to the same session, or change the booking while the hold l
 
   await page.getByRole("link", { name: "Back" }).click();
   await page.getByRole("button", { name: "Change booking" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Review your booking" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm and pay" })).toBeVisible();
   const [booking] = await mockBookings(request);
   expect(booking!.status).toBe("cancelled");
   expect((await stripeState(request)).sessions[0]!.status).toBe("expired");

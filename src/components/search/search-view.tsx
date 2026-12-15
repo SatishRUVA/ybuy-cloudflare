@@ -216,7 +216,7 @@ export function SearchView() {
             type="search"
             name="q"
             aria-label="Search items"
-            placeholder="What do you need? e.g. ladder"
+            placeholder="Ladder, tent, camera…"
             value={queryText}
             onChange={(e) => {
               setQueryText(e.target.value);
@@ -247,17 +247,17 @@ export function SearchView() {
           onChange={(from, to) => setFilter({ from: from || undefined, to: to || undefined })}
           trigger={<button type="button" data-testid="date-range-value" className={chip}>{filters.from && filters.to ? `${filters.from} – ${filters.to}` : "Dates"}</button>} />
         <label className={select}>Max price{" "}
-          <select aria-label="Max price" value={filters.max ?? ""} disabled={!options.data} onChange={(e) => setFilter({ max: e.target.value ? Number(e.target.value) : undefined })}>
+          <select className="max-w-full field-sizing-content" aria-label="Max price" value={filters.max ?? ""} disabled={!options.data} onChange={(e) => setFilter({ max: e.target.value ? Number(e.target.value) : undefined })}>
             <option value="">Any</option>{prices.map((p) => <option key={p} value={p}>${p}/day</option>)}
           </select>
         </label>
         <label className={select}>Distance{" "}
-          <select aria-label="Distance" value={String(filters.dist ?? options.data?.defaultRadiusMiles ?? "")} disabled={!options.data} onChange={(e) => setFilter({ dist: Number(e.target.value) })}>
+          <select className="max-w-full field-sizing-content" aria-label="Distance" value={String(filters.dist ?? options.data?.defaultRadiusMiles ?? "")} disabled={!options.data} onChange={(e) => setFilter({ dist: Number(e.target.value) })}>
             {options.data && distanceOptions(options.data.maxRadiusMiles).concat(filters.dist && !distanceOptions(options.data.maxRadiusMiles).some((o) => Number(o.value) === filters.dist) ? [{ value: String(filters.dist), label: `${filters.dist} miles` }] : []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
         <label className={select}>Sort{" "}
-          <select aria-label="Sort" value={filters.sort ?? "relevance"} onChange={(e) => setFilter({ sort: e.target.value as SearchSort })}>
+          <select className="max-w-full field-sizing-content" aria-label="Sort" value={filters.sort ?? "relevance"} onChange={(e) => setFilter({ sort: e.target.value as SearchSort })}>
             {SEARCH_SORT_OPTIONS.map((s) => <option key={s} value={s}>{s === "relevance" ? "Recommended" : s === "distance" ? "Nearest" : s === "price_asc" ? "Lowest price" : "Top rated"}</option>)}
             {filters.sort && !SEARCH_SORT_OPTIONS.includes(filters.sort) ? <option value={filters.sort}>{filters.sort.replace("_", " ")}</option> : null}
           </select>

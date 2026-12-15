@@ -37,6 +37,10 @@ approvals and Stripe calls stay server-side.
 | Id | Needed by | Endpoint (proposed) | Status |
 |---|---|---|---|
 | search-booking-mode | Explore instant-book filter and listing cards | Search results and filters need the listing's booking mode and an instant-only filter | Waiting for B1; hidden until supported. |
+| listing-booking-mode | Listing booking-mode pill and request-to-book copy | Listing detail and booking flow need the booking mode | Waiting for B1; hidden until supported. |
+| listing-owner-contact | Listing owner card | Pre-booking messaging and owner verification state in listing detail | Waiting for B1; messaging currently requires a paid booking, and listing detail does not expose verified email. |
+| listing-distance | Listing detail | Distance from the viewer's selected location | Waiting for B1; the detail response has only the approximate listing location. |
+| review-hold-and-payment | Booking review | A hold before payment and saved-card/points selection at review | The current hold is created on submission and payment is handled by Stripe Checkout; points redemption is not implemented. |
 
 ## Content gaps (not API)
 

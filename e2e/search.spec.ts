@@ -36,7 +36,7 @@ test("uses the detected place unless the URL specifies a location", async ({ pag
 
 test("shows results with the card details and a total", async ({ page }) => {
   await gotoHydrated(page, "/search");
-  await expect(cards(page)).toHaveCount(6);
+  await expect(cards(page)).toHaveCount(12);
   await expect(status(page)).toContainText("Omaha · 13 things nearby");
   await expect(page.getByRole("link", { name: "Saved (0)" })).toHaveAttribute("href", "/wishlist");
   await expect(
@@ -128,8 +128,8 @@ test("sorting and pagination update the URL", async ({ page }) => {
 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.getByText("Page 2 of 3")).toBeVisible();
-  await expect(cards(page)).toHaveCount(6);
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
 });
 
 test("text search", async ({ page }) => {

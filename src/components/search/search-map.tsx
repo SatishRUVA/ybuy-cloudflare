@@ -168,9 +168,54 @@ export default function SearchMap({
       button.addEventListener("click", () => setSelected({
         id: result.id, title: result.title, price: formatDailyRate(result.dailyRateCents), area: result.area ?? "",
       }));
-      return [new Marker({ element: button }).setLngLat([result.lng, result.lat]).addTo(map)];
+      const marker = new Marker({ element: button }).setLngLat([result.lng, result.lat]).addTo(map);
+      return [{ marker, button, lat: result.lat, lng: result.lng }];
     });
-    return () => markers.forEach((marker) => marker.remove());
+    const separate = () => {
+      const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+      for (const { marker, button, lat, lng } of markers) {
+        const point = map.project([lng, lat]);
+        const width = button.offsetWidth;
+        const height = button.offsetHeight;
+        const bounds = map.getContainer().getBoundingClientRect();
+        const fits = (box: { left: number; right: number; top: number; bottom: number }) =>
+          !placed.some((other) =>
+            box.left < other.right + 4 && box.right + 4 > other.left &&
+            box.top < other.bottom + 4 && box.bottom + 4 > other.top,
+          );
+        let box = { left: point.x - width / 2, right: point.x + width / 2, top: point.y - height / 2, bottom: point.y + height / 2 };
+        if (!fits(box)) {
+          let found = false;
+          for (let ring = 1; ring <= markers.length && !found; ring++) {
+            for (let dy = -ring; dy <= ring && !found; dy++) {
+              for (let dx = -ring; dx <= ring && !found; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+                const x = point.x + dx * (width + 4);
+                const y = point.y + dy * (height + 4);
+                const candidate = { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+                if (candidate.left >= 0 && candidate.top >= 0 && candidate.right <= bounds.width && candidate.bottom <= bounds.height && fits(candidate)) {
+                  box = candidate;
+                  found = true;
+                }
+              }
+            }
+          }
+          if (!found) {
+            box = { ...box, top: Math.max(...placed.map((other) => other.bottom)) + 4, bottom: Math.max(...placed.map((other) => other.bottom)) + 4 + height };
+          }
+        }
+        marker.setOffset([(box.left + box.right) / 2 - point.x, (box.top + box.bottom) / 2 - point.y]);
+        placed.push(box);
+      }
+    };
+    map.on("move", separate);
+    map.on("resize", separate);
+    separate();
+    return () => {
+      map.off("move", separate);
+      map.off("resize", separate);
+      markers.forEach(({ marker }) => marker.remove());
+    };
   }, [results]);
 
   if (failed) {

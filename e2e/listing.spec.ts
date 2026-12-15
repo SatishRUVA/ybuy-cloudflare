@@ -19,8 +19,8 @@ async function pickDates(page: Page, start: string, end: string) {
 const total = (page: Page) => page.getByTestId("quote-total");
 const book = (page: Page) => page.getByRole("button", { name: /Add dates|Book for/ });
 const bookLink = (page: Page) => page.getByRole("link", { name: /^Book for / });
-/** Quote lines live behind a disclosure; the headline total stays visible. */
-const openQuote = (page: Page) => page.getByTestId("quote-details").locator("summary").click();
+/** Quote lines stay visible once dates have been priced. */
+const openQuote = (page: Page) => expect(page.getByTestId("quote-details")).toBeVisible();
 
 test("booking card prices from POST /api/quote and updates on every change", async ({ page }) => {
   await gotoHydrated(page, `/listings/${DRILL}`);
@@ -144,7 +144,7 @@ test("SEO: title, description, Open Graph and Product structured data", async ({
 
 test("tabs, owner card and mobile sticky bar", async ({ page }) => {
   await gotoHydrated(page, `/listings/${WASHER}`);
-  await expect(page.getByRole("heading", { name: "Listed by Maya L." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lent by Maya L." })).toBeVisible();
   await page.getByRole("tab", { name: "Availability" }).click();
   await expect(page.getByText(/Mar 10\s–\s12, 2027/)).toBeVisible();
   await page.getByRole("tab", { name: "Similar" }).click();

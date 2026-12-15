@@ -101,18 +101,17 @@ function signedAmount(line: Quote["lines"][number]): string {
   return line.isFromPrice ? `from ${formatCents(line.amountCents)}` : formatCents(line.amountCents);
 }
 
-/** Collapsed by default: the total is the headline, line items are one tap away. */
 function QuoteDetails({ quote }: { quote: Quote }) {
   return (
-    <details className="border-t border-border pt-2" data-testid="quote-details">
-      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3">
+    <div className="border-t border-border pt-2" data-testid="quote-details">
+      <div className="flex items-baseline justify-between gap-3">
         <span className="text-title-md text-foreground" data-testid="rental-span">
           Total for {daysLabel(quote.days)}
         </span>
         <span className="text-price-lg text-foreground tabular-nums" data-testid="quote-total">
           {formatCents(quote.total.amountCents)}
         </span>
-      </summary>
+      </div>
       <dl className="mt-2 flex flex-col gap-1">
         {quote.lines.map((line) => (
           <div key={line.kind} className="flex items-baseline justify-between gap-3">
@@ -128,7 +127,7 @@ function QuoteDetails({ quote }: { quote: Quote }) {
           </div>
         ))}
       </dl>
-    </details>
+    </div>
   );
 }
 
@@ -254,13 +253,13 @@ export function BookingCard(props: BookingCardProps) {
       className="grid min-h-12 w-full grid-cols-2 overflow-hidden rounded-md border border-border text-left hover:bg-surface-low"
     >
       <span className="flex flex-col gap-0.5 px-3 py-1.5">
-        <span className="text-label-sm text-muted-foreground">Pickup</span>
+        <span className="text-label-sm text-muted-foreground">From</span>
         <span className="text-title-md text-foreground tabular-nums" data-testid="date-range-value">
           {dateLabel(startDate)}
         </span>
       </span>
       <span className="flex flex-col gap-0.5 border-l border-border px-3 py-1.5">
-        <span className="text-label-sm text-muted-foreground">Return</span>
+        <span className="text-label-sm text-muted-foreground">Until</span>
         <span className="text-title-md text-foreground tabular-nums">{dateLabel(endDate)}</span>
       </span>
     </button>

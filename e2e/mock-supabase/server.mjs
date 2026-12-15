@@ -730,7 +730,7 @@ function portalRpc(req, name, a) {
 
 // ---- search fixtures: 14 published listings around Omaha ----
 const CENTER = { lat: 41.2565, lng: -95.9345 };
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 12;
 const RECENT_PLACES_MAX = 3;
 const CATEGORIES = [
   { slug: "tools", name: "Tools" },
