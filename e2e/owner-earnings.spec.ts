@@ -85,3 +85,18 @@ test("empty tab", async ({ page, request }) => {
   await expect(page.getByText("Nothing paid out")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
 });
+
+test("paid payouts use a table on desktop and cards on phones", async ({ page, request }) => {
+  const { id } = await seedUser(request, { email: "owner@example.com", onboarded: true });
+  await request.post(`${MOCK}/__mock/earnings`, {
+    data: { userId: id, summary, pages: { paid: { rows: [row(1, { status: "transferred", transferredAt: "2099-03-15T10:00:00Z" })] } } },
+  });
+  await signInWithEmailCode(page, request, "owner@example.com", "/owner/earnings?tab=paid");
+  const table = page.getByRole("table");
+  await expect(table).toBeVisible();
+  await expect(table).toContainText("Cordless drill 1");
+  await expect(table).toContainText("$50.00");
+  await page.setViewportSize({ width: 375, height: 900 });
+  await expect(table).toBeHidden();
+  await expect(page.getByTestId("earnings-row").filter({ visible: true })).toContainText("Cordless drill 1");
+});

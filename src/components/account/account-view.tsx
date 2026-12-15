@@ -20,7 +20,7 @@ import { useMyProfile } from "@/lib/queries/use-profile";
 import { useAuthUser } from "@/lib/queries/use-profile";
 import { useAppConfig } from "@/lib/queries/use-app-config";
 import { PhoneVerification } from "@/components/onboarding/phone-verification";
-import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import { TaxFormsSection } from "@/components/owner/tax-forms-section";
 import type { PayoutAccount } from "@/lib/payments/connect";
 import type { PaidReceiptPage } from "@/lib/receipt/schema";
 import { PointsBalance } from "./points-balance";
@@ -153,27 +153,6 @@ function ReceiptsSection({ receipts, returnTo }: { receipts: PaidReceiptPage; re
           ) : null}
         </>
       )}
-    </section>
-  );
-}
-
-function TaxFormsSection({ payoutAccount }: { payoutAccount: PayoutAccount }) {
-  return (
-    <section aria-labelledby="tax-forms-h" className={card}>
-      <h2 id="tax-forms-h" className={h2}>Tax forms</h2>
-      <p className="text-body-md text-muted-foreground">Tax forms for your earnings are issued by Stripe.</p>
-      {payoutAccount.requirementsDue.length > 0 ? (
-        <Banner
-          tone="warning"
-          title="Stripe needs more information"
-          description={
-            <Link href="/owner/become" className="inline-flex min-h-11 items-center text-primary hover:underline">
-              Continue payout setup
-            </Link>
-          }
-        />
-      ) : null}
-      <StripeDashboardButton />
     </section>
   );
 }

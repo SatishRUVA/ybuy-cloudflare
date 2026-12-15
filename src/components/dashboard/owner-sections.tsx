@@ -98,7 +98,7 @@ export function OwnerListingRow({ l }: { l: OwnerListing }) {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-title-md text-foreground">
             {l.status !== "draft" && l.status !== "archived" ? (
-              <Link href={`/owner/listings/${l.id}/live`} className="hover:underline">{l.title || "Untitled listing"}</Link>
+              <Link href={`/owner/listings/${l.id}`} className="hover:underline">{l.title || "Untitled listing"}</Link>
             ) : l.title || "Untitled listing"}
           </h3>
           <StatusPill tone={status.tone} icon={status.icon}>

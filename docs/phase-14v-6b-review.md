@@ -1,0 +1,8 @@
+# Phase 14v-6b review
+
+- Partial: owner booking has progress, existing handoff actions, dates and actions; listing management has a blocked-date calendar, settings, bidding and existing controls; earnings reuses tax forms.
+- Missing server data is recorded in [API gaps](./api-gaps.md): owner booking earnings, listing views/booked/request dates and listing-scoped bookings, complete monthly and item aggregates. No sample amounts are substituted.
+- Captures: `.logs/parity/v6b/`, prototype and app at 375 and 1280. Prototype detail selection uses its UI before the requested hashes. Fixtures differ; the captured owner handoff has no legs, so it does not demonstrate PIN entry.
+- Differences: booking lacks the earnings column and timeline connectors; handoff controls differ. Listing calendar is read-only here, lacks month navigation and booked/request legend; pause/remove controls are grouped below settings; bookings link to the dashboard. Earnings keeps its status tabs; paid payouts use a table on desktop and cards on phones. Chart and item totals are hidden. Tax card only appears for a payout account.
+- Tests: `handoff.spec.ts` 8 passed; `owner-dashboard.spec.ts` 7 passed and new case passed after fixing its ambiguous locator; `owner-earnings.spec.ts` 2 passed and new responsive table case passed; `receipt.spec.ts` 2 passed. Build, types and lint passed. `lint:classes` failed with the same 82 existing findings as V6. Full unit suite skipped as requested.
+- UI checklist: touch targets and reduced motion not comprehensively verified; no new dependencies. Visual parity is not complete.
