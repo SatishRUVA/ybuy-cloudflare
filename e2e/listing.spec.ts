@@ -54,7 +54,7 @@ test("booking card prices from POST /api/quote and updates on every change", asy
   // Mar 10 → Mar 17 = 7 days × 3 units: 31500 − 3150 discount + 2835 fee + 2183 tax
   await pickDates(page, "2027-03-10", "2027-03-17");
   await expect(page.getByTestId("rental-span")).toHaveText("Total for 7 days");
-  await expect(page.getByText("Multi-day discount")).toBeVisible();
+  await expect(page.getByTestId("quote-details").getByText("Multi-day discount", { exact: true })).toBeVisible();
   await expect(total(page)).toHaveText("$333.68");
   await expect(bookLink(page)).toHaveAttribute(
     "href",
@@ -142,13 +142,13 @@ test("SEO: title, description, Open Graph and Product structured data", async ({
   });
 });
 
-test("tabs, owner card and mobile sticky bar", async ({ page }) => {
+test("detail cards, owner card and mobile sticky bar", async ({ page }) => {
   await gotoHydrated(page, `/listings/${WASHER}`);
   await expect(page.getByRole("heading", { name: "Lent by Maya L." })).toBeVisible();
-  await page.getByRole("tab", { name: "Availability" }).click();
-  await expect(page.getByText(/Mar 10\s–\s12, 2027/)).toBeVisible();
-  await page.getByRole("tab", { name: "Similar" }).click();
-  await expect(page.getByRole("link", { name: "Cordless drill" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Availability" }).getByText(/Mar 10\s–\s12, 2027/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Similar" }).getByRole("link", { name: "Cordless drill" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Specifications" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
 
   const bar = page.getByRole("region", { name: "Booking actions" });
   await expect(bar.getByRole("button", { name: /Add dates/ })).toBeInViewport();
@@ -170,7 +170,7 @@ test("a listing that opens later says when it is available", async ({ page }) =>
 test("a closed listing shows as unavailable and can't be booked", async ({ page }) => {
   await gotoHydrated(page, `/listings/${lid(15)}`);
   await expect(page.getByRole("heading", { name: "Vintage canoe" })).toBeVisible();
-  await expect(page.getByText("Not available", { exact: true })).toBeVisible();
+  await expect(page.locator("header").getByText("Not available", { exact: true })).toBeVisible();
   await expect(page.getByText("This listing isn't available right now")).toBeVisible();
   await expect(page.getByRole("link", { name: "Find something similar" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Booking" })).toHaveCount(0);

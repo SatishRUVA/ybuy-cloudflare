@@ -18,7 +18,7 @@ export function ListingGallery({ title, photos }: { title: string; photos: Photo
 
   return (
     <section aria-label="Photos" className="flex flex-col gap-3">
-      <div className="relative aspect-4/3 w-full overflow-hidden rounded-lg bg-surface-high lg:aspect-16/10">
+      <div className="relative h-65 w-full overflow-hidden rounded-lg bg-surface-high sm:h-90">
         <ImageWithFallback
           src={current?.path}
           alt={current ? altFor(current, index) : `${title}, no photos yet`}
@@ -34,7 +34,7 @@ export function ListingGallery({ title, photos }: { title: string; photos: Photo
         ) : null}
       </div>
       {total > 1 ? (
-        <ul className="grid grid-cols-4 gap-2">
+        <ul className="flex flex-wrap gap-2">
           {photos.map((p, i) => (
             <li key={p.path}>
               <button
@@ -43,7 +43,7 @@ export function ListingGallery({ title, photos }: { title: string; photos: Photo
                 aria-label={`Show photo ${i + 1} of ${total}`}
                 aria-pressed={i === index}
                 className={cn(
-                  "relative block aspect-square w-full overflow-hidden rounded-md bg-surface-high ring-inset",
+                  "relative block size-16 overflow-hidden rounded-md bg-surface-high ring-inset",
                   i === index ? "ring-2 ring-primary" : "ring-1 ring-border hover:ring-primary",
                 )}
               >

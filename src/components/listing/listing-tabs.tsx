@@ -2,9 +2,6 @@ import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ImageWithFallback } from "@/components/ui/image-with-fallback";
-import { ReviewItems } from "@/components/reviews/review-list";
-import type { ReviewList } from "@/lib/reviews/schema";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ListingDetail } from "@/lib/listing/detail";
 import type { DateRange } from "@/lib/quote/schema";
 import { formatBps, formatDailyRate, formatMoney } from "@/lib/search/format";
@@ -117,38 +114,21 @@ function Similar({ items }: { items: ListingDetail["similar"] }) {
   );
 }
 
-/** Overview · Specifications · Availability · Reviews · Similar. */
-export function ListingTabs({ listing, reviews }: { listing: ListingDetail; reviews: ReviewList }) {
+export function ListingTabs({ listing }: { listing: ListingDetail }) {
   return (
-    <Tabs defaultValue="overview">
-      <TabsList aria-label="Listing details">
-        <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="specs">Specifications</TabsTrigger>
-        <TabsTrigger value="availability">Availability</TabsTrigger>
-        <TabsTrigger value="reviews">Reviews</TabsTrigger>
-        <TabsTrigger value="similar">Similar</TabsTrigger>
-      </TabsList>
-      <TabsContent value="overview">
-        {listing.description ? (
-          <p className="text-body-lg whitespace-pre-line text-foreground">{listing.description}</p>
-        ) : (
-          <p className="text-body-md text-muted-foreground">
-            The owner hasn&apos;t added a description.
-          </p>
-        )}
-      </TabsContent>
-      <TabsContent value="specs">
+    <div className="flex flex-col gap-6">
+      <section aria-labelledby="specifications-heading" className="rounded-lg border border-border bg-card p-5">
+        <h2 id="specifications-heading" className="mb-2 text-title-lg">Specifications</h2>
         <Specs listing={listing} />
-      </TabsContent>
-      <TabsContent value="availability">
+      </section>
+      <section aria-labelledby="availability-heading" className="rounded-lg border border-border bg-card p-5">
+        <h2 id="availability-heading" className="mb-2 text-title-lg">Availability</h2>
         <Availability ranges={listing.blockedRanges} />
-      </TabsContent>
-      <TabsContent value="reviews">
-        <ReviewItems reviews={reviews} />
-      </TabsContent>
-      <TabsContent value="similar">
+      </section>
+      <section aria-labelledby="similar-heading" className="rounded-lg border border-border bg-card p-5">
+        <h2 id="similar-heading" className="mb-2 text-title-lg">Similar</h2>
         <Similar items={listing.similar} />
-      </TabsContent>
-    </Tabs>
+      </section>
+    </div>
   );
 }

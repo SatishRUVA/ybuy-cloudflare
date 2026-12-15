@@ -7,6 +7,7 @@ import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { PageContainer } from "@/components/layout/page-container";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BOOKING_STATUS } from "@/lib/dashboard/format";
@@ -43,6 +44,7 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
   const status = BOOKING_STATUS[b.status as DashboardBookingStatus];
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
+      <ActivityNav current="bookings" />
       <Link
         href="/owner"
         className="inline-flex min-h-11 items-center gap-1 text-label-lg text-primary hover:underline"

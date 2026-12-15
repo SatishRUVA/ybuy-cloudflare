@@ -92,11 +92,15 @@ export function SummaryCards({ s }: { s: OwnerSummary }) {
 export function OwnerListingRow({ l }: { l: OwnerListing }) {
   const status = LISTING_STATUS[l.status];
   return (
-    <article className={cardClass} data-testid="owner-listing" aria-label={l.title}>
-      <Thumb path={l.photoPath} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card" data-testid="owner-listing" aria-label={l.title}>
+      <Thumb path={l.photoPath} className="h-38 w-full rounded-none sm:h-38 sm:w-full" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-title-md text-foreground">{l.title || "Untitled listing"}</h3>
+          <h3 className="text-title-md text-foreground">
+            {l.status !== "draft" && l.status !== "archived" ? (
+              <Link href={`/owner/listings/${l.id}/live`} className="hover:underline">{l.title || "Untitled listing"}</Link>
+            ) : l.title || "Untitled listing"}
+          </h3>
           <StatusPill tone={status.tone} icon={status.icon}>
             {status.label}
           </StatusPill>

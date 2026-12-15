@@ -115,7 +115,11 @@ export function ListingCard({
           </Link>
         </h3>
         {compact ? (
-          listing.area ? <p className="truncate text-body-md text-muted-foreground">{listing.area}</p> : null
+          bidding || listing.area ? (
+            <p className="truncate text-body-md text-muted-foreground">
+              {bidding ? handoff : null}{bidding && listing.area ? " · " : null}{listing.area}
+            </p>
+          ) : null
         ) : (
           <p className="truncate text-body-md text-muted-foreground">
             {handoff}{listing.area ? ` · ${listing.area}` : ""}

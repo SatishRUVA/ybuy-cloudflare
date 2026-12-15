@@ -100,12 +100,18 @@ export default async function OwnerDashboardPage({
               description="Create a draft any time. You can publish before setting up payouts."
             />
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listings.items.map((l) => (
                 <li key={l.id}>
                   <OwnerListingRow l={l} />
                 </li>
               ))}
+              <li>
+                <Link href="/owner/listings/new" className="flex min-h-72 h-full flex-col items-center justify-center rounded-lg border border-dashed border-border p-6 text-label-lg text-primary hover:border-primary">
+                  <span aria-hidden="true" className="text-headline-lg">+</span>
+                  List something new
+                </Link>
+              </li>
             </ul>
           )
         ) : null}

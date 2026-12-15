@@ -191,7 +191,7 @@ export default async function ListingPage({ params }: Props) {
             <ReviewItems reviews={reviews} />
           </section>
           {!closed ? <ListingReport listingId={listing.id} ownerId={reviews.ownerId} /> : null}
-          <ListingTabs listing={listing} reviews={reviews} />
+          <ListingTabs listing={listing} />
         </div>
         {closed ? null : (
         <aside aria-label="Booking" className="lg:sticky lg:top-24 lg:self-start">

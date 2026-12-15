@@ -154,12 +154,11 @@ test("signed out: watching is public, Sign in to bid returns to the auction", as
   await expect(page.getByLabel("Your daily bid")).toBeVisible();
 });
 
-test("homepage Live bidding cards show the current bid and time left", async ({ page, request }) => {
+test("Live bids cards show the current bid and time left", async ({ page, request }) => {
   const auctionId = await createAuction(request, { endsIn: 2 * 3600 });
   await otherBidder(request, auctionId, 2500);
-  await gotoHydrated(page, "/");
+  await gotoHydrated(page, "/bids");
   const card = page
-    .getByRole("region", { name: "Live bidding" })
     .getByRole("article")
     .filter({ hasText: "Two person kayak" });
   await expect(card.getByTestId("live-bid")).toContainText("Current bid $25/day", { timeout: 15_000 });

@@ -229,6 +229,45 @@ test("top-rated sort and max price update results; map areas open a preview", as
   await expect(page.getByTestId("search-map")).toHaveCount(0);
 });
 
+test("three listings at the same location have separate visible map pins", async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  );
+  await page.route("**/api/search?**", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const template = body.results[0];
+    if (!template) throw new Error("Search mock returned no listing to seed the map");
+    body.results = [1, 2, 3].map((n) => ({
+      ...template,
+      id: `70000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      title: `Collision listing ${n}`,
+      lat: 41.25,
+      lng: -95.99,
+    }));
+    body.total = 3;
+    await route.fulfill({ response, json: body });
+  });
+  await gotoHydrated(page, "/search");
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  const map = page.getByTestId("search-map");
+  const pins = map.getByRole("button", { name: /^Collision listing \d, / });
+  await expect(pins).toHaveCount(3);
+  for (const pin of await pins.all()) await expect(pin).toBeVisible();
+  await expect.poll(async () => {
+    const bounds = await map.boundingBox();
+    const boxes = await Promise.all((await pins.all()).map((pin) => pin.boundingBox()));
+    if (!bounds || boxes.some((box) => !box)) return false;
+    return boxes.every((box, i) => box !== null &&
+      box.x >= bounds.x && box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height &&
+      boxes.every((other, j) => i === j || (other !== null &&
+        (box.x + box.width <= other.x || other.x + other.width <= box.x ||
+         box.y + box.height <= other.y || other.y + other.height <= box.y))));
+  }).toBe(true);
+});
+
 test("a signed-out heart goes to sign-in and returns to the same search", async ({
   page,
   request,

@@ -41,6 +41,10 @@ approvals and Stripe calls stay server-side.
 | listing-owner-contact | Listing owner card | Pre-booking messaging and owner verification state in listing detail | Waiting for B1; messaging currently requires a paid booking, and listing detail does not expose verified email. |
 | listing-distance | Listing detail | Distance from the viewer's selected location | Waiting for B1; the detail response has only the approximate listing location. |
 | review-hold-and-payment | Booking review | A hold before payment and saved-card/points selection at review | The current hold is created on submission and payment is handled by Stripe Checkout; points redemption is not implemented. |
+| booking-progress-dates | Booking detail | Actual booked, pickup, return and completion timestamps, plus pickup windows and the other party's profile identifier in the detail response | Waiting for B1; scheduled dates are labeled as such and missing timestamps and profile links are hidden. |
+| owner-listing-metrics | Owner listing cards | Daily price, per-listing upcoming booking count, views and lifetime earnings in the owner listing response | Waiting for B1; the owner dashboard response does not provide these values. |
+| owner-listing-calendar | Owner listing detail | A listing-scoped calendar distinguishing booked, requested and owner-blocked dates with booking details | Waiting for B1; the wizard's existing blocked-date editor remains available. |
+| earnings-history | Earnings | Complete monthly earnings and per-item aggregates across all pages | Waiting for B1; paginated earnings rows cannot safely represent complete chart or item totals. |
 
 ## Content gaps (not API)
 
