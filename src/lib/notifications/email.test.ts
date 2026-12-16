@@ -72,6 +72,16 @@ it("links a missed callback notification to the callback step", () => {
   expect(email.text).toContain("https://ybuy.test/help?help=callback");
 });
 
+it("links a support reply to the requests on Help", () => {
+  const email = renderEmail({
+    id: ALERT, kind: "notification", recipientRole: "renter", to: "r@example.com",
+    firstName: "Rae", bookingId: null, listingTitle: null, startDate: null, endDate: null,
+    title: "Support replied to SP-ABC123", body: "Open the booking and choose Change time.", notificationType: "support_reply",
+  }, "https://ybuy.test");
+  expect(email.text).toContain("Open the booking and choose Change time.");
+  expect(email.text).toContain("https://ybuy.test/help#requests-h");
+});
+
 describe("times in emails (Times rule)", () => {
   const refund = {
     id: ALERT, kind: "payment_refunded" as const, recipientRole: "renter" as const, to: "r@example.com",

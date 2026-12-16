@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { ReviewsView, SupportInboxView } from "./support-views";
+import { CallbackQueue, ReviewsView } from "./support-views";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const rpc = vi.hoisted(() => vi.fn());
 
@@ -119,47 +121,6 @@ beforeEach(() => {
   });
 });
 
-it("loads metrics and filters server-side", async () => {
-  render(<SupportInboxView />);
-  expect(await screen.findByText("SP-ABC123")).toBeTruthy();
-  expect(screen.getByText("4")).toBeTruthy();
-  expect(screen.getByText("42 min")).toBeTruthy();
-  expect(screen.getByText("80%")).toBeTruthy();
-  expect(screen.getByText("90%")).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("combobox", { name: "Filter tickets" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Waiting on customer" }));
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("staff_support_inbox", { p_filter: "waiting" }),
-  );
-});
-
-it("replies with a saved reply", async () => {
-  render(<SupportInboxView />);
-  await screen.findByText("SP-ABC123");
-  fireEvent.click(await screen.findByRole("button", { name: /SP-ABC123/ }));
-  const conversation = await screen.findByRole("region", { name: "Conversation" });
-  expect(await within(conversation).findByText("The refund has not arrived.")).toBeTruthy();
-  expect(within(conversation).getAllByText("Email").length).toBeGreaterThan(0);
-  expect(within(conversation).getByText("Internal note")).toBeTruthy();
-
-  fireEvent.click(within(conversation).getByRole("combobox", { name: "Saved replies" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Refund follow-up" }));
-  const composer = within(conversation).getByRole("textbox", { name: "Reply body" });
-  expect((composer as HTMLTextAreaElement).value).toBe(savedReply.body);
-
-  fireEvent.click(within(conversation).getByRole("button", { name: "Send reply" }));
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("staff_ticket_action", {
-      p_ticket: "t1",
-      p_action: "reply",
-      p_reason: "",
-      p_code: "",
-      p_payload: { body: savedReply.body, channel: "email" },
-    }),
-  );
-});
-
 it("shows overdue callbacks and audits a reveal before recording no answer", async () => {
   const previous = rpc.getMockImplementation();
   rpc.mockImplementation(async (fn: string, args: unknown) => {
@@ -171,9 +132,9 @@ it("shows overdue callbacks and audits a reveal before recording no answer", asy
     if (fn === "staff_callback_action") return { data: { ok: true }, error: null };
     return previous?.(fn, args);
   });
-  render(<SupportInboxView />);
+  render(<CallbackQueue onSelect={vi.fn()} />);
   fireEvent.click(await screen.findByRole("button", { name: "Reveal number" }));
-  expect(screen.getAllByText("Overdue").length).toBeGreaterThan(1);
+  expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
   const dialog = await screen.findByRole("dialog", { name: "Reveal callback number" });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Reason code" }));
   fireEvent.click(await screen.findByRole("option", { name: "Calling the customer" }));
@@ -193,73 +154,10 @@ it("records a callback with no answer", async () => {
     if (fn === "staff_callback_action") return { data: { ok: true }, error: null };
     return previous?.(fn, args);
   });
-  render(<SupportInboxView />);
+  render(<CallbackQueue onSelect={vi.fn()} />);
   fireEvent.click(await screen.findByRole("button", { name: "No answer" }));
   await waitFor(() =>
     expect(rpc).toHaveBeenCalledWith("staff_callback_action", { p_ticket: "cb1", p_action: "no_answer" }),
-  );
-});
-
-it("assigns, resolves with a cause and shows the customer panel", async () => {
-  render(<SupportInboxView />);
-  fireEvent.click(await screen.findByRole("button", { name: /SP-ABC123/ }));
-  const conversation = await screen.findByRole("region", { name: "Conversation" });
-
-  fireEvent.click(within(conversation).getByRole("button", { name: "Assign to me" }));
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("staff_ticket_action", {
-      p_ticket: "t1",
-      p_action: "assign",
-      p_reason: "",
-      p_code: "",
-      p_payload: {},
-    }),
-  );
-
-  fireEvent.click(within(conversation).getByRole("button", { name: "Resolve" }));
-  const resolveDialog = await screen.findByRole("dialog", { name: "Resolve ticket" });
-  fireEvent.click(within(resolveDialog).getByRole("combobox", { name: "Cause" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Answered" }));
-  fireEvent.change(within(resolveDialog).getByRole("textbox", { name: "Note" }), {
-    target: { value: "Explained refund timing" },
-  });
-  fireEvent.click(within(resolveDialog).getByRole("button", { name: "Resolve & send survey" }));
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("staff_ticket_action", {
-      p_ticket: "t1",
-      p_action: "resolve",
-      p_reason: "Explained refund timing",
-      p_code: "answered",
-      p_payload: { cause: "answered" },
-    }),
-  );
-
-  const customer = await screen.findByRole("complementary", { name: "Customer details" });
-  expect(within(customer).getByText("repeat refunds")).toBeTruthy();
-  expect(within(customer).getByText("BK-7K4Q2M")).toBeTruthy();
-  expect(within(customer).getByRole("link", { name: "Open full customer profile" }).getAttribute("href")).toBe(
-    "/admin/customers/u2",
-  );
-});
-
-it("lets a super admin add a saved reply", async () => {
-  render(<SupportInboxView />);
-  fireEvent.click(await screen.findByRole("button", { name: /SP-ABC123/ }));
-  const conversation = await screen.findByRole("region", { name: "Conversation" });
-  fireEvent.click(within(conversation).getByRole("button", { name: "Manage saved replies" }));
-  fireEvent.change(within(conversation).getByRole("textbox", { name: "Saved reply title" }), {
-    target: { value: "Delivery delay" },
-  });
-  fireEvent.change(within(conversation).getByRole("textbox", { name: "Saved reply body" }), {
-    target: { value: "Your delivery is running late." },
-  });
-  fireEvent.click(within(conversation).getByRole("button", { name: "Save reply" }));
-  await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("staff_saved_reply_upsert", {
-      p_id: null,
-      p_title: "Delivery delay",
-      p_body: "Your delivery is running late.",
-    }),
   );
 });
 

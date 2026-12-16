@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ArrowRight, Search, ShieldCheck } from "lucide-react";
 import { PORTAL_NAV, portalLabel, type PortalId } from "./portal-nav";
 import type { StaffSession } from "@/lib/api/staff-auth";
+import { hasRole, roleLabel } from "@/lib/staff/roles";
 
 /** Landing view for both portals. Counts and charts arrive with their modules in 13e–13l. */
 export function PortalHome({ portal, session }: { portal: PortalId; session: StaffSession }) {
-  const modules = PORTAL_NAV[portal].filter((item) => item.key !== "dashboard" && item.key !== "overview").slice(0, 6);
+  const modules = PORTAL_NAV[portal].filter((item) => hasRole(session.role, item.minRole) && item.key !== "dashboard" && item.key !== "overview").slice(0, 6);
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-border bg-card p-6 md:p-8">
@@ -20,7 +21,7 @@ export function PortalHome({ portal, session }: { portal: PortalId; session: Sta
         <div className="mt-5 flex flex-wrap gap-2 text-label-md">
           <span className="inline-flex items-center gap-2 rounded-full bg-selected px-3 py-1.5 text-selected-foreground">
             {session.role === "super_admin" ? <ShieldCheck aria-hidden="true" className="size-4" /> : <Search aria-hidden="true" className="size-4" />}
-            {session.role === "super_admin" ? "Super Admin" : "Admin"} session
+            {roleLabel(session.role)} session
           </span>
         </div>
       </section>

@@ -18,7 +18,7 @@ import {
   verifyStaffMfa,
   type StaffMfaSetup,
 } from "@/lib/api/staff-auth";
-import type { PortalId } from "./portal-nav";
+import { portalHome, type PortalId } from "./portal-nav";
 import { callStaffRpc } from "@/lib/supabase/rpc";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TurnstileCheck } from "@/components/auth/turnstile-check";
@@ -26,12 +26,13 @@ import { TurnstileCheck } from "@/components/auth/turnstile-check";
 type Stage = "email" | "code" | "resume" | "mfa";
 type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string } | null;
 
-const ROLE: Record<PortalId, string> = { admin: "admin", control: "super_admin" };
+/** Support agents and supervisors sign in to /admin; Admins sign in to /control. */
+const ROLES: Record<PortalId, string[]> = { admin: ["agent", "admin"], control: ["super_admin"] };
 const HOME: Record<PortalId, string> = { admin: "/admin", control: "/control" };
-const LABEL: Record<PortalId, string> = { admin: "Admin", control: "Super Admin" };
+const LABEL: Record<PortalId, string> = { admin: "Support staff", control: "Admin" };
 
 /**
- * Separate staff sign-in flows. Each portal accepts only its own role; a Super Admin reaches
+ * Separate staff sign-in flows. Each portal accepts only its own roles; an Admin reaches
  * /admin from the Control shell with the same AAL2 session instead of signing in twice.
  */
 export function StaffSignInForm({
@@ -118,14 +119,14 @@ export function StaffSignInForm({
         await verifyStaffMfa(supabase, setup.factorId, mfaCode.trim());
 
         const me = await callStaffRpc<StaffMe>(supabase, "staff_me", {});
-        if (!me || me.ok === false || me.status !== "active" || me.role !== ROLE[portal]) {
+        if (!me || me.ok === false || me.status !== "active" || !ROLES[portal].includes(me.role ?? "")) {
           await supabase.auth.signOut();
           throw new Error(
             `That account is not an active ${LABEL[portal]}. Use the ${LABEL[portal]} sign-in flow.`,
           );
         }
         await recordStaffSignIn(supabase);
-        router.replace(destination);
+        router.replace(destination === HOME[portal] ? portalHome(portal, me.role) : destination);
       }
     } catch (err) {
       setError(staffErrorMessage(err));
@@ -250,7 +251,7 @@ export function StaffSignInForm({
         <p className="mt-4 text-body-sm text-muted-foreground">
           {portal === "admin" ? (
             <>
-              Super Admin? Use the{" "}
+              Admin? Use the{" "}
               <Link href="/control/sign-in" className="text-primary underline">
                 Control center sign-in
               </Link>
@@ -258,9 +259,9 @@ export function StaffSignInForm({
             </>
           ) : (
             <>
-              Routine operations? Use the{" "}
+              Support agent or supervisor? Use the{" "}
               <Link href="/admin/sign-in" className="text-primary underline">
-                Admin sign-in
+                support staff sign-in
               </Link>
               .
             </>

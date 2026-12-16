@@ -58,7 +58,7 @@ async function finishMfa() {
 
 it("prefills the demo email and walks Admin login into the portal", async () => {
   render(<StaffSignInForm portal="admin" demoEmail="admin@demo.test" next="/admin/bookings" />);
-  expect(screen.getByRole("textbox", { name: "Admin email" })).toHaveProperty("value", "admin@demo.test");
+  expect(screen.getByRole("textbox", { name: "Support staff email" })).toHaveProperty("value", "admin@demo.test");
   fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
   await finishMfa();
   await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/bookings"));
@@ -72,7 +72,7 @@ it("uses the Super Admin flow and rejects an Admin account", async () => {
   expect(screen.getByText("superadmin@demo.test")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
   await finishMfa();
-  expect(await screen.findByRole("alert").then((el) => el.textContent)).toContain("not an active Super Admin");
+  expect(await screen.findByRole("alert").then((el) => el.textContent)).toContain("not an active Admin");
   expect(signOut).toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
 });
@@ -142,7 +142,7 @@ it("does not start MFA when the email link has no authenticated user", async () 
   expect(prepareStaffMfa).not.toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Start again" }));
-  expect(screen.getByRole("textbox", { name: "Super Admin email" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Admin email" })).toBeTruthy();
 });
 
 it("rejects the wrong role after link sign-in and MFA", async () => {
@@ -152,7 +152,7 @@ it("rejects the wrong role after link sign-in and MFA", async () => {
     target: { value: "654321" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("not an active Super Admin");
+  expect((await screen.findByRole("alert")).textContent).toContain("not an active Admin");
   expect(signOut).toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
 });

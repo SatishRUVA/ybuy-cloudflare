@@ -153,7 +153,7 @@ it("refuses invalid cross-field changes and logs each refusal", async () => {
     ["bid_floor_bps", "14000"], // floor must stay below bid_cap_bps (13000)
     ["new_owner_review_value_cents", "500001"], // must stay below the max item value tier
     ["service_fee_min_cents", "100001"], // min fee above the max fee
-    ["default_admin_refund_limit_cents", "200000"], // per-refund above the daily limit
+    ["default_admin_refund_limit_cents", "600000"], // per-refund above the daily limit ($5,000)
   ];
   for (const [key, value] of cases) {
     expect(

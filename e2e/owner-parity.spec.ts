@@ -94,8 +94,11 @@ test("owner listing cards and the listing calendar show bookings, requests and b
   await gotoHydrated(page, `/owner/listings/${listingId}`);
   const bookings = page.getByRole("region", { name: "Upcoming bookings" });
   await expect(bookings.getByRole("link", { name: /Rita/ })).toHaveAttribute("href", `/bookings/${BOOKING}`);
-  await page.getByRole("link", { name: "Next month" }).click();
-  await expect(page).toHaveURL(new RegExp(`month=${next}`));
+  // A click during hydration can be dropped; retry until the month changes.
+  await expect(async () => {
+    if (!page.url().includes(`month=${next}`)) await page.getByRole("link", { name: "Next month" }).click({ timeout: 3_000 });
+    await expect(page).toHaveURL(new RegExp(`month=${next}`), { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   const calendar = page.getByRole("region", { name: new RegExp(next.slice(0, 4)) }).first();
   await expect(calendar.getByLabel(`${next}-11, booked`)).toBeVisible();
   await expect(calendar.getByLabel(`${next}-13, extension requested`)).toBeVisible();

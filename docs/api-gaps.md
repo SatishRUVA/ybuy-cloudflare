@@ -49,6 +49,18 @@ approvals and Stripe calls stay server-side.
 | help-request-list | Help | Typed customer support request details, status and links | **Built in 14v-B1:** `customer_help()` tickets are now typed (`src/lib/help/requests.ts`) and listed as "Your requests" with their status. Replies still go by email. Claims and disputes are listed at `/activity/claims` (damage claims under row-level security, plus `customer_help()` disputes). |
 | message-presence-history | Messages | Last-active times and typical reply times for conversation participants | Phase 15 (owner decision); only live presence is shown. |
 
+## Staff apps: support agent, supervisor and Admin
+
+Built in `20270108151000_staff_roles_queues.sql`; see [staff-apps-review.md](./staff-apps-review.md).
+
+| Id | Needed by | Need | Status |
+|---|---|---|---|
+| staff-kb | Agent app | Knowledge base articles beside a case | Later: needs article content from the owner. |
+| staff-qa | Supervisor app | QA scoring of resolved cases | Later: needs a scoring rubric from the owner. |
+| staff-schedule | Supervisor app | Shift schedule and coverage chart | Later: needs shift policy. Today staff set themselves available or away, and Admins pick who is on call. |
+| staff-chargeback-evidence | Supervisor app | Sending chargeback evidence to Stripe from a case | Later: evidence stays in the Stripe dashboard. Cases show chargebacks as disputes. |
+| staff-on-call-paging | Supervisor app | Paging the on-call person for urgent cases outside support hours | Later: the on-call person is recorded and shown; no SMS or push is sent yet. |
+
 ## Content gaps (not API)
 
 | Id | Where | Note |

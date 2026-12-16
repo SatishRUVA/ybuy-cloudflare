@@ -308,6 +308,224 @@ function portalRpc(req, name, a) {
     audit(state.staff.get(me.id), a.p_action, "support", "ticket", ticket.id, String(a.p_reason ?? ""));
     return { ok: true };
   }
+
+  // ---- Staff apps: cases over portal.tickets (see supabase/tests/staff-roles-queues.test.ts) ----
+  const QUEUES = [
+    ["triage", "Triage", "help", true], ["general", "General support", "help", false],
+    ["callbacks", "Call backs", "help", false], ["disputes", "Disputes and claims", "disputes", false],
+    ["payments", "Payments and payouts", "help", false], ["safety", "Trust and safety", "help", false],
+    ["bugs", "Bugs", "tech", false], ["escalations", "Escalations", "help", true],
+  ];
+  const roleOf = () => (me ? state.staff.get(me.id)?.role : null);
+  const isAgent = () => roleOf() === "agent";
+  const queueOf = (t) => t.queue ?? "general";
+  const caseJson = (t) => {
+    const q = QUEUES.find((x) => x[0] === queueOf(t)) ?? QUEUES[1];
+    const st = t.status === "overdue" ? "open" : (t.status ?? "open");
+    return {
+      id: t.id, publicCode: t.publicCode, subject: t.subject, kind: t.kind ?? "contact",
+      status: st, priority: t.priority ?? "normal", queue: q[0], queueName: q[1], stream: q[2],
+      assignee: t.assignee ?? null, assigneeName: t.assignee ? who(t.assignee) : null, mine: Boolean(me && t.assignee === me.id),
+      customerName: t.customer ?? who(t.customerId), bookingId: t.bookingId ?? null, bookingCode: t.bookingCode ?? null,
+      triageReasons: t.triageReasons ?? [], escalated: Boolean(t.escalationReason) && st !== "resolved",
+      escalationReason: t.escalationReason ?? null, escalatedBy: t.escalatedBy ? who(t.escalatedBy) : null,
+      createdAt: t.createdAt ?? now(), firstReplyAt: t.firstReplyAt ?? null,
+      respondBy: t.respondBy ?? (t.status === "overdue" ? new Date(Date.now() - 3_600_000).toISOString() : new Date(Date.now() + 3 * 3_600_000).toISOString()),
+      resolveBy: t.resolveBy ?? new Date(Date.now() + 20 * 3_600_000).toISOString(),
+      waitingSince: t.waitingSince ?? null, lastCustomerAt: t.createdAt ?? null, resolvedAt: null,
+    };
+  };
+  const visible = (t) => !isAgent() || !QUEUES.find((x) => x[0] === queueOf(t))?.[3] || t.assignee === me.id || t.escalatedBy === me.id;
+  const team = () => [...state.staff.entries()].filter(([, r]) => r.status === "active").map(([id, r]) => ({
+    userId: id, name: who(id), role: r.role,
+    roleLabel: r.role === "agent" ? "Support agent" : r.role === "admin" ? "Support supervisor" : "Admin",
+    available: r.available ?? true, capacity: r.capacity ?? 12, onCall: portal.onCall === id,
+    load: portal.tickets.filter((t) => t.assignee === id && t.status !== "resolved").length,
+  }));
+  if (name === "staff_callback_queue") {
+    const refused = gate();
+    if (refused) return refused;
+    return { ok: true, items: [] };
+  }
+  if (name === "staff_support_overview") {
+    const refused = gate();
+    if (refused) return refused;
+    const open = portal.tickets.filter((t) => t.status !== "resolved");
+    return {
+      ok: true, role: roleOf(), openNow: true, timeZone: "America/Chicago", onCall: portal.onCall ? who(portal.onCall) : null,
+      streams: ["help", "tech", "disputes"].map((id) => ({
+        id, open: open.filter((t) => caseJson(t).stream === id).length,
+        triage: open.filter((t) => queueOf(t) === "triage" && caseJson(t).stream === id).length,
+        overdue: open.filter((t) => t.status === "overdue" && caseJson(t).stream === id).length,
+        resolved: portal.tickets.filter((t) => t.status === "resolved" && caseJson(t).stream === id).length, disputesOpen: 0,
+      })),
+      counts: {
+        open: open.length, unassigned: open.filter((t) => !t.assignee).length, overdue: open.filter((t) => t.status === "overdue").length,
+        mine: open.filter((t) => t.assignee === me.id).length, triage: open.filter((t) => queueOf(t) === "triage").length,
+        escalated: open.filter((t) => t.escalationReason).length, approvals: portal.approvals.filter((x) => x.status === "pending").length,
+        satisfaction: 4.6,
+      },
+      queues: QUEUES.map(([id, qname]) => ({ id, name: qname, team: "support", open: open.filter((t) => queueOf(t) === id).length, overdue: 0 })),
+      attention: open.filter((t) => t.status === "overdue" && visible(t)).map(caseJson),
+      escalations: isAgent() ? [] : open.filter((t) => t.escalationReason).map(caseJson),
+      team: team(),
+    };
+  }
+  if (name === "staff_cases") {
+    const refused = gate();
+    if (refused) return refused;
+    const v = String(a.p_view ?? "all_open");
+    if (isAgent() && (v === "triage" || v === "escalated")) return { ok: false, code: "invalid_view" };
+    const items = portal.tickets.filter(visible).filter((t) => !a.p_queue || queueOf(t) === a.p_queue).filter((t) => {
+      const st = caseJson(t).status;
+      if (v === "mine") return t.assignee === me.id && st !== "resolved";
+      if (v === "unassigned") return !t.assignee && st !== "resolved";
+      if (v === "overdue") return t.status === "overdue";
+      if (v === "waiting") return st === "waiting";
+      if (v === "escalated") return Boolean(t.escalationReason) && st !== "resolved";
+      if (v === "triage") return queueOf(t) === "triage" && st !== "resolved";
+      if (v === "resolved") return st === "resolved";
+      return st !== "resolved";
+    }).filter((t) => !a.p_search || match(`${t.publicCode} ${t.subject} ${t.customer}`, a.p_search));
+    return { ok: true, items: items.map(caseJson) };
+  }
+  if (name === "staff_case_detail") {
+    const refused = gate();
+    if (refused) return refused;
+    const t = portal.tickets.find((x) => x.id === a.p_ticket);
+    if (!t) return { ok: false, code: "not_found" };
+    if (!visible(t)) return { ok: false, code: "forbidden" };
+    return {
+      ok: true, case: caseJson(t), ticket: { id: t.id, tags: t.tags ?? [], customerId: t.customerId },
+      messages: [
+        { id: `${t.id}-first`, at: t.createdAt ?? now(), author: t.customer ?? who(t.customerId), channel: "in_app", body: t.message ?? t.subject },
+        ...portal.ticketMessages.filter((m) => m.ticketId === t.id),
+      ],
+      customer: { id: t.customerId, name: t.customer ?? who(t.customerId), status: "active", riskFlags: [], recentBookings: [], moneySummary: "Spent $0.00 · Held $0.00", otherTickets: 0, profileRoute: `/admin/customers/${t.customerId ?? ""}` },
+      booking: null, savedReplies: portal.savedReplies ?? [],
+      queues: QUEUES.map(([id, qname]) => ({ id, name: qname })), staff: team(), role: roleOf(),
+      refundLimitCents: state.staff.get(me.id)?.refundLimitCents ?? null,
+    };
+  }
+  if (name === "staff_case_action") {
+    const refused = gate();
+    if (refused) return refused;
+    const t = portal.tickets.find((x) => x.id === a.p_ticket);
+    if (!t) return { ok: false, code: "invalid_request" };
+    const payload = a.p_payload ?? {};
+    if (isAgent() && (["priority", "triage"].includes(a.p_action) || (a.p_action === "assign" && payload.assignee && payload.assignee !== me.id))) {
+      return { ok: false, code: "forbidden" };
+    }
+    if (a.p_action === "reply") {
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "in_app", body: String(payload.body ?? ""), from: "staff" });
+      t.status = "waiting"; t.firstReplyAt ??= now(); t.waitingSince = now();
+      portal.customerNotices = [...(portal.customerNotices ?? []), { to: t.customerId, ticketId: t.id }];
+    }
+    if (a.p_action === "assign") t.assignee = payload.assignee ?? me.id;
+    if (a.p_action === "transfer" || a.p_action === "triage") {
+      t.queue = payload.queue; t.triageReasons = []; if (payload.assignee) t.assignee = payload.assignee;
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "internal", body: `Moved to ${QUEUES.find((x) => x[0] === payload.queue)?.[1]}` });
+    }
+    if (a.p_action === "escalate") {
+      t.queue = "escalations"; t.assignee = null; t.escalationReason = String(a.p_reason ?? ""); t.escalatedBy = me.id;
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "internal", body: `Asked a supervisor: ${a.p_reason}` });
+    }
+    if (a.p_action === "priority") t.priority = payload.priority;
+    if (a.p_action === "reopen") t.status = "open";
+    audit(state.staff.get(me.id), a.p_action, "support", "ticket", t.id, String(a.p_reason ?? ""));
+    return { ok: true, action: a.p_action, case: caseJson(t) };
+  }
+  if (name === "staff_cases_bulk") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    let done = 0;
+    for (const id of a.p_tickets ?? []) {
+      const t = portal.tickets.find((x) => x.id === id);
+      if (!t) continue;
+      if (a.p_action === "assign") t.assignee = a.p_payload?.assignee;
+      if (a.p_action === "transfer") t.queue = a.p_payload?.queue;
+      done++;
+    }
+    return { ok: true, done, failed: 0 };
+  }
+  if (name === "staff_set_available") {
+    const refused = gate();
+    if (refused) return refused;
+    state.staff.get(me.id).available = a.p_available !== false;
+    return { ok: true, available: a.p_available !== false };
+  }
+  if (name === "staff_set_team") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent() || (a.p_on_call !== null && a.p_on_call !== undefined && roleOf() !== "super_admin")) return { ok: false, code: "forbidden" };
+    const row = state.staff.get(a.p_user);
+    if (!row) return { ok: false, code: "invalid_request" };
+    if (a.p_capacity) row.capacity = a.p_capacity;
+    if (a.p_on_call === true) portal.onCall = a.p_user;
+    if (a.p_on_call === false && portal.onCall === a.p_user) portal.onCall = null;
+    return { ok: true };
+  }
+  if (name === "staff_my_approvals") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const limit = state.staff.get(me.id)?.refundLimitCents ?? 0;
+    return { ok: true, items: portal.approvals.filter((x) => x.status === "pending").map((x) => ({
+      id: x.id, kind: x.kind ?? "refund", entityType: "booking", entityId: x.bookingId ?? "", requestedCents: x.amountCents ?? null,
+      reason: x.reason ?? "", requestedBy: x.requestedBy ?? "Priya Shah", requesterRole: x.requesterRole ?? "Support agent",
+      createdAt: x.createdAt ?? now(), bookingCode: x.bookingCode ?? null,
+      canDecide: roleOf() === "super_admin" || ((x.requesterRole ?? "Support agent") === "Support agent" && (x.amountCents ?? 0) <= limit),
+    })) };
+  }
+  if (name === "staff_support_setup") {
+    const refused = gate(true);
+    if (refused) return refused;
+    portal.rules ??= [
+      { id: "r1", name: "Call back requests", kind: "callback", pattern: null, queue: "callbacks", priority: null, position: 1, enabled: true },
+      { id: "r2", name: "Questions", kind: "contact", pattern: null, queue: "general", priority: null, position: 2, enabled: true },
+    ];
+    return {
+      ok: true,
+      queues: QUEUES.map(([id, qname, stream, sup], i) => ({ id, name: qname, team: "support", stream, firstReplyHours: 4, resolveHours: 24, autoAssign: !sup, supervisorOnly: sup, position: i + 1 })),
+      rules: portal.rules, priorities: ["low", "normal", "high", "urgent"], triageWords: "lawyer|police",
+    };
+  }
+  if (name === "staff_queue_save") {
+    const refused = gate(true);
+    return refused ?? { ok: true };
+  }
+  if (name === "staff_routing_rule_save") {
+    const refused = gate(true);
+    if (refused) return refused;
+    portal.rules ??= [];
+    if (a.p_delete) portal.rules = portal.rules.filter((r) => r.id !== a.p_rule?.id);
+    else if (a.p_rule?.id) portal.rules = portal.rules.map((r) => (r.id === a.p_rule.id ? a.p_rule : r));
+    else portal.rules.push({ ...a.p_rule, id: randomUUID() });
+    return { ok: true };
+  }
+  if (name === "my_support_thread" || name === "my_support_reply") {
+    if (!me) return { ok: false, code: "forbidden" };
+    const t = portal.tickets.find((x) => x.id === a.p_ticket && x.customerId === me.id);
+    if (name === "my_support_thread") {
+      if (!t) return { __null: true };
+      return {
+        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact", status: t.status === "overdue" ? "open" : t.status,
+        createdAt: t.createdAt ?? now(), bookingId: null, bookingCode: null, canReply: t.status !== "closed",
+        messages: [
+          { id: `${t.id}-first`, at: t.createdAt ?? now(), from: "customer", author: "You", body: t.message ?? t.subject },
+          ...portal.ticketMessages.filter((m) => m.ticketId === t.id && m.channel !== "internal").map((m) => ({
+            id: m.id, at: m.at, from: m.from === "customer" ? "customer" : "staff",
+            author: m.from === "customer" ? "You" : `${String(m.author).split(" ")[0]} from YBuy support`, body: m.body,
+          })),
+        ],
+      };
+    }
+    if (!t) return { ok: false, code: "not_found" };
+    portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "in_app", body: String(a.p_body ?? ""), from: "customer" });
+    t.status = "open";
+    return { ok: true };
+  }
   if (name === "staff_reviews") {
     const refused = gate();
     if (refused) return refused;
@@ -1885,6 +2103,9 @@ const server = createServer(async (req, res) => {
           customerId: t.customerId ?? null,
           kind: t.kind ?? "contact",
           message: t.message ?? "",
+          queue: t.queue ?? "general",
+          triageReasons: t.triageReasons ?? [],
+          escalationReason: t.escalationReason ?? null,
         };
         portal.tickets.push(item);
         portal.ticketMessages.push({
@@ -2287,7 +2508,7 @@ const server = createServer(async (req, res) => {
     }
     if (p.startsWith("/rest/v1/rpc/")) {
       const portalResult = portalRpc(req, p.slice("/rest/v1/rpc/".length), body());
-      if (portalResult !== null) return json(res, 200, portalResult);
+      if (portalResult !== null) return json(res, 200, portalResult?.__null ? null : portalResult);
     }
     if (p === "/rest/v1/rpc/account_email_conflict") {
       const user = bearerUser(req);

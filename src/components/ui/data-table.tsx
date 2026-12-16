@@ -138,7 +138,7 @@ export function DataTable<T>({
       <EmptyState
         icon={Lock}
         title="No access"
-        description="Your staff role does not include this view. Ask a Super Admin for access."
+        description="Your staff role does not include this view. Ask an Admin for access."
       />
     );
   }

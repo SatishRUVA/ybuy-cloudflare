@@ -12,6 +12,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatCents } from "@/lib/search/format";
+import { roleLabel } from "@/lib/staff/roles";
 import { DetailPanel } from "./detail-panel";
 import { ReasonCodeDialog, type ReasonOption } from "./reason-code-dialog";
 import { useStaffAction } from "./use-staff-action";
@@ -185,7 +186,7 @@ type ConfigWorkspaceProps = {
   emptyDescription?: string;
 };
 
-/** Shared versioned-configuration workspace used by every Super Admin rules screen. */
+/** Shared versioned-configuration workspace used by every Admin rules screen. */
 function ConfigWorkspace({
   group,
   preview,
@@ -925,6 +926,17 @@ export function FlagsView() {
   );
 }
 
+const STAFF_ROLE_OPTIONS = [
+  { value: "agent", label: "Support agent" },
+  { value: "admin", label: "Support supervisor" },
+  { value: "super_admin", label: "Admin" },
+] as const;
+const STAFF_STATUS_OPTIONS = [
+  { value: "invited", label: "Invited" },
+  { value: "active", label: "Active" },
+  { value: "disabled", label: "Disabled" },
+] as const;
+
 export function StaffView() {
   const { data, loading, error, refresh } = useStaffData<{ items: StaffRow[] }>("staff_staff_list");
   const [selected, setSelected] = useState<StaffRow | null>(null);
@@ -981,7 +993,7 @@ export function StaffView() {
       ),
       sortValue: (row) => row.email,
     },
-    { key: "role", header: "Role", cell: (row) => <Badge variant="secondary">{row.role}</Badge>, sortValue: (row) => row.role },
+    { key: "role", header: "Role", cell: (row) => <Badge variant="secondary">{roleLabel(row.role)}</Badge>, sortValue: (row) => row.role },
     { key: "status", header: "Status", cell: (row) => <Badge variant="outline">{row.status}</Badge>, sortValue: (row) => row.status },
     {
       key: "limit",
@@ -1014,7 +1026,7 @@ export function StaffView() {
         rows={rows}
         columns={columns}
         rowKey={(row) => row.userId}
-        searchText={(row) => `${row.email} ${row.role} ${row.status}`}
+        searchText={(row) => `${row.email} ${roleLabel(row.role)} ${row.status}`}
         searchPlaceholder="Search staff"
         loading={loading}
         error={error}
@@ -1027,7 +1039,7 @@ export function StaffView() {
       <DetailPanel
         open={Boolean(selected)}
         title={selected?.email ?? ""}
-        subtitle={selected ? `${selected.role} · ${selected.status}` : undefined}
+        subtitle={selected ? `${roleLabel(selected.role)} · ${selected.status}` : undefined}
         onClose={() => setSelected(null)}
         actions={
           selected ? (
@@ -1063,14 +1075,14 @@ export function StaffView() {
               <div><dt className="text-body-sm text-muted-foreground">Last sign-in</dt><dd>{dateText(selected.lastSignInAt)}</dd></div>
               <div><dt className="text-body-sm text-muted-foreground">Current limits</dt><dd>{formatCents(selected.refundLimitCents)} / {formatCents(selected.refundDailyLimitCents)} daily</dd></div>
             </dl>
-            <label className="grid gap-2 text-label-md">
+            <div className="grid gap-2 text-label-md">
               Role
-              <Input aria-label="Staff role" value={role} onChange={(event) => setRole(event.target.value)} />
-            </label>
-            <label className="grid gap-2 text-label-md">
+              <Select aria-label="Staff role" value={role} onValueChange={setRole} options={STAFF_ROLE_OPTIONS} />
+            </div>
+            <div className="grid gap-2 text-label-md">
               Status
-              <Input aria-label="Staff status" value={status} onChange={(event) => setStatus(event.target.value)} />
-            </label>
+              <Select aria-label="Staff status" value={status} onValueChange={setStatus} options={STAFF_STATUS_OPTIONS} />
+            </div>
             <label className="grid gap-2 text-label-md">
               Per-refund limit (USD)
               <Input
@@ -1101,7 +1113,7 @@ export function StaffView() {
         <ReasonCodeDialog
           open
           title={action === "access" ? "Change staff access" : "Set refund limits"}
-          description="The server blocks self-changes, removing the last Super Admin and limits above what configuration allows."
+          description="The server blocks self-changes, removing the last Admin and limits above what configuration allows. A role change resets refund limits to that role's defaults."
           confirmLabel={action === "access" ? "Update access" : "Save limits"}
           options={CONTROL_REASONS}
           onCancel={() => setAction(null)}
