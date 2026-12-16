@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { StaffSignInForm } from "@/components/portal/staff-sign-in-form";
 
-export const metadata: Metadata = { title: "Admin sign in" };
+export const metadata: Metadata = { title: "Support staff sign in" };
 
 const DEMO_ADMIN_EMAIL = "admin@demo.test";
 

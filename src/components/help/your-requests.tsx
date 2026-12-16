@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CircleCheck, CircleDot, Clock, MessageSquare } from "lucide-react";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -17,7 +18,8 @@ export function YourRequests({ requests }: { requests: SupportRequest[] }) {
           {requests.map((r) => {
             const st = REQUEST_STATUS[r.status];
             return (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={r.id}>
+                <Link href={`/help/requests/${r.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-3 py-3 hover:bg-surface-low">
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-title-md text-foreground">
                     <MessageSquare aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -29,12 +31,13 @@ export function YourRequests({ requests }: { requests: SupportRequest[] }) {
                   </p>
                 </div>
                 <StatusPill tone={st.tone} icon={ICON[r.status]}>{st.label}</StatusPill>
+                </Link>
               </li>
             );
           })}
         </ul>
       )}
-      <p className="text-body-sm text-muted-foreground">We reply by email.</p>
+      <p className="text-body-sm text-muted-foreground">Open a request to read replies and answer. We also email you when the team replies.</p>
     </section>
   );
 }

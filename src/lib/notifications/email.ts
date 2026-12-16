@@ -95,7 +95,7 @@ export function renderEmail(e: QueuedEmail, siteUrl: string): RenderedEmail {
       e.listingTitle ? `${e.title}: ${e.listingTitle}.` : `${e.title}.`,
       e.body,
       e.bookingCode ? `Booking reference ${e.bookingCode}.` : null,
-      `Details: ${site}${e.notificationType === "callback_no_answer" ? "/help?help=callback" : e.bookingId ? `/bookings/${e.bookingId}` : "/notifications"}`,
+      `Details: ${site}${e.notificationType === "callback_no_answer" ? "/help?help=callback" : e.notificationType === "support_reply" ? "/help#requests-h" : e.bookingId ? `/bookings/${e.bookingId}` : "/notifications"}`,
     ].filter((line): line is string => line !== null);
     return {
       subject: e.bookingCode ? `${e.title} (${e.bookingCode})` : e.title,

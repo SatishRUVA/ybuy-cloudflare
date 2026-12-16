@@ -137,10 +137,10 @@ it("re-auth uses the TOTP timestamp and the configurable window", async () => {
 it("an over-limit refund creates an approval request instead of moving money", async () => {
   await asStaff(ADMIN);
   expect(
-    await rpc("public.staff_authorize_refund(20000, 'booking', 'bk-1', 'within limit')"),
+    await rpc("public.staff_authorize_refund(100000, 'booking', 'bk-1', 'within limit')"),
   ).toMatchObject({ ok: true, allowed: true });
   const over = await rpc<{ code: string; requestId: string }>(
-    "public.staff_authorize_refund(20001, 'booking', 'bk-2', 'over limit')",
+    "public.staff_authorize_refund(100001, 'booking', 'bk-2', 'over limit')",
   );
   expect(over).toMatchObject({ ok: false, allowed: false, code: "needs_approval" });
   await asRoot();
@@ -149,7 +149,7 @@ it("an over-limit refund creates an approval request instead of moving money", a
       `select kind, requested_cents as cents, status from public.approval_requests where id = $1`,
       [over.requestId],
     ),
-  ).toMatchObject({ kind: "refund", cents: 20001, status: "pending" });
+  ).toMatchObject({ kind: "refund", cents: 100001, status: "pending" });
   expect(await auditCount("refund_approval_requested")).toBe(1);
   await asStaff(SUPER);
   expect(
@@ -181,10 +181,11 @@ it("only a re-authenticated super admin decides an approval, once, and not their
     `insert into public.approval_requests (kind, entity_type, entity_id, requested_cents, requested_by, reason)
      values ('refund', 'booking', 'bk-1', 50000, '${ADMIN}', 'over limit') returning id`,
   );
+  // A supervisor (stored 'admin') decides only agents' refund requests within their limit.
   await asStaff(ADMIN);
   expect(await rpc(`public.staff_decide_approval('${id}', true, 'approve')`)).toMatchObject({
     ok: false,
-    code: "forbidden",
+    code: "needs_admin",
   });
   await asStaff(SUPER, { ageMinutes: 11 });
   expect(await rpc(`public.staff_decide_approval('${id}', true, 'approve')`)).toMatchObject({
@@ -275,9 +276,9 @@ it("default and changed refund limits come from config and stay ordered", async 
       `select refund_limit_cents as per, refund_daily_limit_cents as daily from public.staff_members where user_id = $1`,
       [id],
     ),
-  ).toMatchObject({ per: 20000, daily: 100000 });
+  ).toMatchObject({ per: 100000, daily: 500000 });
   await t.db.query(
-    "update public.platform_config set default_admin_refund_limit_cents = 30000, default_admin_refund_daily_limit_cents = 90000",
+    "update public.platform_config set default_admin_refund_limit_cents = 30000, default_admin_refund_daily_limit_cents = 600000",
   );
   const id2 = "00000000-0000-4000-8000-000000000024";
   await t.db.query("insert into auth.users (id, email) values ($1, 'limits2@ybuy.test')", [id2]);

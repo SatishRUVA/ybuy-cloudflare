@@ -382,8 +382,8 @@ export function RefundsView() {
     if (result.allowed === false || result.needsApproval || result.requestId) {
       setApproval(
         result.requestId
-          ? `Approval request ${result.requestId} was sent to Control.`
-          : "Approval requested. The refund waits for Control approval.",
+          ? `Over your limit: approval request ${result.requestId} was sent to a supervisor or an Admin.`
+          : "Approval requested. The refund waits for a supervisor or an Admin.",
       );
       toast.success("Sent to Approvals.");
     } else {

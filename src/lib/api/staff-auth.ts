@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { callStaffRpc, StaffRpcError } from "@/lib/supabase/rpc";
 
-export type StaffRole = "admin" | "super_admin";
+export type StaffRole = "agent" | "admin" | "super_admin";
 
 export type StaffSession = {
   userId: string;

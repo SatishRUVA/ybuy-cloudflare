@@ -7,7 +7,8 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DetailPanel } from "./detail-panel";
 import { GlobalSearch } from "./global-search";
-import { PORTAL_NAV, portalLabel, portalSubtitle, type PortalId, type PortalNavItem } from "./portal-nav";
+import { PORTAL_NAV, portalHome, portalLabel, portalSubtitle, type PortalId, type PortalNavItem } from "./portal-nav";
+import { hasRole, roleLabel } from "@/lib/staff/roles";
 import type { StaffSession } from "@/lib/api/staff-auth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { cn } from "@/lib/utils/cn";
@@ -34,7 +35,7 @@ export function PortalShell({ portal, session, children }: PortalShellProps) {
 
   function navList(onNavigate?: () => void) {
     let section: string | undefined;
-    return PORTAL_NAV[portal].map((item) => {
+    return PORTAL_NAV[portal].filter((item) => hasRole(session?.role, item.minRole)).map((item) => {
       const heading = item.section && item.section !== section ? item.section : null;
       section = item.section ?? section;
       const active = item.href ? pathname === item.href : false;
@@ -42,9 +43,6 @@ export function PortalShell({ portal, session, children }: PortalShellProps) {
         <>
           <item.icon aria-hidden="true" className="size-5 shrink-0" />
           <span className="truncate">{item.label}</span>
-          {item.superAdminOnly && session?.role !== "super_admin" ? (
-            <Shield aria-hidden="true" className="ml-auto size-4 shrink-0 opacity-60" />
-          ) : null}
         </>
       );
       return (
@@ -90,7 +88,7 @@ export function PortalShell({ portal, session, children }: PortalShellProps) {
     >
       <div className="flex flex-1">
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-card px-4 py-6 lg:flex">
-          <Link href={`/${portal}`} className="mb-6 flex items-center gap-2 px-3">
+          <Link href={portalHome(portal, session?.role)} className="mb-6 flex items-center gap-2 px-3">
             {portal === "control" ? (
               <ShieldCheck aria-hidden="true" className="size-6 text-primary" />
             ) : (
@@ -119,18 +117,20 @@ export function PortalShell({ portal, session, children }: PortalShellProps) {
             <div className="order-3 w-full md:order-none md:w-auto md:flex-1">
               <GlobalSearch compact />
             </div>
-            <Link
-              href={`/${other}`}
-              className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-label-md hover:border-primary hover:text-primary"
-            >
-              {other === "control" ? "Control center" : "Admin portal"}
-            </Link>
+            {portal === "admin" && session?.role !== "super_admin" ? null : (
+              <Link
+                href={`/${other}`}
+                className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-label-md hover:border-primary hover:text-primary"
+              >
+                {other === "control" ? "Control center" : "Admin portal"}
+              </Link>
+            )}
             {session ? (
               <div className="flex items-center gap-2">
                 <span className="hidden text-right sm:block">
                   <span className="block text-label-md">{session.email ?? "Staff member"}</span>
                   <span className="block text-body-sm text-muted-foreground">
-                    {session.role === "super_admin" ? "Super Admin" : "Admin"}
+                    {roleLabel(session.role)}
                   </span>
                 </span>
                 <Button variant="ghost" size="sm" onClick={() => void signOut()} aria-label="Sign out">

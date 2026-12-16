@@ -14,7 +14,7 @@ const COPY: Record<Kind, { icon: typeof Lock; title: string; description: string
   no_access: {
     icon: Lock,
     title: "No access",
-    description: "This account is not an active staff member with access to this portal.",
+    description: "Your staff role doesn't include this page, or this account isn't active staff.",
   },
   error: {
     icon: AlertTriangle,
