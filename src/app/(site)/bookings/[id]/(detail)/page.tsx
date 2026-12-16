@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
 import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
@@ -17,6 +18,7 @@ import { Banner } from "@/components/ui/banner";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import { signInUrl } from "@/lib/auth/redirect";
+import { loadBookingTimeline } from "@/lib/dashboard/booking-timeline";
 import { BOOKING_STATUS, NEXT_ACTION } from "@/lib/dashboard/format";
 import type { BookingDetail } from "@/lib/dashboard/schema";
 import { getRenterBookingDetail } from "@/lib/dashboard/service";
@@ -129,32 +131,6 @@ function Handoff({ d }: { d: BookingDetail }) {
   );
 }
 
-function Progress({ d }: { d: BookingDetail }) {
-  const steps = [
-    { label: "Booked", done: true, detail: null },
-    { label: "Confirmed", done: Boolean(d.confirmedAt), detail: d.confirmedAt ? <LocalTime iso={d.confirmedAt} /> : null },
-    { label: "Picked up", done: ["in_progress", "return_due", "overdue", "owner_review", "completed"].includes(d.status), detail: <>Scheduled {formatDateSpan(d.startDate, d.startDate)}</> },
-    { label: "Returned", done: ["owner_review", "completed"].includes(d.status), detail: <>Scheduled {formatDateSpan(d.endDate, d.endDate)}</> },
-    { label: "Complete", done: d.status === "completed", detail: null },
-  ];
-  return (
-    <section aria-labelledby="progress-heading" className="rounded-lg border border-border bg-card p-5">
-      <h2 id="progress-heading" className="mb-4 text-title-lg">Progress</h2>
-      <ol className="flex flex-col gap-3">
-        {steps.map((step) => (
-          <li key={step.label} className="flex gap-3">
-            <span aria-hidden="true" className={step.done ? "mt-1 size-4 shrink-0 rounded-full border-2 border-primary bg-primary" : "mt-1 size-4 shrink-0 rounded-full border-2 border-border"} />
-            <div>
-              <p className="text-title-md">{step.label}<span className="sr-only">{step.done ? ", completed" : ", not yet completed"}</span></p>
-              {step.detail ? <p className="text-body-md text-muted-foreground">{step.detail}</p> : null}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 /** Renter booking detail. The exact pickup address only comes back for a confirmed, paid booking. */
 export default async function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -164,6 +140,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   if (!db || !user) redirect(signInUrl(`/bookings/${id}`));
   const d = await getRenterBookingDetail(db, id);
   if (!d) return <OwnerBookingView db={db} id={id} />;
+  const timeline = await loadBookingTimeline(db, id);
 
   const status = BOOKING_STATUS[d.status];
   const next = NEXT_ACTION[d.nextAction];
@@ -213,7 +190,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
       {d.nextAction === "continue_payment" ? <PendingActions bookingId={d.id} canCancel={!d.isAuction} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-          <Progress d={d} />
+          <BookingProgress status={d.status} startDate={d.startDate} endDate={d.endDate} role="renter" timeline={timeline} confirmedAt={d.confirmedAt} />
           {HANDOFF_STATUSES.has(d.status) ? (
             <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
           ) : null}

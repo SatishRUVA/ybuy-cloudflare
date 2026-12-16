@@ -35,7 +35,7 @@ test("shows populated activity and captures signed-in prototype parity", async (
   await expect(page.getByText("Renting", { exact: true })).toBeVisible();
   await expect(page.getByText("Lending", { exact: true })).toBeVisible();
   await expect(page.getByText("$120.00")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Claims and disputes" })).toHaveAttribute("href", "/activity/bookings");
+  await expect(page.getByRole("link", { name: "Claims and disputes" })).toHaveAttribute("href", "/activity/claims");
   await expect(page.getByText("Unavailable", { exact: false })).toHaveCount(0);
 
   mkdirSync(".logs/parity/v3b", { recursive: true });

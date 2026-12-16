@@ -16,6 +16,7 @@ import type {
   OwnerListing,
   OwnerSummary,
 } from "@/lib/dashboard/schema";
+import type { ListingMetrics } from "@/lib/payments/owner-data";
 import { formatCents } from "@/lib/search/format";
 import { Thumb, cardClass } from "./dash-ui";
 import { MoneyFlagPills } from "./money-flags";
@@ -89,7 +90,7 @@ export function SummaryCards({ s }: { s: OwnerSummary }) {
   );
 }
 
-export function OwnerListingRow({ l }: { l: OwnerListing }) {
+export function OwnerListingRow({ l, m }: { l: OwnerListing; m?: ListingMetrics | null }) {
   const status = LISTING_STATUS[l.status];
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card" data-testid="owner-listing" aria-label={l.title}>
@@ -106,6 +107,15 @@ export function OwnerListingRow({ l }: { l: OwnerListing }) {
           </StatusPill>
           {l.publicCode ? <span className="font-mono text-body-sm text-muted-foreground">{l.publicCode}</span> : null}
         </div>
+        {m ? (
+          <div className="flex flex-col gap-1 text-body-md" data-testid="owner-listing-metrics">
+            {m.dailyRateCents !== null ? <p className="text-muted-foreground">{formatCents(m.dailyRateCents)}/day</p> : null}
+            <p className="text-foreground">
+              {m.upcomingCount === 0 ? "No upcoming bookings" : `${m.upcomingCount} upcoming ${m.upcomingCount === 1 ? "booking" : "bookings"}`}
+            </p>
+            <p className="text-body-sm text-muted-foreground">{formatCents(m.paidOutCents)} paid out</p>
+          </div>
+        ) : null}
         {l.status === "closed" ? (
           <p className="text-body-md text-muted-foreground">
             This listing closed. Reopen it for another window with the same details. Existing bookings aren&apos;t affected.

@@ -8,6 +8,7 @@ import { SectionNav } from "@/components/dashboard/section-nav";
 import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { PageContainer } from "@/components/layout/page-container";
 import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import { EarningsByItem, EarningsChart } from "@/components/owner/earnings-history";
 import { TaxFormsSection } from "@/components/owner/tax-forms-section";
 import { LocalTime } from "@/components/ui/local-time";
 import { Banner } from "@/components/ui/banner";
@@ -16,6 +17,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
 import { getPayoutAccount } from "@/lib/payments/connect";
 import {
+  EARNINGS_STATUS,
   EarningsPageSchema,
   EarningsSummarySchema,
   EarningsTabSchema,
@@ -23,6 +25,7 @@ import {
   type EarningsRow,
   type EarningsTab,
 } from "@/lib/payments/earnings";
+import { loadEarningsHistory } from "@/lib/payments/owner-data";
 import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -37,15 +40,7 @@ const TABS: Record<EarningsTab, { label: string; empty: string }> = {
   on_hold: { label: "On hold", empty: "Nothing is on hold." },
 };
 
-const STATUS: Record<string, string> = {
-  pending: "Booking in progress",
-  scheduled: "Scheduled",
-  accruing: "Waiting for payouts",
-  failed: "Retrying",
-  transferred: "Paid out",
-  paused: "On hold",
-  cancelled: "Cancelled",
-};
+const STATUS = EARNINGS_STATUS;
 
 const DEDUCTION: Record<EarningsDeduction["kind"], string> = {
   cancellation_fee: "Cancellation fee",
@@ -134,10 +129,11 @@ export default async function OwnerEarningsPage({
   const admin = getSupabaseAdminClient();
   if (!admin) throw new Error("Connect service unavailable");
 
-  const [s, p, payoutAccount] = await Promise.all([
+  const [s, p, payoutAccount, history] = await Promise.all([
     db.rpc("owner_earnings_summary"),
     db.rpc("owner_earnings_bookings", { p_tab: tab, p_page: page }),
     getPayoutAccount(admin, user.id),
+    loadEarningsHistory(db),
   ]);
   if (s.error || p.error) throw new Error("earnings unavailable");
   const summary = EarningsSummarySchema.parse(s.data);
@@ -209,6 +205,7 @@ export default async function OwnerEarningsPage({
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      {history ? <EarningsChart h={history} /> : null}
       <h2 className="text-title-lg">Payouts</h2>
       <SectionNav
         label="Earnings tabs"
@@ -257,7 +254,10 @@ export default async function OwnerEarningsPage({
         <Pager page={rows.page} total={rows.total} hrefFor={(n) => href(tab, n)} />
       </section>
       </div>
-      {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
+      <div className="flex min-w-0 flex-col gap-6">
+        {history ? <EarningsByItem h={history} /> : null}
+        {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
+      </div>
       </div>
     </PageContainer>
   );

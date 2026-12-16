@@ -3,9 +3,11 @@ import Link from "next/link";
 import { ContactForm } from "@/components/help/contact-form";
 import { DisputeFlow } from "@/components/help/dispute-flow";
 import { HelpHeader } from "@/components/help/help-header";
+import { YourRequests } from "@/components/help/your-requests";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { FAQ } from "@/lib/help/faq";
+import { loadCustomerHelp } from "@/lib/help/requests";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -25,6 +27,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     ? await db.from("bookings").select("public_code").eq("id", bookingId).maybeSingle()
     : { data: null };
   const bookingCode = typeof booking?.public_code === "string" ? booking.public_code : null;
+  const help = user && db ? await loadCustomerHelp(db) : null;
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <HelpHeader />
@@ -33,6 +36,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <span className="flex-1"><span className="block text-title-md">Safety center</span><span className="text-body-sm text-muted-foreground">Meeting safely, protection, reporting and blocking</span></span>
         <ChevronRight aria-hidden="true" className="size-5" />
       </Link>
+      {help ? <YourRequests requests={help.tickets} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section id="dispute" aria-labelledby="dispute-h" className="scroll-mt-24 rounded-lg border border-border bg-card p-4">
           <h2 id="dispute-h" className="mb-3 text-title-lg text-foreground">Booking problems and disputes</h2>

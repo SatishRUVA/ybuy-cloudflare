@@ -59,6 +59,7 @@ function reset() {
     payoutAccounts: new Map(), // user id -> payout account fixture
     cancel: new Map(), // Phase 9b: booking id -> { quote, ownerRow, nextTier } seeded by /__mock/cancel
     earnings: new Map(), // Phase 9b: user id -> { summary, pages } seeded by /__mock/earnings
+    ownerData: new Map(), // Phase 14v: user id -> { bookingEarnings, metrics, calendars, history, claims } seeded by /__mock/owner-data
     balances: [], // Phase 9d: renter balances seeded by /__mock/balances ({ renterId, ...item, status })
     stripe: {
       sessions: new Map(), // id -> session
@@ -142,7 +143,11 @@ function portalRpc(req, name, a) {
     if (!me) return { ok: false, code: "forbidden" };
     const b = a.p_booking ? [a.p_booking] : null;
     return {
-      tickets: portal.tickets.filter((t) => !t.customerId || t.customerId === me.id),
+      // customer_help() shape: the customer sees topic, kind, status, message and when it was opened.
+      tickets: portal.tickets.filter((t) => !t.customerId || t.customerId === me.id).map((t) => ({
+        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact", status: t.status,
+        message: t.message ?? "", createdAt: t.createdAt,
+      })),
       disputes: portal.disputes.filter((d) =>
         (!b || d.bookingId === b[0]) && (!d.openedBy || d.openedBy === me.id)),
     };
@@ -1878,6 +1883,8 @@ const server = createServer(async (req, res) => {
           createdAt: t.createdAt ?? now(),
           waitingSince: t.waitingSince ?? now(),
           customerId: t.customerId ?? null,
+          kind: t.kind ?? "contact",
+          message: t.message ?? "",
         };
         portal.tickets.push(item);
         portal.ticketMessages.push({
@@ -3075,6 +3082,43 @@ const server = createServer(async (req, res) => {
       const c = state.cancel.get(body().bookingId);
       if (c?.nextTier) c.quote = { ...c.quote, ...c.nextTier };
       return json(res, 200, { ok: true });
+    }
+    if (p === "/__mock/owner-data") {
+      const b = body();
+      state.ownerData.set(b.userId, b);
+      return json(res, 200, { ok: true });
+    }
+    if (
+      p === "/rest/v1/rpc/owner_booking_earnings" || p === "/rest/v1/rpc/owner_listing_metrics" ||
+      p === "/rest/v1/rpc/owner_listing_calendar" || p === "/rest/v1/rpc/owner_earnings_history"
+    ) {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      const d = state.ownerData.get(user.id) ?? {};
+      const a = body();
+      if (p.endsWith("owner_booking_earnings")) return json(res, 200, d.bookingEarnings?.[a.p_booking] ?? null);
+      if (p.endsWith("owner_listing_metrics")) return json(res, 200, d.metrics ?? []);
+      if (p.endsWith("owner_listing_calendar")) {
+        const cal = d.calendars?.[a.p_listing] ?? { bookings: [], requests: [], blocked: [] };
+        const inRange = (s, e) => s <= a.p_to && e >= a.p_from;
+        return json(res, 200, {
+          bookings: cal.bookings.filter((x) => inRange(x.startDate, x.endDate)),
+          requests: cal.requests.filter((x) => inRange(x.startDate, x.endDate)),
+          blocked: cal.blocked.filter((x) => inRange(x.startsOn, x.endsOn)),
+        });
+      }
+      const months = Array.from({ length: a.p_months ?? 6 }, (_, i) => {
+        const dt = new Date();
+        dt.setUTCDate(1);
+        dt.setUTCMonth(dt.getUTCMonth() - ((a.p_months ?? 6) - 1 - i));
+        return { month: dt.toISOString().slice(0, 7), paidOutCents: 0 };
+      });
+      return json(res, 200, d.history ?? { timeZone: "UTC", months, items: [] });
+    }
+    if (p === "/rest/v1/damage_claims" && req.method === "GET") {
+      const user = bearerUser(req);
+      if (!user) return json(res, 401, { code: "42501", message: "permission denied" });
+      return json(res, 200, state.ownerData.get(user.id)?.claims ?? []);
     }
     if (p === "/__mock/earnings") {
       const b = body();

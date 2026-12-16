@@ -47,7 +47,7 @@ test("report and block a person, hide their listing, and keep message history wi
   await expect(page.getByText("Olivia O. is blocked.")).toBeVisible();
 
   await page.goto("/search?q=Extension%20ladder");
-  await expect(page.getByRole("heading", { name: "No items match" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing matches yet" })).toBeVisible();
   await page.goto(`/bookings/${BOOKING}/messages`);
   await expect(
     page.getByTestId("thread").getByTestId("message").getByText("Pickup is at noon.", { exact: true }),
@@ -81,7 +81,7 @@ test("a blocked pair cannot send messages, book, or reply to a request", async (
   expect(results.reply.status).toBe(403);
 
   await page.goto(`/book/${LISTING}/review?start=2027-03-10&end=2027-03-11&qty=1&handoff=pickup`);
-  await expect(page.getByRole("heading", { name: "Review your booking" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirm and pay" })).toBeVisible();
   const bookingResponse = page.waitForResponse((response) =>
     response.url().endsWith("/api/bookings") && response.request().method() === "POST",
   );
@@ -118,6 +118,6 @@ test("safety and home describe card payments and optional protection accurately"
   await expect(page.getByText(/Owners receive payouts through Stripe/)).toBeVisible();
   await expect(page.getByText(/Optional damage protection is offered for eligible items/)).toBeVisible();
   await page.goto("/");
-  await expect(page.getByText("Owners receive payouts through Stripe.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Card payments at checkout", { exact: true })).toBeVisible();
   await expect(page.getByText("Optional damage protection", { exact: true })).toBeVisible();
 });

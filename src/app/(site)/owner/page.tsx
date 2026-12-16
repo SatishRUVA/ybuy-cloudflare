@@ -26,6 +26,7 @@ import {
   getOwnerListings,
   getOwnerSummary,
 } from "@/lib/dashboard/service";
+import { loadListingMetrics } from "@/lib/payments/owner-data";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Your activity · Owning", robots: { index: false } };
@@ -54,12 +55,13 @@ export default async function OwnerDashboardPage({
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/owner"));
 
-  const [summary, listings, bookings, auctions, earnings] = await Promise.all([
+  const [summary, listings, bookings, auctions, earnings, metrics] = await Promise.all([
     getOwnerSummary(db),
     section === "listings" ? getOwnerListings(db, page) : null,
     section === "bookings" ? getOwnerBookings(db, page) : null,
     section === "auctions" ? getOwnerAuctions(db, page) : null,
     db.rpc("owner_earnings_summary"),
+    section === "listings" ? loadListingMetrics(db) : null,
   ]);
   const held = EarningsSummarySchema.safeParse(earnings.data);
   // Earnings wait until payout setup is done; say so only when there is something waiting.
@@ -103,7 +105,7 @@ export default async function OwnerDashboardPage({
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listings.items.map((l) => (
                 <li key={l.id}>
-                  <OwnerListingRow l={l} />
+                  <OwnerListingRow l={l} m={metrics?.get(l.id)} />
                 </li>
               ))}
               <li>

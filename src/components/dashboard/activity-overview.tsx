@@ -14,7 +14,7 @@ import { formatCents } from "@/lib/search/format";
 const card = "rounded-xl border border-border bg-card p-5 shadow-card";
 const shortcuts = [
   { href: "/owner/listings/new", label: "List something", icon: Plus },
-  { href: "/activity/bookings", label: "Claims and disputes", icon: ShieldAlert },
+  { href: "/activity/claims", label: "Claims and disputes", icon: ShieldAlert },
   { href: "/help", label: "Support", icon: LifeBuoy },
   { href: "/bids", label: "Live bids", icon: Gavel },
 ];

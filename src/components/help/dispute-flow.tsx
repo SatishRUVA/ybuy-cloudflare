@@ -272,12 +272,6 @@ export function DisputeFlow({
           </article>
         ))}
       </section>
-      {data?.tickets.length ? (
-        <p className="text-body-sm text-muted-foreground">
-          You also have {data.tickets.length} support {data.tickets.length === 1 ? "message" : "messages"}. See the
-          replies we sent to your email.
-        </p>
-      ) : null}
     </div>
   );
 }

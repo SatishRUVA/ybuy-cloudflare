@@ -90,7 +90,7 @@ test("uploads a compressed profile photo and rejects bad files", async ({ page, 
   expect(state.profiles[0]?.avatar_path).toBe(object?.replace("avatars/", ""));
 });
 
-test("completes onboarding, returns to the destination and wires the mode switch", async ({
+test("completes onboarding, returns to the destination and shows the Activity tabs", async ({
   page,
   request,
 }) => {
@@ -114,29 +114,19 @@ test("completes onboarding, returns to the destination and wires the mode switch
   await page.getByRole("button", { name: "Skip anyway" }).click();
   await expect(page).toHaveURL(/\/activity$/);
 
-  // Renting → Owning persists on the profile and moves to the owner dashboard.
   await gotoHydrated(page, "/activity");
-  const modes = page.getByRole("navigation", { name: "Account mode" });
-  await expect(modes.getByRole("link", { name: "Renting" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await modes.getByRole("link", { name: "Owning" }).click();
-  await expect(page).toHaveURL(/\/owner$/);
-  await expect(modes.getByRole("link", { name: "Owning" })).toHaveAttribute("aria-current", "page");
-  const state = await mockState(request);
-  expect(state.profiles[0]?.active_mode).toBe("owning");
-  expect(state.profiles[0]?.owner_enabled_at).not.toBeNull();
+  const tabs = page.getByRole("navigation", { name: "Activity sections" });
+  await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Bookings" })).toHaveAttribute("href", "/activity/bookings");
+  await expect(tabs.getByRole("link", { name: "Listings" })).toHaveAttribute("href", "/owner/listings");
+  await expect(tabs.getByRole("link", { name: "Earnings" })).toHaveAttribute("href", "/owner/earnings");
   await expectNoA11yViolations(page);
 
-  // Mode survives a reload (real state, not the URL).
   await page.reload();
-  await expect(
-    page.getByRole("navigation", { name: "Account mode" }).getByRole("link", { name: "Owning" }),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   // Finished users don't see onboarding again.
   await page.goto("/onboarding");
-  await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
+  await expect(page).toHaveURL(/\/activity$/);
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -155,7 +145,6 @@ test(`verifies the onboarding phone using a phone-change SMS code (${reducedMoti
   await expect(celebration.getByRole("status")).toHaveText("500 points added. 5 dollars rental credit.");
   await expect(celebration.getByRole("button", { name: "Continue" })).toBeFocused();
   await expect(celebration.locator(".tabular-nums")).toHaveText("+500");
-  await expect(page.locator("[data-site-header]")).toContainText("500");
   if (reducedMotion === "reduce") {
     await expect(page.locator("[data-reward-confetti]")).toHaveCount(0);
     expect(await celebration.evaluate((element) => getComputedStyle(element).animationDuration)).toBe("0.16s");
@@ -164,7 +153,9 @@ test(`verifies the onboarding phone using a phone-change SMS code (${reducedMoti
     await expect(page.locator("[data-reward-confetti]")).toHaveCount(0, { timeout: 1500 });
   }
   await celebration.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(new URL("/", test.info().project.use.baseURL).href);
+  await expect(page).toHaveURL(/\/activity$/);
+  await gotoHydrated(page, "/account?section=rewards");
+  await expect(page.getByRole("region", { name: "Rewards" })).toContainText("500 points");
 });
 }
 
@@ -179,7 +170,7 @@ test("unverified provider email must be confirmed by email link before finishing
   });
   await gotoHydrated(page, "/sign-in");
   await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL(/\/onboarding\?next=%2Factivity$/);
   await expect(page.getByRole("heading", { name: "Email verification" })).toBeVisible();
 
   await fillProfile(page);

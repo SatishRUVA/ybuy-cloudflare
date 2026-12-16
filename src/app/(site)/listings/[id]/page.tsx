@@ -6,6 +6,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { BookingCard } from "@/components/listing/booking-card";
 import { BidDatesCard } from "@/components/listing/bid-dates-card";
 import { ListingGallery } from "@/components/listing/gallery";
+import { ListingDistance } from "@/components/listing/listing-distance";
 import { ListingTabs } from "@/components/listing/listing-tabs";
 import { OwnerCard } from "@/components/listing/owner-card";
 import { ListingReport } from "@/components/safety/listing-report";
@@ -146,6 +147,7 @@ export default async function ListingPage({ params }: Props) {
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md text-muted-foreground">
               <RatingSummary average={reviews.average} count={reviews.count} />
               {listing.area ? <span>· {listing.area}</span> : null}
+              <ListingDistance lat={listing.lat} lng={listing.lng} />
               {closed ? (
                 <StatusPill tone="neutral" icon={CalendarX2}>
                   Not available
