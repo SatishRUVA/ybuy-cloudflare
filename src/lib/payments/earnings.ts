@@ -66,3 +66,46 @@ export const EarningsResponseSchema = z.object({
   page: EarningsPageSchema,
 });
 export type EarningsResponse = z.infer<typeof EarningsResponseSchema>;
+
+/** Payout status labels shared by the earnings list and the owner booking page. */
+export const EARNINGS_STATUS: Record<string, string> = {
+  pending: "Booking in progress",
+  scheduled: "Scheduled",
+  accruing: "Waiting for payouts",
+  failed: "Retrying",
+  transferred: "Paid out",
+  paused: "On hold",
+  cancelled: "Cancelled",
+};
+
+/** owner_booking_earnings(booking): the same formulas as an owner_earnings_bookings row. */
+export const BookingEarningsSchema = z.object({
+  bookingId: z.uuid(),
+  rentalCents: z.number().int(),
+  deliveryCents: z.number().int(),
+  installationCents: z.number().int(),
+  grossCents: z.number().int(),
+  refundsCents: z.number().int(),
+  extensionCents: z.number().int(),
+  lateFeeCents: z.number().int(),
+  damageCents: z.number().int(),
+  waiverCents: z.number().int(),
+  stripeFeesCents: z.number().int(),
+  deductionsCents: z.number().int(),
+  reversedCents: z.number().int(),
+  netCents: z.number().int(),
+  status: z.string(),
+  eligibleAt: z.string().nullable(),
+  transferredAt: z.string().nullable(),
+});
+export type BookingEarnings = z.infer<typeof BookingEarningsSchema>;
+
+/** owner_earnings_history(months): paid out per profile-zone month and per item. */
+export const EarningsHistorySchema = z.object({
+  timeZone: z.string(),
+  months: z.array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), paidOutCents: z.number().int() })),
+  items: z.array(
+    z.object({ listingId: z.uuid(), title: z.string(), paidOutCents: z.number().int(), bookings: z.number().int() }),
+  ),
+});
+export type EarningsHistory = z.infer<typeof EarningsHistorySchema>;

@@ -2,6 +2,7 @@
 
 import { ChevronDown, MapPin } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LocationPicker } from "@/components/location/location-picker";
 import { useLocation } from "@/lib/location/location-context";
@@ -10,6 +11,7 @@ import { placeName } from "@/lib/location/places";
 /** Header location chip: shows the search area and opens a card to change it. */
 export function LocationChip() {
   const { place, ready, chipRef } = useLocation();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const label = place ? placeName(place) : "Set location";
 
@@ -22,7 +24,7 @@ export function LocationChip() {
           data-testid="location-chip"
           aria-label={`Location: ${label}. Change location`}
           title={label}
-          className="inline-flex min-h-11 min-w-0 max-w-36 items-center gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected sm:max-w-44"
+          className={`${pathname === "/search" ? "hidden sm:inline-flex" : "inline-flex"} min-h-11 min-w-0 max-w-36 items-center gap-1.5 rounded-full bg-surface-low px-3 text-label-lg text-foreground transition-colors hover:bg-surface-high data-[state=open]:bg-selected sm:max-w-44`}
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0 text-primary" />
           <span className="truncate sm:hidden" aria-hidden="true">

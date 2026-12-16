@@ -10,17 +10,18 @@ import { cn } from "@/lib/utils/cn";
 import type { AccountMode } from "@/lib/api/schemas/profile";
 import { isActive, primaryNav, withModeHome } from "./nav-config";
 
-type PrimaryNavProps = { unreadMessages: number; mode: AccountMode | null };
+type PrimaryNavProps = { unreadMessages: number; activityCount: number; mode: AccountMode | null };
 
 /** Desktop (lg+) primary navigation. Active item: sage tint + aria-current + medium weight. */
-export function PrimaryNav({ unreadMessages, mode }: PrimaryNavProps) {
+export function PrimaryNav({ unreadMessages, activityCount, mode }: PrimaryNavProps) {
   const pathname = usePathname();
   const reducedMotion = useReducedMotionPreference();
   return (
     <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
       {withModeHome(primaryNav, mode).map((item) => {
         const active = isActive(pathname, item);
-        const count = item.href === "/messages" ? unreadMessages : 0;
+        const isActivity = item.label === "Activity";
+        const count = item.href === "/messages" ? unreadMessages : isActivity ? activityCount : 0;
         return (
           <Link
             key={item.href}
@@ -44,9 +45,16 @@ export function PrimaryNav({ unreadMessages, mode }: PrimaryNavProps) {
             ) : null}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               {item.label}
-              <CountBadge count={count} />
+              <motion.span
+                key={count}
+                initial={reducedMotion ? false : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={reducedMotion ? { duration: 0 } : snappy}
+              >
+                <CountBadge count={count} />
+              </motion.span>
             </span>
-            {count > 0 ? <span className="sr-only">, {count} unread</span> : null}
+            {count > 0 ? <span className="sr-only">, {count} {isActivity ? "activity items" : "unread"}</span> : null}
           </Link>
         );
       })}

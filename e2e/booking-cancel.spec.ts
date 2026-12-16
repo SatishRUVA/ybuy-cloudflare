@@ -103,7 +103,7 @@ test("owner cancel shows the fee and cancellations left, and needs a reason", as
         ownerFeePending: false, cancellationsLeft: 2, ownerCents: 5000, policy,
       },
       ownerRow: {
-        id: BOOKING, listing_id: LISTING, status: "confirmed", start_date: "2099-03-10", end_date: "2099-03-12",
+        id: BOOKING, public_code: null, terms_version: null, listing_id: LISTING, status: "confirmed", start_date: "2099-03-10", end_date: "2099-03-12",
         quantity: 2, listings: { title: "Folding tables" },
       },
     },

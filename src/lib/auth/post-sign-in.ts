@@ -63,7 +63,7 @@ export async function postSignInRedirect(
   const duplicate = await resolveDuplicateAccount(supabase, user);
   if (duplicate) return duplicate;
 
-  const target = safeNextPath(next, "/");
+  const target = safeNextPath(next, "/activity");
   const { data: profile } = await supabase
     .from("profiles")
     .select("onboarding_completed_at")

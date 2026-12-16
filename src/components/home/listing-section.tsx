@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { HOME_SECTION_SIZE } from "@/lib/home/sections";
 import { useLiveAuctionMap } from "@/lib/queries/use-auction";
 import { useHomeSection } from "@/lib/queries/use-home";
@@ -15,6 +16,7 @@ import { toSearchString, type SearchFilters } from "@/lib/search/filters";
 import type { HomeLocation, HomeSectionId } from "@/lib/home/sections";
 import type { SearchResponse } from "@/lib/search/service";
 import { sectionFilters } from "@/lib/home/sections";
+import { formatDailyRate } from "@/lib/search/format";
 
 /** One homepage row backed by a real search query, with its own loading, empty and error states. */
 export function ListingSection({
@@ -26,6 +28,7 @@ export function ListingSection({
   emptyText,
   note,
   initial,
+  compact = false,
 }: {
   id: HomeSectionId;
   title: string;
@@ -36,6 +39,7 @@ export function ListingSection({
   note?: string;
   /** Server-rendered results for the default location. */
   initial?: SearchResponse | undefined;
+  compact?: boolean;
 }) {
   const query = useHomeSection(id, location, ready, initial);
   const wishlist = useWishlist();
@@ -100,10 +104,25 @@ export function ListingSection({
           }
         />
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className={compact ? "grid grid-cols-2 gap-4 lg:grid-cols-4" : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
           {data.results.slice(0, HOME_SECTION_SIZE).map((listing) => (
             <li key={listing.id} className="flex">
-              <div className="flex w-full flex-col">
+              {compact ? (
+                <article className="relative w-full overflow-hidden rounded-xl border border-border bg-card shadow-card">
+                  <div className="relative aspect-4/3 bg-surface-high">
+                    <ImageWithFallback src={listing.photoPath} alt="" fill sizes="(min-width: 64rem) 25vw, 50vw" className="object-cover" />
+                  </div>
+                  <div className="flex items-start justify-between gap-2 p-3">
+                    <div className="min-w-0">
+                      <h3 className="line-clamp-2 text-title-md text-foreground">
+                        <Link href={`/listings/${listing.id}`} className="after:absolute after:inset-0">{listing.title}</Link>
+                      </h3>
+                      {listing.area ? <p className="truncate text-label-sm text-muted-foreground">{listing.area}</p> : null}
+                    </div>
+                    <p className="shrink-0 text-label-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
+                  </div>
+                </article>
+              ) : <div className="flex w-full flex-col">
                 <ListingCard
                   listing={listing}
                   saved={wishlist.isSaved(listing.id)}
@@ -111,7 +130,7 @@ export function ListingSection({
                   auction={live.byListing.get(listing.id)}
                   clockOffsetMs={live.offsetMs}
                 />
-              </div>
+              </div>}
             </li>
           ))}
         </ul>

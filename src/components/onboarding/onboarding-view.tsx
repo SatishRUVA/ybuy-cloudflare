@@ -114,7 +114,7 @@ function OnboardingForm({
 }) {
   const params = useSearchParams();
   const queryClient = useQueryClient();
-  const next = safeNextPath(params.get("next"), "/");
+  const next = safeNextPath(params.get("next"), "/activity");
   const emailError = params.get("email_error");
   const summaryRef = useRef<HTMLDivElement>(null);
   const [phoneStep, setPhoneStep] = useState(false);

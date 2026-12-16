@@ -204,7 +204,7 @@ export function MessageThread({ bookingId, userId, online, typing, onTyping, onB
       {error ? <div className="px-3"><Banner tone="error" title={error} /></div> : null}
       {thread.blocked ? (
         <div className="p-3"><Banner tone="info" title="You can't contact this person." description={thread.blockedByViewer
-          ? <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account#blocked">Unblock this person</Link>
+          ? <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account?section=blocked">Unblock this person</Link>
           : "Messages are off. Contact Support if you need help with your booking."} /></div>
       ) : (
         <div className="space-y-2 border-t border-border p-3">

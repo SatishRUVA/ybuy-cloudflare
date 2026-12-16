@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DashHeader, Pager } from "@/components/dashboard/dash-ui";
 import { SectionNav } from "@/components/dashboard/section-nav";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import {
   OwnerAuctionRow,
   OwnerBookingRow,
@@ -25,6 +26,7 @@ import {
   getOwnerListings,
   getOwnerSummary,
 } from "@/lib/dashboard/service";
+import { loadListingMetrics } from "@/lib/payments/owner-data";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Your activity · Owning", robots: { index: false } };
@@ -53,23 +55,25 @@ export default async function OwnerDashboardPage({
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/owner"));
 
-  const [summary, listings, bookings, auctions, earnings] = await Promise.all([
+  const [summary, listings, bookings, auctions, earnings, metrics] = await Promise.all([
     getOwnerSummary(db),
     section === "listings" ? getOwnerListings(db, page) : null,
     section === "bookings" ? getOwnerBookings(db, page) : null,
     section === "auctions" ? getOwnerAuctions(db, page) : null,
     db.rpc("owner_earnings_summary"),
+    section === "listings" ? loadListingMetrics(db) : null,
   ]);
   const held = EarningsSummarySchema.safeParse(earnings.data);
   // Earnings wait until payout setup is done; say so only when there is something waiting.
   const heldCents = held.success && !held.data.payoutsEnabled ? held.data.accruingCents : 0;
-  const href = (s: OwnerSection, p = 1) => `/owner?section=${s}${p > 1 ? `&page=${p}` : ""}`;
+  const href = (s: OwnerSection, p = 1) => `/owner/listings?section=${s}${p > 1 ? `&page=${p}` : ""}`;
   const total = listings?.total ?? bookings?.total ?? auctions?.total ?? 0;
   const by = summary.listingsByStatus;
 
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
-      <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." />
+      <DashHeader title="Your activity" intro="Listings, bookings on your items and auctions." showMode={false} />
+      <ActivityNav current="listings" />
       {heldCents > 0 ? (
         <Banner
           tone="warning"
@@ -98,12 +102,18 @@ export default async function OwnerDashboardPage({
               description="Create a draft any time. You can publish before setting up payouts."
             />
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {listings.items.map((l) => (
                 <li key={l.id}>
-                  <OwnerListingRow l={l} />
+                  <OwnerListingRow l={l} m={metrics?.get(l.id)} />
                 </li>
               ))}
+              <li>
+                <Link href="/owner/listings/new" className="flex min-h-72 h-full flex-col items-center justify-center rounded-lg border border-dashed border-border p-6 text-label-lg text-primary hover:border-primary">
+                  <span aria-hidden="true" className="text-headline-lg">+</span>
+                  List something new
+                </Link>
+              </li>
             </ul>
           )
         ) : null}

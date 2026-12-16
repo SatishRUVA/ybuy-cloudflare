@@ -1,0 +1,8 @@
+# Phase 14v-3 review
+
+- Fixed selected phone-tab contrast (5.52:1), two-line visitor listing titles, and signed-out phone navigation.
+- Added the shared Activity tabs, booking route and old query-link redirects, sign-in landing, unpaid-balance action and shortcuts. Existing renter and owner dashboards remain available.
+- Blocked: the overview is incomplete. Lending-now, calendar-month earnings, a complete action count/feed and the ordered combined booking feed need server data; see `docs/api-gaps.md`. Pickup, owner request, return-check, auction-payment and claim actions are not shown. Claims shortcut currently opens Help.
+- Parity captures in `.logs/parity/v3/`: at both widths the prototype has populated actions and booking rows; the app instead shows incomplete-data notices and two unavailable stats. The prototype uses demo data, no footer, and a narrower content area; the app retains its real shell and footer. Some prototype cards were captured during entrance motion.
+- Validation: `build:e2e`; shell (13 passed plus one new phone test passed), auth (21 passed; changed redirect expectation passed on retry), renter-dashboard (2 passed; four moved-route expectations passed on retry), owner-dashboard (7 passed), owner-earnings (2 passed); focused nav unit (6 passed); types and lint passed. Full `q:unit` did not finish after extended execution and was stopped. `lint:classes`: 82 existing findings.
+- UI checklist: selected-tab contrast measured; phone visibility checked; existing reduced-motion pill behavior retained. Complete action/count animation and populated-feed accessibility remain unverified.

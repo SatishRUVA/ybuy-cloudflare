@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
 import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
@@ -10,12 +11,14 @@ import { ListingWindow } from "@/components/booking/listing-window";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
 import { PendingActions } from "@/components/dashboard/pending-actions";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { Thumb } from "@/components/dashboard/dash-ui";
 import { PageContainer } from "@/components/layout/page-container";
 import { Banner } from "@/components/ui/banner";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
 import { signInUrl } from "@/lib/auth/redirect";
+import { loadBookingTimeline } from "@/lib/dashboard/booking-timeline";
 import { BOOKING_STATUS, NEXT_ACTION } from "@/lib/dashboard/format";
 import type { BookingDetail } from "@/lib/dashboard/schema";
 import { getRenterBookingDetail } from "@/lib/dashboard/service";
@@ -61,7 +64,7 @@ function Breakdown({ d }: { d: BookingDetail }) {
   return (
     <section aria-labelledby="quote-title" className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       <h2 id="quote-title" className="text-title-md text-foreground">
-        Price breakdown
+        {d.confirmedAt ? "What you paid" : "Price breakdown"}
       </h2>
       <dl className="flex flex-col gap-2" data-testid="breakdown">
         {lines.map(([label, cents]) => (
@@ -83,7 +86,7 @@ function Handoff({ d }: { d: BookingDetail }) {
   return (
     <section aria-labelledby="handoff-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
       <h2 id="handoff-title" className="text-title-md text-foreground">
-        {d.handoff === "pickup" ? "Pickup" : "Delivery"}
+        Handoff
       </h2>
       {d.handoff === "pickup" && d.pickup ? (
         d.pickup.addressVisible && d.pickup.address ? (
@@ -123,6 +126,7 @@ function Handoff({ d }: { d: BookingDetail }) {
       {d.handoff === "pickup" ? (
         <p className="text-body-md text-muted-foreground">Pick up on {formatDateSpan(d.startDate, d.startDate)}.</p>
       ) : null}
+      <p className="text-body-md text-muted-foreground">Return on {formatDateSpan(d.endDate, d.endDate)}.</p>
     </section>
   );
 }
@@ -136,12 +140,14 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   if (!db || !user) redirect(signInUrl(`/bookings/${id}`));
   const d = await getRenterBookingDetail(db, id);
   if (!d) return <OwnerBookingView db={db} id={id} />;
+  const timeline = await loadBookingTimeline(db, id);
 
   const status = BOOKING_STATUS[d.status];
   const next = NEXT_ACTION[d.nextAction];
   const units = `${d.quantity} ${d.quantity === 1 ? "unit" : "units"}`;
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
+      <ActivityNav current="bookings" />
       <Link href="/activity" className="inline-flex min-h-11 items-center gap-1 text-label-lg text-primary hover:underline">
         <ChevronLeft aria-hidden="true" className="size-5" />
         Your activity
@@ -182,27 +188,30 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         />
       ) : null}
       {d.nextAction === "continue_payment" ? <PendingActions bookingId={d.id} canCancel={!d.isAuction} /> : null}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <BookingProgress status={d.status} startDate={d.startDate} endDate={d.endDate} role="renter" timeline={timeline} confirmedAt={d.confirmedAt} />
+          {HANDOFF_STATUSES.has(d.status) ? (
+            <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
+          ) : null}
+          {["confirmed", "ready", "in_progress"].includes(d.status) ? <ExtensionPanel bookingId={d.id} role="renter" /> : null}
+          {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
+          <Handoff d={d} />
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/help?booking=${d.id}#dispute`} className="inline-flex min-h-11 items-center text-label-lg text-muted-foreground hover:text-foreground">
+              Report a problem
+            </Link>
+            {d.status === "confirmed" || d.status === "ready" ? (
+              d.isAuction ? (
+                <p className="text-body-md text-muted-foreground" data-testid="cancel-help">Need to cancel? Contact support.</p>
+              ) : (
+                <CancelBookingDialog bookingId={d.id} role="renter" />
+              )
+            ) : null}
+          </div>
+        </div>
         <Breakdown d={d} />
-        <Handoff d={d} />
       </div>
-      {HANDOFF_STATUSES.has(d.status) ? (
-        <HandoffPanel bookingId={d.id} listingId={d.listingId} startDate={d.startDate} endDate={d.endDate} />
-      ) : null}
-      {["confirmed", "ready", "in_progress"].includes(d.status) ? <ExtensionPanel bookingId={d.id} role="renter" /> : null}
-      {d.status === "completed" ? <ReviewPanel bookingId={d.id} /> : null}
-      <Link href={`/help?booking=${d.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
-        Report a problem
-      </Link>
-      {d.status === "confirmed" || d.status === "ready" ? (
-        d.isAuction ? (
-          <p className="text-body-md text-muted-foreground" data-testid="cancel-help">
-            Need to cancel? Contact support.
-          </p>
-        ) : (
-          <CancelBookingDialog bookingId={d.id} role="renter" />
-        )
-      ) : null}
     </PageContainer>
   );
 }

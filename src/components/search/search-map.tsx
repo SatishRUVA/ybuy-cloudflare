@@ -3,9 +3,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { LngLatBounds, Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ImageWithFallback } from "@/components/ui/image-with-fallback";
 import { publicEnv } from "@/lib/env";
 import { formatDailyRate } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
@@ -49,6 +50,7 @@ export default function SearchMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<MapListingPreview | null>(null);
+  const selectedListing = results.find((result) => result.id === selected?.id);
 
   useEffect(() => {
     if (!container.current) return;
@@ -153,6 +155,69 @@ export default function SearchMap({
     if (selected && !results.some((result) => result.id === selected.id)) setSelected(null);
   }, [results, selected]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const markers = results.flatMap((result) => {
+      if (result.lat === null || result.lng === null) return [];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "rounded-full border border-border bg-card px-3 py-2 text-label-md font-semibold text-foreground shadow-raised";
+      button.textContent = formatDailyRate(result.dailyRateCents);
+      button.setAttribute("aria-label", `${result.title}, ${button.textContent}`);
+      button.addEventListener("click", () => setSelected({
+        id: result.id, title: result.title, price: formatDailyRate(result.dailyRateCents), area: result.area ?? "",
+      }));
+      const marker = new Marker({ element: button }).setLngLat([result.lng, result.lat]).addTo(map);
+      return [{ marker, button, lat: result.lat, lng: result.lng }];
+    });
+    const separate = () => {
+      const placed: { left: number; right: number; top: number; bottom: number }[] = [];
+      for (const { marker, button, lat, lng } of markers) {
+        const point = map.project([lng, lat]);
+        const width = button.offsetWidth;
+        const height = button.offsetHeight;
+        const bounds = map.getContainer().getBoundingClientRect();
+        const fits = (box: { left: number; right: number; top: number; bottom: number }) =>
+          !placed.some((other) =>
+            box.left < other.right + 4 && box.right + 4 > other.left &&
+            box.top < other.bottom + 4 && box.bottom + 4 > other.top,
+          );
+        let box = { left: point.x - width / 2, right: point.x + width / 2, top: point.y - height / 2, bottom: point.y + height / 2 };
+        if (!fits(box)) {
+          let found = false;
+          for (let ring = 1; ring <= markers.length && !found; ring++) {
+            for (let dy = -ring; dy <= ring && !found; dy++) {
+              for (let dx = -ring; dx <= ring && !found; dx++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+                const x = point.x + dx * (width + 4);
+                const y = point.y + dy * (height + 4);
+                const candidate = { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+                if (candidate.left >= 0 && candidate.top >= 0 && candidate.right <= bounds.width && candidate.bottom <= bounds.height && fits(candidate)) {
+                  box = candidate;
+                  found = true;
+                }
+              }
+            }
+          }
+          if (!found) {
+            box = { ...box, top: Math.max(...placed.map((other) => other.bottom)) + 4, bottom: Math.max(...placed.map((other) => other.bottom)) + 4 + height };
+          }
+        }
+        marker.setOffset([(box.left + box.right) / 2 - point.x, (box.top + box.bottom) / 2 - point.y]);
+        placed.push(box);
+      }
+    };
+    map.on("move", separate);
+    map.on("resize", separate);
+    separate();
+    return () => {
+      map.off("move", separate);
+      map.off("resize", separate);
+      markers.forEach(({ marker }) => marker.remove());
+    };
+  }, [results]);
+
   if (failed) {
     return (
       <div
@@ -164,20 +229,25 @@ export default function SearchMap({
     );
   }
   return (
-    <div className="relative size-full">
+    <div className="relative w-full">
       <div
         ref={container}
         data-testid="search-map"
         role="region"
         aria-label="Map of approximate listing areas"
-        className="size-full overflow-hidden rounded-lg"
+        className="h-96 w-full overflow-hidden rounded-lg border border-border sm:h-144"
       />
       {selected ? (
         <section
           aria-label="Selected listing preview"
           data-testid="map-pin-preview"
-          className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-raised"
+          className="relative z-10 mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 shadow-raised"
         >
+          {selectedListing?.photoPath ? (
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-lg">
+              <ImageWithFallback src={selectedListing.photoPath} alt="" fill sizes="64px" className="object-cover" />
+            </div>
+          ) : null}
           <div className="min-w-0">
             <h3 className="truncate text-title-md text-foreground">{selected.title}</h3>
             <p className="truncate text-body-md text-muted-foreground">

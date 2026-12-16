@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleDollarSign, MessageCircle, Plus } from "lucide-react";
+import { Bell, CircleDollarSign, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { signInUrl } from "@/lib/auth/redirect";
 import { PAY_NOW_URL } from "@/lib/payments/pay-now";
 import { formatCents } from "@/lib/search/format";
 import { UserMenu } from "./user-menu";
-import { PointsBalance } from "@/components/account/points-balance";
 
 const LIST_ITEM_HREF = "/owner/listings/new";
 
@@ -43,10 +42,10 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
   if (viewer.status === "signed-out") {
     return (
       <div className="flex items-center gap-2">
-        <Button asChild variant="accent" size="sm" className="hidden sm:inline-flex">
+        <Button asChild variant="accent" size="sm" className="hidden lg:inline-flex">
           <Link href={signInUrl(LIST_ITEM_HREF)}>
             <Plus aria-hidden="true" />
-            List item
+            List an item
           </Link>
         </Button>
         <Button asChild size="sm">
@@ -56,13 +55,10 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
     );
   }
 
-  const { messages, notifications } = viewer.unread;
+  const { notifications } = viewer.unread;
   const due = viewer.unpaidBalanceCents;
   return (
     <div className="flex items-center gap-2">
-      <Link href="/account" prefetch={false} className="hidden rounded-full hover:bg-selected sm:inline-flex">
-        <PointsBalance userId={viewer.user.id} compact />
-      </Link>
       {due > 0 ? (
         <Link
           href={PAY_NOW_URL}
@@ -77,24 +73,16 @@ export function HeaderActions({ viewer }: { viewer: Viewer | undefined }) {
         </Link>
       ) : null}
       <IconButton
-        href="/messages"
-        prefetch={false}
-        icon={MessageCircle}
-        label={unreadLabel("Messages", messages)}
-        badgeCount={messages}
-        className="lg:hidden"
-      />
-      <IconButton
         href="/notifications"
         prefetch={false}
         icon={Bell}
         label={unreadLabel("Notifications", notifications)}
         badgeCount={notifications}
       />
-      <Button asChild variant="accent" size="sm" className="hidden sm:inline-flex">
-        <Link href={LIST_ITEM_HREF} prefetch={false}>
+      <Button asChild variant="accent" size="sm" className="px-3">
+        <Link href={LIST_ITEM_HREF} prefetch={false} aria-label="List an item">
           <Plus aria-hidden="true" />
-          List item
+          <span className="hidden lg:inline">List an item</span>
         </Link>
       </Button>
       <UserMenu viewer={viewer} />

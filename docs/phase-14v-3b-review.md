@@ -1,0 +1,7 @@
+# Phase 14v-3b review
+
+- Added caller-scoped Activity overview RPC, authenticated API and populated hub. Actions cover pickups, extension approvals, return checks, balances, auction payments and claim responses. Unpaid auction bookings remain hidden from owners.
+- Paid out this month reuses the earnings summary's net-transferred formula with calendar boundaries in the profile time zone (UTC when unset). Claims shortcut falls back to `/activity/bookings`: there is no claims list.
+- Checks: `pnpm build:e2e`; `e2e/activity-overview.spec.ts` (both tests passed; the retry test's initial alert selector also matched Next's route announcer and was fixed); `supabase/tests/activity-overview.test.ts` (four cases passed in focused runs); `supabase/tests/earnings.test.ts`; patched-function check in `supabase/tests/rental-extensions.test.ts`; `pnpm q:types`; `pnpm q:lint`. `pnpm lint:classes` reports 82 existing findings. Full unit suite intentionally not run.
+- Parity captures: `.logs/parity/v3b/` at 375 and 1280, both populated. The app retains the real shell/footer and uses real photos rather than prototype placeholders; the payout label follows the new decision. Mobile rows wrap; fixed navigation overlays full-page captures.
+- UI checklist: 44px action targets and retry checked in browser; no new dependencies or animation. Keyboard, reduced-motion and live count-change animation were not independently tested.

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoA11yViolations } from "./a11y";
-import { gotoHydrated, pickRange, resetMock } from "./helpers";
+import { gotoHydrated, pickRange, resetMock, signInWithEmailCode } from "./helpers";
 
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 
@@ -88,7 +88,8 @@ test("hero badge follows the chosen distance, including after a search", async (
   await expect(page.getByText("Nearby · 25 mi")).toBeVisible();
 });
 
-test("category chips come from the categories and open a filtered search", async ({ page }) => {
+test("category chips come from the categories and open a filtered search", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "home@example.com");
   await gotoHydrated(page, "/");
   const chips = page.getByTestId("category-chips").getByRole("link");
   await expect(chips.first()).toBeVisible();
@@ -97,8 +98,9 @@ test("category chips come from the categories and open a filtered search", async
   await expect(page).toHaveURL(/\/search\?cat=outdoors/);
 });
 
-test("category tiles stay compact at desktop width", async ({ page }, testInfo) => {
+test("category tiles stay compact at desktop width", async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-1280");
+  await signInWithEmailCode(page, request, "home@example.com");
   await gotoHydrated(page, "/");
   const tile = page.getByTestId("category-chips").getByRole("link").first();
   await expect(tile).toBeVisible();
@@ -109,7 +111,8 @@ test("category tiles stay compact at desktop width", async ({ page }, testInfo) 
   expect(bounds!.height).toBeGreaterThanOrEqual(44);
 });
 
-test("category tiles display loaded photos", async ({ page }) => {
+test("category tiles display loaded photos", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "home@example.com");
   await gotoHydrated(page, "/");
   const chips = page.getByTestId("category-chips");
   const links = chips.getByRole("link");
@@ -128,7 +131,8 @@ test("category tiles display loaded photos", async ({ page }) => {
     .toBe(true);
 });
 
-test("sections show real listings; Live bidding has only bidding listings", async ({ page }) => {
+test("sections show real listings; Live bidding has only bidding listings", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "home@example.com");
   await gotoHydrated(page, "/");
   for (const name of ["Near you", "Popular", "Live bidding"]) {
     await expect(section(page, name).getByRole("article").first()).toBeVisible();
@@ -142,7 +146,8 @@ test("sections show real listings; Live bidding has only bidding listings", asyn
   await expect(page).toHaveURL(/bidding=1/);
 });
 
-test("each section has its own loading, empty and error state", async ({ page }) => {
+test("each section has its own loading, empty and error state", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "home@example.com");
   await page.route("**/api/search?**", async (route) => {
     const k = kind(route.request().url());
     if (k === "near") {
@@ -164,7 +169,8 @@ test("each section has its own loading, empty and error state", async ({ page })
   await expectNoA11yViolations(page);
 });
 
-test("a failed section can be retried", async ({ page }) => {
+test("a failed section can be retried", async ({ page, request }) => {
+  await signInWithEmailCode(page, request, "home@example.com");
   let fail = true;
   await page.route("**/api/search?**bidding=1**", (route) =>
     fail
@@ -190,20 +196,20 @@ test("location is requested on load and re-centres the sections", async ({ page,
 
 test("home page has no axe violations", async ({ page }) => {
   await gotoHydrated(page, "/");
-  await expect(section(page, "Live bidding").getByRole("article").first()).toBeVisible();
+  await expect(section(page, "Near you").getByRole("article").first()).toBeVisible();
   await expectNoA11yViolations(page);
 });
 
 test("home page does not overflow horizontally", async ({ page }) => {
   await gotoHydrated(page, "/");
-  await expect(section(page, "Popular").getByRole("article").first()).toBeVisible();
+  await expect(section(page, "Near you").getByRole("article").first()).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(overflow).toBe(false);
 });
 
-test("signed-out home puts listings first on phones and explains renting", async ({ page }) => {
+test("signed-out home puts the hero before nearby listings and explains renting", async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await gotoHydrated(page, "/");
@@ -213,14 +219,16 @@ test("signed-out home puts listings first on phones and explains renting", async
     const nearBox = await near.boundingBox();
     const heroBox = await hero.boundingBox();
     const howBox = await page.getByText("How renting works", { exact: true }).boundingBox();
-    const categoryBox = await page.getByTestId("category-chips").boundingBox();
     expect(nearBox).not.toBeNull();
     expect(heroBox).not.toBeNull();
     expect(howBox).not.toBeNull();
-    expect(categoryBox).not.toBeNull();
-    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
-    expect(Math.max(nearBox!.y, heroBox!.y)).toBeLessThan(howBox!.y);
-    expect(width === 375 ? nearBox!.y : heroBox!.y).toBeLessThan(categoryBox!.y);
+    expect(heroBox!.y).toBeLessThan(nearBox!.y);
+    expect(nearBox!.y).toBeLessThan(howBox!.y);
+    await expect(near.getByRole("article")).toHaveCount(4);
+    for (const name of ["Popular", "Live bidding", "Got a drill in the garage?", "Why it's safe"]) {
+      await expect(section(page, name)).toHaveCount(0);
+    }
+    await expect(page.getByTestId("category-chips")).toHaveCount(0);
     for (const text of [
       "Email verification",
       "Card payments at checkout",
@@ -261,7 +269,7 @@ test("page titles contain the brand once", async ({ page }) => {
   }
 });
 
-test("signed-out home keeps one reading order and adapts the visual order", async ({ page }) => {
+test("signed-out home keeps the same reading and visual order", async ({ page }) => {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await gotoHydrated(page, "/");
@@ -278,7 +286,19 @@ test("signed-out home keeps one reading order and adapts the visual order", asyn
     const heroBox = await page.getByRole("region", { name: "Someone on your street already owns it." }).boundingBox();
     expect(nearBox).not.toBeNull();
     expect(heroBox).not.toBeNull();
-    expect(width === 375 ? nearBox!.y < heroBox!.y : heroBox!.y < nearBox!.y).toBe(true);
+    expect(heroBox!.y).toBeLessThan(nearBox!.y);
+  }
+});
+
+test("capture signed-out welcome parity", async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, "/");
+    await expect(section(page, "Near you").getByRole("article")).toHaveCount(4);
+    await page.screenshot({ path: `.logs/parity/v2/app-${width}.png`, fullPage: true, animations: "disabled" });
+    await page.goto("/ybuy-customer-prototype.html");
+    await expect(page.getByText("How renting works", { exact: true })).toBeVisible();
+    await page.screenshot({ path: `.logs/parity/v2/prototype-${width}.png`, fullPage: true, animations: "disabled" });
   }
 });
 

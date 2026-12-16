@@ -59,6 +59,16 @@ test("summary and listings list with status and actions", async ({ page, request
   await expectNoA11yViolations(page);
 });
 
+test("owner can open listing management from the listing card", async ({ page, request }) => {
+  await openOwner(page, request);
+  await page.getByRole("article", { name: "Cordless drill" }).getByRole("link", { name: "Cordless drill", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Cordless drill" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bookings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bidding" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Edit availability and blocked dates" })).toBeVisible();
+});
+
 test("pause moves a published listing to paused", async ({ page, request }) => {
   await openOwner(page, request);
   const drill = page.getByRole("article", { name: "Cordless drill" });

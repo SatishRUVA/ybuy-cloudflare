@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import type { HomeLocation } from "@/lib/home/sections";
 import { HeroSearch } from "./hero-search";
@@ -16,11 +17,13 @@ export function HomeHero({
   location,
   radiusMiles,
   onRadiusChange,
+  signedOut = false,
 }: {
   badge: string;
   location: HomeLocation;
   radiusMiles: number;
   onRadiusChange: (miles: number) => void;
+  signedOut?: boolean;
 }) {
   return (
     <section aria-labelledby="home-hero-heading" className="pt-4">
@@ -73,7 +76,16 @@ export function HomeHero({
               radiusMiles={radiusMiles}
               onRadiusChange={onRadiusChange}
             />
-            <ul className="flex flex-wrap gap-2">
+            {signedOut ? (
+              <ul className="grid gap-2.5">
+                {["Email verification", "Card payments at checkout", "Optional damage protection"].map((item) => (
+                  <li key={item} className="flex items-center gap-2.5 text-label-lg text-hero-muted">
+                    <Check aria-hidden="true" className="size-6 shrink-0 rounded-full bg-success-container p-1 text-success-foreground" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            ) : <ul className="flex flex-wrap gap-2">
               {QUICK_SEARCHES.map((term) => (
                 <li key={term}>
                   <Link
@@ -84,7 +96,7 @@ export function HomeHero({
                   </Link>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </div>
 
           <div className="relative z-2 min-w-0">

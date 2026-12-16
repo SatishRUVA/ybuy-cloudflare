@@ -75,7 +75,7 @@ export function EmailSignIn({ next, resendSeconds, disabled }: Props) {
     try {
       await verifyEmailCode(sentTo, code);
       await queryClient.invalidateQueries({ queryKey: queryKeys.viewer });
-      const dest = safeNextPath(next, "/");
+      const dest = safeNextPath(next, "/activity");
       const profile = await getMyProfile().catch(() => null);
       // Full navigation: the client router may hold redirects prefetched while signed out.
       window.location.assign(profile?.onboardingCompleted ? dest : onboardingUrl(dest));

@@ -3,14 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingDialog } from "@/components/booking/cancel-dialog";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { ExtensionPanel } from "@/components/booking/extension-panel";
 import { formatDateSpan } from "@/components/booking/format";
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { HandoffPanel } from "@/components/handoff/handoff-panel";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { PageContainer } from "@/components/layout/page-container";
+import { BookingEarningsCard } from "@/components/owner/booking-earnings-card";
 import { StatusPill } from "@/components/ui/status-pill";
+import { loadBookingTimeline } from "@/lib/dashboard/booking-timeline";
 import { BOOKING_STATUS } from "@/lib/dashboard/format";
 import type { DashboardBookingStatus } from "@/lib/dashboard/schema";
+import { loadBookingEarnings } from "@/lib/payments/owner-data";
 import type { getSupabaseServerClient } from "@/lib/supabase/server";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>;
@@ -28,21 +33,24 @@ const Row = z.object({
 });
 
 /**
- * The owner's side of /bookings/[id]: only the handoff. The renter's price breakdown and
- * address stay on the renter's page; row-level security limits this read to the two parties.
+ * The owner's side of /bookings/[id]: progress, handoff and the owner's own earnings. The renter's
+ * price breakdown and address stay on the renter's page; row-level security limits this read to the two parties.
  */
 export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
-  const { data } = await db
+  const { data, error } = await db
     .from("bookings")
     .select("id, public_code, terms_version, listing_id, status, start_date, end_date, quantity, listings(title)")
     .eq("id", id)
     .maybeSingle();
+  if (error) throw new Error(`Owner booking unavailable: ${error.message}`);
   const parsed = Row.safeParse(data);
   if (!parsed.success) notFound();
   const b = parsed.data;
+  const [timeline, earnings] = await Promise.all([loadBookingTimeline(db, id), loadBookingEarnings(db, id)]);
   const status = BOOKING_STATUS[b.status as DashboardBookingStatus];
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
+      <ActivityNav current="bookings" />
       <Link
         href="/owner"
         className="inline-flex min-h-11 items-center gap-1 text-label-lg text-primary hover:underline"
@@ -70,16 +78,25 @@ export async function OwnerBookingView({ db, id }: { db: Db; id: string }) {
           Rental agreement{b.terms_version ? ` · version ${b.terms_version}` : ""}
         </a>
       </div>
-      <Link href={`/bookings/${b.id}/messages`} className="inline-flex min-h-11 items-center self-start text-label-lg text-primary hover:underline">
-        Message the renter
-      </Link>
-      <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
-      {["confirmed", "ready", "in_progress"].includes(b.status) ? <ExtensionPanel bookingId={b.id} role="owner" /> : null}
-      {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
-      <Link href={`/help?booking=${b.id}#dispute`} className="inline-flex min-h-11 items-center self-start text-label-lg text-muted-foreground hover:text-foreground">
-        Report a problem
-      </Link>
-      {b.status === "confirmed" || b.status === "ready" ? <CancelBookingDialog bookingId={b.id} role="owner" /> : null}
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          <BookingProgress status={b.status} startDate={b.start_date} endDate={b.end_date} role="owner" timeline={timeline} />
+          <HandoffPanel bookingId={b.id} listingId={b.listing_id} startDate={b.start_date} endDate={b.end_date} />
+          {["confirmed", "ready", "in_progress"].includes(b.status) ? <ExtensionPanel bookingId={b.id} role="owner" /> : null}
+          {b.status === "completed" ? <ReviewPanel bookingId={b.id} /> : null}
+          <section aria-labelledby="owner-handoff" className="rounded-lg border border-border bg-card p-5">
+            <h2 id="owner-handoff" className="mb-3 text-title-lg">Handoff</h2>
+            <p className="text-body-md">Pickup: {formatDateSpan(b.start_date, b.start_date)}</p>
+            <p className="text-body-md">Return: {formatDateSpan(b.end_date, b.end_date)}</p>
+          </section>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/bookings/${b.id}/messages`} className="inline-flex min-h-11 items-center text-label-lg text-primary hover:underline">Message the renter</Link>
+            <Link href={`/help?booking=${b.id}#dispute`} className="inline-flex min-h-11 items-center text-label-lg text-muted-foreground hover:text-foreground">Report a problem</Link>
+            {b.status === "confirmed" || b.status === "ready" ? <CancelBookingDialog bookingId={b.id} role="owner" /> : null}
+          </div>
+        </div>
+        {earnings ? <BookingEarningsCard e={earnings} /> : null}
+      </div>
     </PageContainer>
   );
 }

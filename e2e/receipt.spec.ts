@@ -25,6 +25,18 @@ const receipt = {
   totalPaidCents: 6990,
 };
 
+test("account sections open and return to the menu on phones", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await resetMock(request);
+  await seedUser(request, { email: "renter@example.com", onboarded: true });
+  await signInWithEmailCode(page, request, "renter@example.com", "/account");
+  await expect(page.getByRole("heading", { name: "Profile" })).toBeHidden();
+  await page.getByRole("link", { name: "Verification" }).click();
+  await expect(page.getByRole("heading", { name: "Verification" })).toBeVisible();
+  await page.getByRole("link", { name: "‹ Account" }).click();
+  await expect(page.getByRole("link", { name: "Receipts" })).toBeVisible();
+});
+
 test("shows the receipt and prints only its content", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -89,25 +101,28 @@ test("lists paid receipts and shows payout tax-form links on a 375px account pag
   });
 
   await signInWithEmailCode(page, request, "renter@example.com", "/account");
+  await page.getByRole("link", { name: "Receipts" }).click();
   await expect(page.getByRole("heading", { name: "Receipts" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Paid booking 21/ })).toHaveAttribute(
     "href",
     `/bookings/${paidReceipts[0]?.id}/receipt`,
   );
   await expect(page.locator('a[href$="/receipt"]')).toHaveCount(20);
-  await expect(page.getByRole("heading", { name: "Tax forms" })).toBeVisible();
-  await expect(page.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
-  await expect(page.getByText("Stripe needs more information")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/become");
   const receiptLink = page.getByRole("link", { name: /Paid booking 21/ });
   expect((await receiptLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.getByRole("link", { name: "Next" }).click();
-  await expect(page).toHaveURL(/\/account\?receiptsPage=2$/);
+  await expect(page).toHaveURL(/\/account\?section=receipts&receiptsPage=2$/);
   await expect(page.getByRole("link", { name: /Paid booking 1/ })).toBeVisible();
   await expect(page.locator('a[href$="/receipt"]')).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Previous" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "‹ Account" }).click();
+  await page.getByRole("link", { name: "Tax forms" }).click();
+  await expect(page.getByRole("heading", { name: "Tax forms" })).toBeVisible();
+  await expect(page.getByText("Tax forms for your earnings are issued by Stripe.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Stripe dashboard" })).toBeVisible();
+  await expect(page.getByText("Stripe needs more information")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue payout setup" })).toHaveAttribute("href", "/owner/become");
 });

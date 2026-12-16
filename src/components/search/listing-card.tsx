@@ -11,6 +11,7 @@ import { useNow } from "@/lib/queries/use-auction";
 import { formatDailyRate, formatDistance, formatMoney } from "@/lib/search/format";
 import type { SearchResult } from "@/lib/search/service";
 import { soft, useReducedMotionPreference } from "@/lib/ui/motion";
+import { cn } from "@/lib/utils/cn";
 import { HeartButton } from "./heart-button";
 
 const formatOpenDate = (iso: string) =>
@@ -47,6 +48,7 @@ export function ListingCard({
   priority = false,
   auction,
   clockOffsetMs = 0,
+  compact = false,
 }: {
   listing: SearchResult;
   saved: boolean;
@@ -55,12 +57,11 @@ export function ListingCard({
   /** Current auction for bidding listings (live cards). */
   auction?: ListingAuction | undefined;
   clockOffsetMs?: number;
+  compact?: boolean;
 }) {
   const reducedMotion = useReducedMotionPreference();
   const bidding = Boolean(auction && (auction.phase === "live" || auction.phase === "scheduled"));
   const href = bidding ? `/listings/${listing.id}/bid` : `/listings/${listing.id}`;
-  // One handoff line for every card: auctions are pickup only for now, even if the listing
-  // offers delivery for bookings.
   const handoff = bidding
     ? "Pickup only"
     : listing.deliveryEnabled && listing.tripFeeCents !== null
@@ -74,7 +75,7 @@ export function ListingCard({
       transition={soft}
       className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card shadow-card"
     >
-      <div className="relative aspect-4/3 w-full bg-surface-high">
+      <div className={cn("relative w-full bg-surface-high", compact ? "h-38" : "aspect-4/3")}>
         <motion.div
           variants={{ rest: { scale: 1 }, hover: { scale: 1.04 } }}
           transition={soft}
@@ -113,10 +114,17 @@ export function ListingCard({
             {listing.title}
           </Link>
         </h3>
-        <p className="truncate text-body-md text-muted-foreground">
-          {handoff}
-          {listing.area ? ` · ${listing.area}` : ""}
-        </p>
+        {compact ? (
+          bidding || listing.area ? (
+            <p className="truncate text-body-md text-muted-foreground">
+              {bidding ? handoff : null}{bidding && listing.area ? " · " : null}{listing.area}
+            </p>
+          ) : null
+        ) : (
+          <p className="truncate text-body-md text-muted-foreground">
+            {handoff}{listing.area ? ` · ${listing.area}` : ""}
+          </p>
+        )}
         {/* Status slot: the live bid or the opening date, with the same height when empty. */}
         <div className="min-h-6">
           {bidding && auction ? (
@@ -132,15 +140,12 @@ export function ListingCard({
             {listing.distanceMeters !== null ? (
               <>
                 <span>{formatDistance(listing.distanceMeters)}</span>
-                <span aria-hidden="true">·</span>
+                {!compact || (listing.ratingAvg != null && listing.ratingCount) ? <span aria-hidden="true">·</span> : null}
               </>
             ) : null}
-            <Star aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate">
-              {listing.ratingAvg != null && listing.ratingCount
-                ? `${listing.ratingAvg.toFixed(1)} (${listing.ratingCount})`
-                : "No reviews yet"}
-            </span>
+            {!compact || (listing.ratingAvg != null && listing.ratingCount) ? (
+              <><Star aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{listing.ratingAvg != null && listing.ratingCount ? `${listing.ratingAvg.toFixed(1)} (${listing.ratingCount})` : "No reviews yet"}</span></>
+            ) : null}
           </p>
           <p className="shrink-0 text-price-md text-foreground">{formatDailyRate(listing.dailyRateCents)}</p>
         </div>

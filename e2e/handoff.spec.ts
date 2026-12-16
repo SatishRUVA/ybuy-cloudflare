@@ -137,7 +137,7 @@ for (const kind of ["zero", "waived"] as const) {
     await expect(dialog.getByText("What happens")).toBeVisible();
     await dialog.getByRole("button", { name: "Confirm extension" }).click();
     await expect(page.getByText("Your return date has been updated.")).toBeVisible();
-    await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+    await expect(page.getByText(/Mar 10.*Mar 13.*units/)).toBeVisible();
   });
 }
 
@@ -166,7 +166,7 @@ test("pays for an instant charged extension through mock Checkout", async ({ pag
   await expect(page.getByRole("heading", { name: "Mock Stripe Checkout" })).toBeVisible();
   await expect(page.getByTestId("stripe-amount")).toHaveText("Pay $43.00");
   await page.getByRole("button", { name: "Pay" }).click();
-  await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+  await expect(page.getByText(/Mar 10.*Mar 13.*units/)).toBeVisible();
 
   const stripeState = await (await request.get(`${MOCK}/__mock/stripe/state`)).json() as {
     sessions: { metadata: Record<string, string>; paymentIntentMetadata: Record<string, string> }[];
@@ -228,11 +228,11 @@ test("owner approves a paid extension before Checkout and the webhook updates th
   await expect(page.getByTestId("stripe-amount")).toHaveText("Pay $43.00");
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status").getByText("Confirming payment…")).toBeVisible();
-  await expect(page.getByText(/Mar 10.*Mar 12/)).toBeVisible();
-  await expect(page.getByText(/Mar 10.*Mar 13/)).toHaveCount(0);
+  await expect(page.getByText(/Mar 10.*Mar 12.*units/)).toBeVisible();
+  await expect(page.getByText(/Mar 10.*Mar 13.*units/)).toHaveCount(0);
   const delivery = await request.post(`${MOCK}/__mock/stripe/deliver`);
   expect(await delivery.json()).toEqual({ delivered: 1 });
-  await expect(page.getByText(/Mar 10.*Mar 13/)).toBeVisible();
+  await expect(page.getByText(/Mar 10.*Mar 13.*units/)).toBeVisible();
   await expect(page.getByText("Confirming payment…")).toHaveCount(0);
   const stripe = await (await request.get(`${MOCK}/__mock/stripe/state`)).json() as {
     deliveries: { status: number; body: { outcome: string } }[];

@@ -443,9 +443,18 @@ export function ReviewBookingView({
   return (
     <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-        <h1 className="text-headline-md text-foreground">Review your booking</h1>
+        <Link href={`/listings/${listing.id}`} className="inline-flex min-h-11 items-center text-label-lg font-semibold text-primary hover:underline">
+          ← Back to listing
+        </Link>
+        <div>
+          <h1 className="text-headline-md text-foreground">Confirm and pay</h1>
+          <p className="text-body-md text-muted-foreground">
+            {listing.title}{listing.ownerName ? ` from ${listing.ownerName}` : ""}
+          </p>
+        </div>
 
         <section aria-label="Item" className={`${card} flex-row flex-wrap items-center`}>
+          <h2 className="basis-full text-title-lg text-foreground">Your rental</h2>
           <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-surface-high">
             <ImageWithFallback
               src={listing.photoPath}
@@ -486,7 +495,7 @@ export function ReviewBookingView({
           </div>
         </section>
 
-        <section aria-labelledby={`${ids}-handoff`} className="flex flex-col gap-3">
+        <section aria-labelledby={`${ids}-handoff`} className={card}>
           <h2 id={`${ids}-handoff`} className="text-title-lg text-foreground">
             Handoff
           </h2>
@@ -717,7 +726,7 @@ export function ReviewBookingView({
           <section aria-label="Damage protection" className={card}>
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill icon={ShieldCheck} tone="success">
-                Optional
+                Protection
               </StatusPill>
               {quote?.offers.protection ? (
                 <span className="text-label-md text-primary">
@@ -738,11 +747,16 @@ export function ReviewBookingView({
             {quote ? <LiabilityNote liability={quote.liability} /> : null}
           </section>
         )}
+        {quote ? (
+          <p className="rounded-lg bg-surface-low p-4 text-body-md text-muted-foreground">
+            <strong>Cancellation:</strong> Free cancellation until {formatShortDate(quote.policy.freeCancellationBy)}.
+          </p>
+        ) : null}
       </div>
 
       <aside aria-label="Price summary" className="lg:sticky lg:top-24 lg:self-start">
         <div className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 shadow-raised">
-          <h2 className="text-title-lg text-foreground">Price summary</h2>
+          <h2 className="text-title-lg text-foreground">Price</h2>
           <div aria-live="polite" aria-busy={q.isFetching}>
             {summary}
           </div>
@@ -751,7 +765,7 @@ export function ReviewBookingView({
               tone="warning"
               icon={ShieldCheck}
               title={`${quote.hold.label} ${formatCents(quote.hold.amountCents)} · not charged today`}
-              description="Authorized at handoff and released when the item comes back in good condition."
+              description={`Placed ${quote.policy.holdLeadHours} hours before pickup and released when the item comes back in good condition.`}
             />
           ) : null}
           {priceChange ? (

@@ -5,14 +5,19 @@ import { redirect } from "next/navigation";
 import { formatDateSpan } from "@/components/booking/format";
 import { DashHeader, Pager } from "@/components/dashboard/dash-ui";
 import { SectionNav } from "@/components/dashboard/section-nav";
+import { ActivityNav } from "@/components/dashboard/activity-nav";
 import { PageContainer } from "@/components/layout/page-container";
 import { StripeDashboardButton } from "@/components/owner/stripe-dashboard-button";
+import { EarningsByItem, EarningsChart } from "@/components/owner/earnings-history";
+import { TaxFormsSection } from "@/components/owner/tax-forms-section";
 import { LocalTime } from "@/components/ui/local-time";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { signInUrl } from "@/lib/auth/redirect";
+import { getPayoutAccount } from "@/lib/payments/connect";
 import {
+  EARNINGS_STATUS,
   EarningsPageSchema,
   EarningsSummarySchema,
   EarningsTabSchema,
@@ -20,8 +25,10 @@ import {
   type EarningsRow,
   type EarningsTab,
 } from "@/lib/payments/earnings";
+import { loadEarningsHistory } from "@/lib/payments/owner-data";
 import { formatCents } from "@/lib/search/format";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Earnings · Owning", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -33,15 +40,7 @@ const TABS: Record<EarningsTab, { label: string; empty: string }> = {
   on_hold: { label: "On hold", empty: "Nothing is on hold." },
 };
 
-const STATUS: Record<string, string> = {
-  pending: "Booking in progress",
-  scheduled: "Scheduled",
-  accruing: "Waiting for payouts",
-  failed: "Retrying",
-  transferred: "Paid out",
-  paused: "On hold",
-  cancelled: "Cancelled",
-};
+const STATUS = EARNINGS_STATUS;
 
 const DEDUCTION: Record<EarningsDeduction["kind"], string> = {
   cancellation_fee: "Cancellation fee",
@@ -93,7 +92,7 @@ function BookingEarnings({ r }: { r: EarningsRow }) {
       <p className="text-body-md text-muted-foreground">
         {formatDateSpan(r.startDate, r.endDate)}
         {r.renterFirstName ? ` · ${r.renterFirstName}` : ""}
-        {when ? ` · ${when}` : ""}
+        {when ? <> · {when}</> : null}
       </p>
       <dl className="flex flex-col gap-1 text-body-md">
         <Line label="Rental share" cents={r.grossCents} />
@@ -127,10 +126,14 @@ export default async function OwnerEarningsPage({
   const db = await getSupabaseServerClient();
   const user = db ? (await db.auth.getUser()).data.user : null;
   if (!db || !user) redirect(signInUrl("/owner/earnings"));
+  const admin = getSupabaseAdminClient();
+  if (!admin) throw new Error("Connect service unavailable");
 
-  const [s, p] = await Promise.all([
+  const [s, p, payoutAccount, history] = await Promise.all([
     db.rpc("owner_earnings_summary"),
     db.rpc("owner_earnings_bookings", { p_tab: tab, p_page: page }),
+    getPayoutAccount(admin, user.id),
+    loadEarningsHistory(db),
   ]);
   if (s.error || p.error) throw new Error("earnings unavailable");
   const summary = EarningsSummarySchema.parse(s.data);
@@ -140,9 +143,10 @@ export default async function OwnerEarningsPage({
   return (
     <PageContainer className="flex flex-col gap-6 py-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <DashHeader title="Earnings" intro="What you've earned, what's on the way and what's been paid out." />
+        <DashHeader title="Earnings" intro="What you've earned, what's on the way and what's been paid out." showMode={false} />
         {summary.payoutsEnabled ? <StripeDashboardButton /> : null}
       </div>
+      <ActivityNav current="earnings" />
 
       {summary.cancelReview ? (
         <Banner
@@ -199,6 +203,10 @@ export default async function OwnerEarningsPage({
         </section>
       ) : null}
 
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      {history ? <EarningsChart h={history} /> : null}
+      <h2 className="text-title-lg">Payouts</h2>
       <SectionNav
         label="Earnings tabs"
         current={tab}
@@ -207,6 +215,33 @@ export default async function OwnerEarningsPage({
       <section aria-label={TABS[tab].label} className="flex flex-col gap-4">
         {rows.rows.length === 0 ? (
           <EmptyState icon={Banknote} title={`Nothing ${TABS[tab].label.toLowerCase()}`} description={TABS[tab].empty} />
+        ) : tab === "paid" ? (
+          <>
+            <div className="hidden overflow-hidden rounded-lg border border-border bg-card sm:block">
+              <table className="w-full text-left text-body-md">
+                <thead className="border-b border-border text-muted-foreground">
+                  <tr><th scope="col" className="p-4">Date</th><th scope="col" className="p-4">For</th><th scope="col" className="p-4 text-right">Amount</th></tr>
+                </thead>
+                <tbody>
+                  {rows.rows.map((r) => (
+                    <tr key={r.bookingId} className="border-b border-border last:border-0">
+                      <td className="p-4 align-top">{r.transferredAt ? <LocalTime iso={r.transferredAt} /> : null}</td>
+                      <td className="p-4">
+                        <details>
+                          <summary className="min-h-11 cursor-pointer text-label-lg">{r.title}</summary>
+                          <BookingEarnings r={r} />
+                        </details>
+                      </td>
+                      <td className="p-4 text-right align-top tabular-nums">{formatCents(r.netCents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="flex flex-col gap-4 sm:hidden">
+              {rows.rows.map((r) => <li key={r.bookingId}><BookingEarnings r={r} /></li>)}
+            </ul>
+          </>
         ) : (
           <ul className="flex flex-col gap-4">
             {rows.rows.map((r) => (
@@ -218,6 +253,12 @@ export default async function OwnerEarningsPage({
         )}
         <Pager page={rows.page} total={rows.total} hrefFor={(n) => href(tab, n)} />
       </section>
+      </div>
+      <div className="flex min-w-0 flex-col gap-6">
+        {history ? <EarningsByItem h={history} /> : null}
+        {payoutAccount ? <TaxFormsSection payoutAccount={payoutAccount} /> : null}
+      </div>
+      </div>
     </PageContainer>
   );
 }

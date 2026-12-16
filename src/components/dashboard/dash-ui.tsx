@@ -6,14 +6,14 @@ import { cn } from "@/lib/utils/cn";
 import { pageCount } from "@/lib/dashboard/format";
 import { PAGE_SIZE } from "@/lib/dashboard/schema";
 
-export function DashHeader({ title, intro }: { title: string; intro?: string }) {
+export function DashHeader({ title, intro, showMode = true }: { title: string; intro?: string; showMode?: boolean }) {
   return (
     <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
       <div className="flex flex-col gap-1">
         <h1 className="text-headline-lg text-foreground">{title}</h1>
         {intro ? <p className="text-body-md text-muted-foreground">{intro}</p> : null}
       </div>
-      <ModeSwitch className="self-start" />
+      {showMode ? <ModeSwitch className="self-start" /> : null}
     </div>
   );
 }

@@ -74,7 +74,7 @@ async function openAs(
   page: Page,
   request: APIRequestContext,
   seed: Record<string, unknown>,
-  path = "/activity",
+  path = "/activity/bookings",
 ): Promise<string> {
   const { id: userId } = await seedUser(request, { email: EMAIL, onboarded: true });
   await request.post(`${MOCK}/__mock/dashboard`, { data: { userId, ...seed } });
@@ -168,7 +168,7 @@ test("a second renter sees none of the first renter's bookings", async ({ page, 
   await expect(page.getByTestId("booking-card")).toHaveCount(1);
   await page.context().clearCookies();
   await seedUser(request, { email: "other@example.com", onboarded: true });
-  await signInWithEmailCode(page, request, "other@example.com", "/activity");
+  await signInWithEmailCode(page, request, "other@example.com", "/activity/bookings");
   await expect(page.getByRole("heading", { name: "No upcoming rentals" })).toBeVisible();
 });
 
@@ -217,9 +217,12 @@ test("booking detail hides the exact address until paid and offers payment", asy
   await expect(page.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
 });
 
-test("mode switch shows badge counts", async ({ page, request }) => {
+test("activity pages use tabs instead of the mode switch", async ({ page, request }) => {
   await openAs(page, request, { badges: { renting: 3, owning: 2 } });
-  const nav = page.getByRole("navigation", { name: "Account mode" });
-  await expect(nav.getByRole("link", { name: "Renting, 3 upcoming" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Owning, 2 in the next 7 days" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Account mode" })).toHaveCount(0);
+  for (const path of ["/activity", "/owner/listings"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: /activity/i, level: 1 })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Account mode" })).toHaveCount(0);
+  }
 });

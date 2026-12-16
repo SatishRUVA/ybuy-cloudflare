@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, Gavel, MapPin } from "lucide-react";
+import { CalendarClock, CalendarX2, Gavel } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,9 +6,11 @@ import { PageContainer } from "@/components/layout/page-container";
 import { BookingCard } from "@/components/listing/booking-card";
 import { BidDatesCard } from "@/components/listing/bid-dates-card";
 import { ListingGallery } from "@/components/listing/gallery";
+import { ListingDistance } from "@/components/listing/listing-distance";
 import { ListingTabs } from "@/components/listing/listing-tabs";
 import { OwnerCard } from "@/components/listing/owner-card";
 import { ListingReport } from "@/components/safety/listing-report";
+import { RatingSummary, ReviewItems } from "@/components/reviews/review-list";
 import { Banner } from "@/components/ui/banner";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
@@ -131,22 +133,9 @@ export default async function ListingPage({ params }: Props) {
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
             <Link href="/search" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline">
-              Search
+              Explore
             </Link>
           </li>
-          {listing.category ? (
-            <>
-              <li aria-hidden="true">/</li>
-              <li>
-                <Link
-                  href={`/search?cat=${encodeURIComponent(listing.category.slug)}`}
-                  className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline"
-                >
-                  {listing.category.name}
-                </Link>
-              </li>
-            </>
-          ) : null}
         </ol>
       </nav>
 
@@ -156,11 +145,9 @@ export default async function ListingPage({ params }: Props) {
           <header className="flex flex-col gap-2">
             <h1 className="text-headline-lg text-foreground">{listing.title}</h1>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-md text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <MapPin aria-hidden="true" className="size-4" />
-                {listing.area ?? "Location on request"}
-                <span>· approximate location</span>
-              </span>
+              <RatingSummary average={reviews.average} count={reviews.count} />
+              {listing.area ? <span>· {listing.area}</span> : null}
+              <ListingDistance lat={listing.lat} lng={listing.lng} />
               {closed ? (
                 <StatusPill tone="neutral" icon={CalendarX2}>
                   Not available
@@ -191,14 +178,26 @@ export default async function ListingPage({ params }: Props) {
                 }
               />
             ) : null}
-            {!closed && listing.biddingEnabled ? <BidDatesCard listingId={listing.id} /> : null}
           </header>
           {listing.owner ? <OwnerCard owner={listing.owner} ownerId={reviews.ownerId} rating={reviews.owner} /> : null}
+          <section aria-labelledby="about-heading" className="rounded-lg border border-border bg-card p-5">
+            <h2 id="about-heading" className="mb-2 text-title-lg">About it</h2>
+            {listing.description ? <p className="whitespace-pre-line text-body-md">{listing.description}</p> : null}
+            <p className="mt-2 text-body-md text-muted-foreground">
+              Pickup {listing.handoff.pickupArea}
+              {listing.handoff.deliveryEnabled ? " · Delivery available" : ""}
+            </p>
+          </section>
+          <section aria-labelledby="reviews-heading" className="rounded-lg border border-border bg-card p-5">
+            <h2 id="reviews-heading" className="mb-2 text-title-lg">Reviews</h2>
+            <ReviewItems reviews={reviews} />
+          </section>
           {!closed ? <ListingReport listingId={listing.id} ownerId={reviews.ownerId} /> : null}
-          <ListingTabs listing={listing} reviews={reviews} />
+          <ListingTabs listing={listing} />
         </div>
         {closed ? null : (
         <aside aria-label="Booking" className="lg:sticky lg:top-24 lg:self-start">
+          {listing.biddingEnabled ? <div className="mb-3"><BidDatesCard listingId={listing.id} /></div> : null}
           <BookingCard
             listingId={listing.id}
             dailyRateCents={listing.dailyRateCents}

@@ -84,11 +84,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     const next = request.nextUrl.searchParams.get("next");
 
     if (isAuthPage(pathname)) {
-      const dest = safeNextPath(next, "/");
+      const dest = safeNextPath(next, "/activity");
       return middlewareRedirect(request, onboarded ? dest : onboardingUrl(dest), response);
     }
     if (onboardingPage && onboarded && !request.nextUrl.searchParams.has("email_verified")) {
-      return middlewareRedirect(request, safeNextPath(next, "/"), response);
+      return middlewareRedirect(request, safeNextPath(next, "/activity"), response);
     }
     if (!onboarded && requiresOnboarding(pathname)) {
       return middlewareRedirect(request, onboardingUrl(here), response);

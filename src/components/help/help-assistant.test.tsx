@@ -136,7 +136,7 @@ it("directs a user without a phone to profile and reopens the callback step on r
   render(<HelpAssistant />);
   expect(await screen.findByText("Add and verify your phone to request a call back")).toBeTruthy();
   const href = screen.getByRole("link", { name: "Add phone number" }).getAttribute("href") ?? "";
-  expect(href).toContain("/account?next=");
+  expect(href).toContain("/account?section=verification&next=");
   expect(decodeURIComponent(href)).toContain("help=callback");
 });
 

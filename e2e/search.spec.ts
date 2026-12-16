@@ -4,17 +4,11 @@ import { MOCK, clickReady, gotoHydrated, lastEmail, pickRange, resetMock, seedUs
 
 const cards = (page: Page) => page.getByRole("article");
 const status = (page: Page) =>
-  page.getByRole("status").filter({ hasText: /rentals? near|Searching/ });
+  page.getByRole("status").filter({ hasText: /things nearby|Searching/ });
 
-/** Opens the filters where they live: the sidebar on desktop, the bottom sheet on mobile. */
+/** Filters and categories are visible on both desktop and mobile. */
 async function withFilters(page: Page, fn: (scope: Locator) => Promise<void>) {
-  const mobile = (page.viewportSize()?.width ?? 1280) < 1024;
-  if (!mobile) return fn(page.getByRole("complementary", { name: "Filters" }));
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Filters" });
-  await fn(sheet);
-  await sheet.getByRole("button", { name: "Show results" }).click();
-  await expect(sheet).toBeHidden();
+  await fn(page.locator("main"));
 }
 
 test.beforeEach(async ({ request }) => {
@@ -30,20 +24,20 @@ test("uses the detected place unless the URL specifies a location", async ({ pag
   );
   await gotoHydrated(page, "/search");
   await search;
-  await expect(status(page)).toContainText("near Irving");
+  await expect(status(page)).toContainText("Irving");
 
   const explicit = page.waitForRequest((request) =>
     request.url().includes("/api/search?") && request.url().includes("zip=68102"),
   );
   await page.goto("/search?zip=68102");
   await explicit;
-  await expect(status(page)).toContainText("near ZIP 68102");
+  await expect(status(page)).toContainText("ZIP 68102");
 });
 
 test("shows results with the card details and a total", async ({ page }) => {
   await gotoHydrated(page, "/search");
-  await expect(cards(page)).toHaveCount(6);
-  await expect(status(page)).toHaveText("13 rentals near Omaha");
+  await expect(cards(page)).toHaveCount(12);
+  await expect(status(page)).toContainText("Omaha · 13 things nearby");
   await expect(page.getByRole("link", { name: "Saved (0)" })).toHaveAttribute("href", "/wishlist");
   await expect(
     page.getByRole("navigation", { name: "Search shortcuts" }).getByRole("link", {
@@ -54,7 +48,7 @@ test("shows results with the card details and a total", async ({ page }) => {
   await expect(first.getByRole("link", { name: "Extension ladder" })).toBeVisible();
   await expect(first.getByText("$25/day")).toBeVisible();
   await expect(first.getByText(/\d\.\d mi/)).toBeVisible();
-  await expect(first.getByText("No reviews yet")).toBeVisible();
+  await expect(first.getByText("No reviews yet")).toHaveCount(0);
   await expect(first.getByRole("button", { name: "Save Extension ladder" })).toHaveAttribute(
     "aria-pressed",
     "false",
@@ -75,68 +69,67 @@ test("shows a loading skeleton while results load", async ({ page }) => {
 test("filters sync to the URL and survive a reload", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
-    await scope.getByRole("switch", { name: "Delivery available" }).click();
+    await scope.getByRole("button", { name: "Delivery", exact: true }).click();
+    await expect(page).toHaveURL(/delivery=1/);
     await scope.getByRole("button", { name: "Outdoors", pressed: false }).click();
   });
   await expect(page).toHaveURL(/cat=outdoors/);
   await expect(page).toHaveURL(/delivery=1/);
-  await expect(status(page)).toHaveText("2 rentals near Omaha");
+  await expect(status(page)).toContainText("2 things nearby");
 
   await page.reload();
-  await expect(status(page)).toHaveText("2 rentals near Omaha");
+  await expect(status(page)).toContainText("2 things nearby");
   await withFilters(page, async (scope) => {
-    await expect(scope.getByRole("switch", { name: "Delivery available" })).toBeChecked();
+    await expect(scope.getByRole("button", { name: "Delivery", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(scope.getByRole("button", { name: "Outdoors" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await scope.getByRole("button", { name: "Reset all" }).click();
+    await scope.getByRole("button", { name: /^Clear filters/ }).click();
   });
   await expect(page).not.toHaveURL(/cat=|delivery=/);
-  await expect(status(page)).toHaveText("13 rentals near Omaha");
+  await expect(status(page)).toContainText("13 things nearby");
 });
 
 test("shared URLs apply every filter", async ({ page }) => {
   await gotoHydrated(page, "/search?cat=party&bidding=1");
-  await expect(status(page)).toHaveText("2 rentals near Omaha");
+  await expect(status(page)).toContainText("2 things nearby");
   await expect(cards(page).getByRole("link", { name: "Bounce house" })).toBeVisible();
 
   await page.goto("/search?max=20&sort=price_asc");
-  await expect(status(page)).toHaveText("4 rentals near Omaha");
+  await expect(status(page)).toContainText("4 things nearby");
   await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 });
 
 test("distance and date filters narrow the results", async ({ page }) => {
   await gotoHydrated(page, "/search?sort=price_desc");
   await withFilters(page, async (scope) => {
-    await scope.getByRole("combobox", { name: "Distance" }).click();
-    await page.getByRole("option", { name: "Within 5 miles" }).click();
+    await scope.getByRole("combobox", { name: "Distance" }).selectOption({ label: "Within 5 miles" });
   });
   await expect(page).toHaveURL(/dist=5/);
-  await expect(status(page)).toHaveText("7 rentals near Omaha");
+  await expect(status(page)).toContainText("7 things nearby");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toBeVisible();
 
   await withFilters(page, async (scope) => {
     await pickRange(page, "2027-03-11", "2027-03-12", scope);
   });
   await expect(page).toHaveURL(/from=2027-03-11&to=2027-03-12/);
-  await expect(status(page)).toHaveText("6 rentals near Omaha");
+  await expect(status(page)).toContainText("6 things nearby");
   await expect(cards(page).getByRole("link", { name: "Pressure washer" })).toHaveCount(0);
 });
 
 test("sorting and pagination update the URL", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
-    await scope.getByRole("combobox", { name: "Sort by" }).click();
-    await page.getByRole("option", { name: "Lowest price" }).click();
+    await scope.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Lowest price" });
   });
   await expect(page).toHaveURL(/sort=price_asc/);
   await expect(cards(page).first().getByRole("link", { name: "Camp stove kit" })).toBeVisible();
 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/page=2/);
-  await expect(page.getByText("Page 2 of 3")).toBeVisible();
-  await expect(cards(page)).toHaveCount(6);
+  await expect(page.getByText("Page 2 of 2")).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
 });
 
 test("text search", async ({ page }) => {
@@ -156,8 +149,7 @@ test("typing in the search box replaces history; applying filters pushes it", as
   expect(await page.evaluate(() => history.length)).toBe(before);
 
   await withFilters(page, async (scope) => {
-    await scope.getByRole("combobox", { name: "Sort by" }).click();
-    await page.getByRole("option", { name: "Lowest price" }).click();
+    await scope.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Lowest price" });
   });
   await expect(page).toHaveURL(/sort=price_asc/);
   expect(await page.evaluate(() => history.length)).toBe(before + 1);
@@ -171,17 +163,16 @@ test("results filters offer distance choices, not a ZIP field", async ({ page })
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
     await expect(scope.getByLabel("Or search near a city or ZIP code")).toHaveCount(0);
-    await scope.getByRole("combobox", { name: "Distance" }).click();
-    await page.getByRole("option", { name: "Any distance" }).click();
+    await scope.getByRole("combobox", { name: "Distance" }).selectOption({ label: "Any distance" });
   });
   await expect(page).toHaveURL(/dist=100/);
-  await expect(status(page)).toHaveText("14 rentals near Omaha");
+  await expect(status(page)).toContainText("14 things nearby");
 });
 
 test("empty state suggests wider dates or distance", async ({ page }) => {
   await gotoHydrated(page, "/search?q=zzzz");
-  await expect(page.getByRole("heading", { name: "No items match" })).toBeVisible();
-  await expect(page.getByText("Try wider dates or distance.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing matches yet" })).toBeVisible();
+  await expect(page.getByText(/Try another word, widen the distance/)).toBeVisible();
   await expectNoA11yViolations(page);
 });
 
@@ -205,14 +196,9 @@ test("top-rated sort and max price update results; map areas open a preview", as
 
   await gotoHydrated(page, "/search");
   await withFilters(page, async (scope) => {
-    await scope.getByRole("combobox", { name: "Sort by" }).click();
-    await page.getByRole("option", { name: "Top rated" }).click();
-    const maxPrice = scope.getByRole("slider", { name: "Max daily price" });
-    await expect(maxPrice).toBeEnabled();
-    await maxPrice.focus();
-    await maxPrice.press("Home");
-    const step = Number(await maxPrice.getAttribute("step") ?? "1");
-    for (let i = 0; i < Math.round(20 / step); i += 1) await maxPrice.press("ArrowRight");
+    await scope.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Top rated" });
+    await expect(page).toHaveURL(/sort=rating/);
+    await scope.getByRole("combobox", { name: "Max price" }).selectOption("20");
   });
   await expect(page).toHaveURL(/max=20/);
   await expect(page).toHaveURL(/sort=rating/);
@@ -223,19 +209,13 @@ test("top-rated sort and max price update results; map areas open a preview", as
   await expect(page.getByRole("link", { name: "Pop-up canopy" })).toBeVisible();
   await expect(page.getByTestId("search-map")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Show map" }).click();
+  await page.getByRole("button", { name: "Map", exact: true }).click();
   await expect(page).toHaveURL(/view=map/);
   await expect(page.getByTestId("search-map")).toBeVisible();
-  const canvas = page.locator(".maplibregl-canvas");
-  await expect(canvas).toBeVisible();
-  const bounds = await canvas.boundingBox();
-  expect(bounds).not.toBeNull();
-  if (!bounds) throw new Error("Map canvas has no bounds");
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   const preview = page.getByTestId("map-pin-preview");
-  await expect(async () => {
-    await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
-    await expect(preview).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  await page.getByRole("button", { name: /^Pop-up canopy, / }).click();
+  await expect(preview).toBeVisible();
   await expect(preview.getByRole("link", { name: "View" })).toHaveAttribute(
     "href",
     /\/listings\//,
@@ -244,9 +224,48 @@ test("top-rated sort and max price update results; map areas open a preview", as
 
   expect(bodies.join("")).not.toMatch(/address|street/i);
 
-  await page.getByRole("button", { name: "Hide map" }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
   await expect(page).not.toHaveURL(/view=map/);
   await expect(page.getByTestId("search-map")).toHaveCount(0);
+});
+
+test("three listings at the same location have separate visible map pins", async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/**", (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  );
+  await page.route("**/api/search?**", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const template = body.results[0];
+    if (!template) throw new Error("Search mock returned no listing to seed the map");
+    body.results = [1, 2, 3].map((n) => ({
+      ...template,
+      id: `70000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      title: `Collision listing ${n}`,
+      lat: 41.25,
+      lng: -95.99,
+    }));
+    body.total = 3;
+    await route.fulfill({ response, json: body });
+  });
+  await gotoHydrated(page, "/search");
+  await page.getByRole("button", { name: "Map", exact: true }).click();
+  const map = page.getByTestId("search-map");
+  const pins = map.getByRole("button", { name: /^Collision listing \d, / });
+  await expect(pins).toHaveCount(3);
+  for (const pin of await pins.all()) await expect(pin).toBeVisible();
+  await expect.poll(async () => {
+    const bounds = await map.boundingBox();
+    const boxes = await Promise.all((await pins.all()).map((pin) => pin.boundingBox()));
+    if (!bounds || boxes.some((box) => !box)) return false;
+    return boxes.every((box, i) => box !== null &&
+      box.x >= bounds.x && box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height &&
+      boxes.every((other, j) => i === j || (other !== null &&
+        (box.x + box.width <= other.x || other.x + other.width <= box.x ||
+         box.y + box.height <= other.y || other.y + other.height <= box.y))));
+  }).toBe(true);
 });
 
 test("a signed-out heart goes to sign-in and returns to the same search", async ({
@@ -290,15 +309,10 @@ test("a signed-out heart goes to sign-in and returns to the same search", async 
   ).toHaveAttribute("aria-pressed", "false");
 });
 
-test("results page and filter sheet pass axe", async ({ page }) => {
+test("results page passes axe", async ({ page }) => {
   await gotoHydrated(page, "/search");
   await expect(cards(page).first()).toBeVisible();
   await expectNoA11yViolations(page);
-  if ((page.viewportSize()?.width ?? 1280) < 1024) {
-    await page.getByRole("button", { name: /^Filters/ }).click();
-    await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
-    await expectNoA11yViolations(page);
-  }
 });
 
 test("a listing that opens later shows Available from; closed listings stay out", async ({ page }) => {

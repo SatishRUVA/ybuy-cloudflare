@@ -68,7 +68,7 @@ export function BlockButton({ userId, name, onBlocked }: {
           {error ? <Banner tone="error" title={error} /> : null}
           {!preview && !error ? <p role="status">Loading bookings...</p> : null}
           {preview?.blockedByViewer ? (
-            <p>You&apos;ve already blocked this person. <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account#blocked">Manage blocked people</Link>.</p>
+            <p>You&apos;ve already blocked this person. <Link className="inline-flex min-h-11 items-center text-primary underline" href="/account?section=blocked">Manage blocked people</Link>.</p>
           ) : preview ? (
             <div className="flex flex-col gap-2 text-body-md text-foreground">
               <p className="text-title-md">What happens</p>

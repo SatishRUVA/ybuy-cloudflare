@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; receiptsPage?: string }>;
+  searchParams: Promise<{ next?: string; receiptsPage?: string; section?: string }>;
 }) {
   const db = await getSupabaseServerClient();
   const user = db ? (await db.auth.getUser()).data.user : null;
@@ -33,13 +33,14 @@ export default async function AccountPage({
   const next = safeNextPath(query.next, "");
   return (
     <PageContainer className="flex flex-col gap-8 py-8">
-      <h1 className="text-headline-md text-foreground">Account settings</h1>
+      <h1 className={`${query.section ? "sr-only md:not-sr-only" : ""} text-headline-lg text-foreground`}>Account</h1>
       <AccountView
         email={user.email ?? null}
         providers={providers}
         returnTo={next}
         receipts={receipts}
         payoutAccount={payoutAccount}
+        section={query.section ?? (query.receiptsPage ? "receipts" : undefined)}
       />
     </PageContainer>
   );

@@ -93,7 +93,8 @@ test("typing a ZIP updates the results and Recent places", async ({ page }) => {
   // Same list on the search page.
   await page.keyboard.press("Escape");
   await gotoHydrated(page, "/search");
-  await expect(page.getByRole("list", { name: "Recent:" }).first().getByRole("button")).toHaveText([
+  await page.getByRole("heading", { name: "Rent from your neighbors" }).locator("..").getByRole("button", { name: "Omaha" }).click();
+  await expect(page.getByRole("dialog", { name: "Change location" }).getByRole("list", { name: "Recent:" }).getByRole("button")).toHaveText([
     "Lincoln",
   ]);
 });

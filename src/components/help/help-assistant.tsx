@@ -80,6 +80,12 @@ export function HelpAssistant() {
   const contactHref = `/help${bookingId ? `?booking=${encodeURIComponent(bookingId)}` : ""}#contact`;
 
   useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("ybuy:open-help", show);
+    return () => window.removeEventListener("ybuy:open-help", show);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     setNow(new Date());
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -182,7 +188,7 @@ export function HelpAssistant() {
   const results = search.trim()
     ? answers.filter((item) => `${item.q} ${item.a}`.toLowerCase().includes(search.trim().toLowerCase()))
     : answers.filter((item) => chips.includes(item.id)).sort((a, b) => chips.indexOf(a.id) - chips.indexOf(b.id));
-  const profileLink = `/account?next=${encodeURIComponent(typeof window === "undefined" ? "/" : returnPath())}#profile-h`;
+  const profileLink = `/account?section=verification&next=${encodeURIComponent(typeof window === "undefined" ? "/" : returnPath())}#verification-h`;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

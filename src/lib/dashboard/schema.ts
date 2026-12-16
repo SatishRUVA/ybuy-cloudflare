@@ -18,7 +18,7 @@ const Window = z.object({
 });
 export type HandoffWindow = z.infer<typeof Window>;
 
-const BookingStatus = z.enum([
+export const BookingStatus = z.enum([
   "pending_payment",
   "confirmed",
   "ready",

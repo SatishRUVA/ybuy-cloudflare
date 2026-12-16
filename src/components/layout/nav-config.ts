@@ -1,4 +1,4 @@
-import { CirclePlus, Compass, Gavel, ReceiptText, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, Gavel, MessageSquare, Search, UserRound, type LucideIcon } from "lucide-react";
 
 import type { AccountMode } from "@/lib/api/schemas/profile";
 
@@ -11,10 +11,9 @@ export type NavItem = {
 
 /** Desktop primary navigation (audit I8: one header for every screen). */
 export const primaryNav: NavItem[] = [
-  { href: "/", label: "Explore", activePrefixes: ["/search", "/listings"] },
+  { href: "/", label: "Explore", activePrefixes: ["/search", "/listings", "/wishlist", "/requests"] },
   { href: "/bids", label: "Live bids" },
   { href: "/activity", label: "Activity", activePrefixes: ["/owner", "/bookings"] },
-  { href: "/requests", label: "Requests" },
   { href: "/messages", label: "Messages" },
 ];
 
@@ -22,20 +21,15 @@ export type BottomNavItem = NavItem & { icon: LucideIcon };
 
 /** Mobile bottom navigation, adopted from screen 18 (audit I9). */
 export const bottomNav: BottomNavItem[] = [
-  { href: "/", label: "Explore", icon: Compass, activePrefixes: ["/search", "/listings"] },
+  { href: "/", label: "Explore", icon: Search, activePrefixes: ["/search", "/listings", "/wishlist", "/requests"] },
   { href: "/bids", label: "Bids", icon: Gavel },
-  {
-    href: "/owner/listings/new",
-    label: "List",
-    icon: CirclePlus,
-    activePrefixes: ["/owner/listings/new"],
-  },
   {
     href: "/activity",
     label: "Activity",
-    icon: ReceiptText,
+    icon: Activity,
     activePrefixes: ["/owner", "/bookings"],
   },
+  { href: "/messages", label: "Messages", icon: MessageSquare },
   {
     href: "/account",
     label: "Account",
@@ -66,7 +60,7 @@ export function isActive(pathname: string, item: NavItem): boolean {
   if (item.href === "/") {
     return pathname === "/" || (item.activePrefixes ?? []).some((p) => pathname.startsWith(p));
   }
-  // "/owner/listings/new" belongs to List, not Activity.
+  // The listing wizard is not part of the Activity section.
   if (
     (item.href === "/activity" || item.href === "/owner") &&
     pathname.startsWith("/owner/listings/new")
@@ -78,12 +72,7 @@ export function isActive(pathname: string, item: NavItem): boolean {
   );
 }
 
-/** "Activity" opens the dashboard for the current mode (Renting → /activity, Owning → /owner). */
-export function withModeHome<T extends NavItem>(items: T[], mode: AccountMode | null): T[] {
-  if (mode !== "owning") return items;
-  return items.map((item) =>
-    item.href === "/activity"
-      ? { ...item, href: "/owner", activePrefixes: ["/activity", ...(item.activePrefixes ?? [])] }
-      : item,
-  );
+/** Activity opens the shared overview in either mode. */
+export function withModeHome<T extends NavItem>(items: T[], _mode: AccountMode | null): T[] {
+  return items;
 }
