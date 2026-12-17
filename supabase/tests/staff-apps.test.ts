@@ -1595,3 +1595,23 @@ describe("owner testing: one account switches between the three roles", () => {
     expect(await t.one<number>("select count(*)::int as r from public.admin_audit_log where action = 'staff_role_switched' and staff_user = $1", [ADMIN])).toBe(3);
   });
 });
+
+describe("Google sign-in skips the authenticator; email-code sign-in does not", () => {
+  async function asSession(id: string, amr: Array<{ method: string; timestamp: number }>, aal: string) {
+    await t.as("authenticated", id);
+    await t.db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ role: "authenticated", sub: id, aal, amr })]);
+  }
+  it("accepts a Google session at AAL1, refuses an email-code session without the authenticator", async () => {
+    await t.as("superuser");
+    await t.db.query("insert into auth.identities (user_id, provider) values ($1, 'google')", [ADMIN]);
+    await asSession(ADMIN, [{ method: "oauth", timestamp: nowSec() }], "aal1");
+    expect(await rpc("public.staff_app_frame('admin')")).toMatchObject({ ok: true });
+    expect(await t.one<boolean>("select public.staff_reauth_ok() as r")).toBe(true);
+    // Same account signed in with an email code and no authenticator: refused.
+    await asSession(ADMIN, [{ method: "otp", timestamp: nowSec() }], "aal1");
+    expect(await rpc("public.staff_app_frame('admin')")).toMatchObject({ ok: false, code: "mfa_required" });
+    // An OAuth session for an account with no Google identity is refused too.
+    await asSession(AGENT, [{ method: "oauth", timestamp: nowSec() }], "aal1");
+    expect(await rpc("public.staff_app_frame('support')")).toMatchObject({ ok: false, code: "mfa_required" });
+  });
+});

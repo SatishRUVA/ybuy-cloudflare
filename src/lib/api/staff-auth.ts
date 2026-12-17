@@ -47,7 +47,9 @@ export async function readStaffSession(supabase: SupabaseClient): Promise<StaffS
 
   const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aalError) return { kind: "error", message: aalError.message };
-  if (aal?.currentLevel !== "aal2") return { kind: "mfa_required" };
+  // Google sign-ins skip YBuy's authenticator (owner decision); the database enforces the same rule.
+  const google = aal?.currentAuthenticationMethods?.some((m) => typeof m !== "string" && m.method === "oauth") ?? false;
+  if (aal?.currentLevel !== "aal2" && !google) return { kind: "mfa_required" };
 
   try {
     const me = await callStaffRpc<StaffMe | null>(supabase, "staff_me");

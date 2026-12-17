@@ -5,6 +5,7 @@ import { StaffSignInForm } from "./staff-sign-in-form";
 const replace = vi.fn();
 const signOut = vi.fn(async () => undefined);
 const getUser = vi.fn();
+const getAal = vi.fn();
 const verifyOtp = vi.fn();
 const config = vi.hoisted(() => ({ googleEnabled: true, isError: false }));
 vi.mock("@/components/auth/turnstile-check", async () => {
@@ -15,7 +16,7 @@ vi.mock("@/components/auth/turnstile-check", async () => {
   } };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowserClient: () => ({ auth: { signOut, getUser, verifyOtp } }) }));
+vi.mock("@/lib/supabase/browser", () => ({ getSupabaseBrowserClient: () => ({ auth: { signOut, getUser, verifyOtp, mfa: { getAuthenticatorAssuranceLevel: getAal } } }) }));
 vi.mock("@/lib/queries/use-app-config", () => ({
   useAppConfig: () => ({
     data: config.isError ? undefined : { auth: { providers: [{ id: "google", enabled: config.googleEnabled }] } },
@@ -42,6 +43,7 @@ beforeEach(() => {
   config.isError = false;
   rpc.mockResolvedValue({ role: "admin", status: "active" });
   getUser.mockResolvedValue({ data: { user: { id: "staff" } }, error: null });
+  getAal.mockResolvedValue({ data: { currentLevel: "aal1", currentAuthenticationMethods: [{ method: "otp", timestamp: 1 }] }, error: null });
   verifyOtp.mockResolvedValue({ data: { user: { id: "staff" } }, error: null });
 });
 
@@ -139,7 +141,7 @@ it("reports a configuration loading failure", () => {
 it("continues an email link to MFA and checks the staff role before opening the portal", async () => {
   rpc.mockResolvedValue({ role: "super_admin", status: "active" });
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" next="/control/config" resumeFromLink />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue to authenticator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.change(await screen.findByRole("textbox", { name: "Authenticator code" }), {
     target: { value: "654321" },
   });
@@ -153,7 +155,7 @@ it("continues an email link to MFA and checks the staff role before opening the 
 it("does not start MFA when the email link has no authenticated user", async () => {
   getUser.mockResolvedValue({ data: { user: null }, error: null });
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" resumeFromLink />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue to authenticator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/sign-in link/i);
   expect(prepareStaffMfa).not.toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
@@ -163,7 +165,7 @@ it("does not start MFA when the email link has no authenticated user", async () 
 
 it("rejects the wrong role after link sign-in and MFA", async () => {
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" resumeFromLink />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue to authenticator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.change(await screen.findByRole("textbox", { name: "Authenticator code" }), {
     target: { value: "654321" },
   });
@@ -175,7 +177,7 @@ it("rejects the wrong role after link sign-in and MFA", async () => {
 
 it("verifies token-hash links before starting MFA", async () => {
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" resumeFromLink tokenHash="email-token" />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue to authenticator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByRole("textbox", { name: "Authenticator code" });
   expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "email-token", type: "email" });
   expect(prepareStaffMfa).toHaveBeenCalled();
@@ -184,8 +186,18 @@ it("verifies token-hash links before starting MFA", async () => {
 it("refuses an invalid token-hash link even if a session exists", async () => {
   verifyOtp.mockResolvedValue({ data: { user: null }, error: new Error("Link expired") });
   render(<StaffSignInForm portal="control" demoEmail="superadmin@demo.test" resumeFromLink tokenHash="bad-token" />);
-  fireEvent.click(screen.getByRole("button", { name: "Continue to authenticator" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Link expired");
   expect(getUser).not.toHaveBeenCalled();
   expect(prepareStaffMfa).not.toHaveBeenCalled();
+});
+
+it("opens the app straight after Google sign-in, with no authenticator step", async () => {
+  getAal.mockResolvedValue({ data: { currentLevel: "aal1", currentAuthenticationMethods: [{ method: "oauth", timestamp: 1 }] }, error: null });
+  rpc.mockResolvedValue({ role: "super_admin", status: "active" });
+  render(<StaffSignInForm portal="admin" demoEmail="superadmin@demo.test" next="/admin/staff" resumeFromLink />);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/staff"));
+  expect(prepareStaffMfa).not.toHaveBeenCalled();
+  expect(verifyStaffMfa).not.toHaveBeenCalled();
 });
