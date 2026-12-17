@@ -19,6 +19,18 @@ export function DemoLoginPanel() {
         <a className="rounded px-2 py-1 hover:bg-muted" href="/dev/demo-login?as=owner">
           Sign in as owner
         </a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="rounded px-2 py-1 hover:bg-muted" href="/dev/demo-login?as=agent">
+          Support agent
+        </a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="rounded px-2 py-1 hover:bg-muted" href="/dev/demo-login?as=supervisor">
+          Support supervisor
+        </a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="rounded px-2 py-1 hover:bg-muted" href="/dev/demo-login?as=admin">
+          Admin
+        </a>
       </nav>
     </details>
   );

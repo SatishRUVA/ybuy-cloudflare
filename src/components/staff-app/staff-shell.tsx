@@ -13,7 +13,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { callStaffRpc } from "@/lib/supabase/rpc";
-import { APP_NAME, CASES_PATH, navFor, STREAMS, type NavIcon, type StaffAppId } from "@/lib/staff/apps";
+import { APP_LABEL, APP_NAME, APP_ROLE, CASES_PATH, navFor, STREAMS, type NavIcon, type StaffAppId } from "@/lib/staff/apps";
+import { SwitchRoleButton } from "./switch-role-button";
 import { cn } from "@/lib/utils/cn";
 
 export type Frame = {
@@ -25,6 +26,8 @@ export type Frame = {
   queues: Array<{ id: string; name: string; stream: string; open: number }>;
   streams: Array<{ id: string; open: number }>;
   alertsUnread: number;
+  /** Owner testing: roles this account may switch to. */
+  switchRoles?: string[];
 };
 
 const FrameContext = createContext<{ frame: Frame | null; reload: () => void; app: StaffAppId } | null>(null);
@@ -298,6 +301,15 @@ export function StaffShell({ app, children }: { app: StaffAppId; children: React
             <span aria-hidden="true" className={cn("size-2.5 rounded-full", frame.me.available ? "bg-success" : "bg-surface-highest")} />
             {frame.me.available ? "Status: available. Set to away" : "Status: away. Set to available"}
           </button>
+        ) : null}
+        {frame && !slim && (frame.switchRoles ?? []).length > 1 ? (
+          <div role="group" aria-label="Switch role (testing)" className="flex flex-col gap-1">
+            <span className="px-1 text-label-sm text-muted-foreground">Testing: work as</span>
+            {(["support", "supervisor", "admin"] as const).filter((a) => a !== app && (frame.switchRoles ?? []).includes(APP_ROLE[a])).map((a) => (
+              <SwitchRoleButton key={a} app={a} label={APP_LABEL[a]}
+                className="min-h-9 justify-start border border-border bg-card px-3 text-label-md text-foreground hover:bg-surface-low" />
+            ))}
+          </div>
         ) : null}
         <button type="button" onClick={() => void signOut()} className={cn("flex min-h-10 items-center gap-2 rounded-lg px-3 text-label-md text-muted-foreground hover:bg-surface-low hover:text-foreground", slim && "justify-center px-0")}>
           <LogOut aria-hidden="true" className="size-4" />{slim ? <span className="sr-only">Sign out</span> : "Sign out"}

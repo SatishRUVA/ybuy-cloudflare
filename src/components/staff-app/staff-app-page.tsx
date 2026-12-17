@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { loadStaffApp } from "@/lib/auth/staff-app";
 import { APP_LABEL, APP_NAME, type StaffAppId } from "@/lib/staff/apps";
 import { StaffPageHeader, StaffShell } from "./staff-shell";
+import { SwitchRoleButton } from "./switch-role-button";
 
 /**
  * Server gate and frame for every staff app page (F1). Signed-out visitors go to this app's
@@ -39,7 +40,8 @@ export async function StaffAppPage({
           <h1 className="text-title-lg text-foreground">{copy.t}</h1>
           <p className="mt-2 text-body-md text-muted-foreground">{copy.d}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {access.kind === "no_access" && access.ownApp ? (
+            {access.kind === "no_access" && access.canSwitch ? <SwitchRoleButton app={app} /> : null}
+            {access.kind === "no_access" && access.ownApp && !access.canSwitch ? (
               <Link href={`/${access.ownApp}`} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-label-lg text-primary-foreground">
                 Go to {APP_NAME[access.ownApp]}
               </Link>

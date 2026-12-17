@@ -11,6 +11,8 @@ export type StaffSession = {
   refundLimitCents: number | null;
   refundDailyLimitCents: number | null;
   email: string | null;
+  /** Roles this account may switch itself to (owner testing); empty for normal staff. */
+  switchRoles?: StaffRole[];
 };
 
 export type StaffSessionResult =
@@ -139,6 +141,11 @@ export async function prepareStaffMfa(supabase: SupabaseClient): Promise<StaffMf
 }
 
 export { verifyMfa as verifyStaffMfa } from "./mfa";
+
+/** Switches an owner-testing account to another staff role (server checks switch_roles). */
+export async function switchStaffRole(supabase: SupabaseClient, role: StaffRole) {
+  await callStaffRpc(supabase, "staff_switch_role", { p_role: role });
+}
 
 /** Records the successful staff sign-in; history and rate limits are owned by the database. */
 export async function recordStaffSignIn(supabase: SupabaseClient) {

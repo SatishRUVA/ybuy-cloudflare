@@ -1138,3 +1138,30 @@ test("customers see safe case updates, reply, appeal, rate, and save About you (
   await page.getByRole("dialog", { name: "Save these answers?" }).getByRole("button", { name: "Save About you" }).click();
   await expect(page.getByRole("region", { name: "Notifications", exact: true }).getByText("About you saved.")).toBeVisible();
 });
+
+test("an owner-testing account switches between the three apps; normal staff can't (F1)", async ({ page, request }) => {
+  await seed(request);
+  await request.post(`${MOCK}/__mock/seed-user`, {
+    data: { email: "owner-staff@demo.test", name: "Satish Owner", staffRole: "super_admin", switchRoles: ["agent", "admin", "super_admin"] },
+  });
+  // Signing in at the agent app switches the account to Support agent.
+  await signInStaff(page, request, "owner-staff@demo.test", "support");
+  await expect(page.getByRole("heading", { name: "My work" })).toBeVisible();
+  const sw = page.getByRole("group", { name: "Switch role (testing)" });
+  await sw.getByRole("button", { name: "Admin" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.getByRole("group", { name: "Switch role (testing)" }).getByRole("button", { name: "Support supervisor" }).click();
+  await expect(page).toHaveURL(/\/supervisor$/);
+  // Opening another app's address offers the switch instead of "Go to …".
+  await page.goto("/support");
+  await expect(page.getByRole("button", { name: "Switch to Support agent" })).toBeVisible();
+});
+
+test("normal staff get no role switch", async ({ page, request }) => {
+  await seed(request);
+  await signInStaff(page, request, AGENT, "support");
+  await expect(page.getByRole("group", { name: "Switch role (testing)" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page.getByRole("button", { name: /Switch to/ })).toHaveCount(0);
+});

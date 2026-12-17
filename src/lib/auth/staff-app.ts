@@ -6,7 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 export type StaffAppAccess =
   | { status: "ready"; session: StaffSession }
   | { status: "sign_in" }
-  | { status: "message"; kind: "mfa" | "no_access" | "error"; ownApp?: StaffAppId | null };
+  | { status: "message"; kind: "mfa" | "no_access" | "error"; ownApp?: StaffAppId | null; canSwitch?: boolean };
 
 /**
  * Server-side gate for the staff apps (F1). Each role uses exactly one app; any other signed-in
@@ -19,7 +19,10 @@ export async function loadStaffApp(app: StaffAppId): Promise<StaffAppAccess> {
   switch (result.kind) {
     case "ready":
       if (result.session.role !== APP_ROLE[app]) {
-        return { status: "message", kind: "no_access", ownApp: appForRole(result.session.role) };
+        return {
+          status: "message", kind: "no_access", ownApp: appForRole(result.session.role),
+          canSwitch: (result.session.switchRoles ?? []).includes(APP_ROLE[app]),
+        };
       }
       return { status: "ready", session: result.session };
     case "signed_out":
