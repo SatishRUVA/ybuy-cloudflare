@@ -18,7 +18,8 @@ import {
   verifyStaffMfa,
   type StaffMfaSetup,
 } from "@/lib/api/staff-auth";
-import { portalHome, type PortalId } from "./portal-nav";
+/** Where a sign-in form lives: the three staff apps, plus the legacy control center (Admins). */
+export type SignInTarget = "support" | "supervisor" | "admin" | "control";
 import { callStaffRpc } from "@/lib/supabase/rpc";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TurnstileCheck } from "@/components/auth/turnstile-check";
@@ -26,10 +27,11 @@ import { TurnstileCheck } from "@/components/auth/turnstile-check";
 type Stage = "email" | "code" | "resume" | "mfa";
 type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string } | null;
 
-/** Support agents and supervisors sign in to /admin; Admins sign in to /control. */
-const ROLES: Record<PortalId, string[]> = { admin: ["agent", "admin"], control: ["super_admin"] };
-const HOME: Record<PortalId, string> = { admin: "/admin", control: "/control" };
-const LABEL: Record<PortalId, string> = { admin: "Support staff", control: "Admin" };
+/** Each staff app accepts only its own role (docs/staff-apps-scenarios.md F1). */
+const ROLES: Record<SignInTarget, string[]> = { support: ["agent"], supervisor: ["admin"], admin: ["super_admin"], control: ["super_admin"] };
+const HOME: Record<SignInTarget, string> = { support: "/support", supervisor: "/supervisor", admin: "/admin", control: "/control" };
+const LABEL: Record<SignInTarget, string> = { support: "Support agent", supervisor: "Support supervisor", admin: "Admin", control: "Admin" };
+const APP: Record<SignInTarget, string> = { support: "YBuy Support", supervisor: "YBuy Support", admin: "YBuy Admin", control: "YBuy Admin" };
 
 /**
  * Separate staff sign-in flows. Each portal accepts only its own roles; an Admin reaches
@@ -42,7 +44,7 @@ export function StaffSignInForm({
   resumeFromLink = false,
   tokenHash,
 }: {
-  portal: PortalId;
+  portal: SignInTarget;
   demoEmail: string;
   next?: string;
   resumeFromLink?: boolean;
@@ -126,7 +128,7 @@ export function StaffSignInForm({
           );
         }
         await recordStaffSignIn(supabase);
-        router.replace(destination === HOME[portal] ? portalHome(portal, me.role) : destination);
+        router.replace(destination);
       }
     } catch (err) {
       setError(staffErrorMessage(err));
@@ -139,7 +141,7 @@ export function StaffSignInForm({
     stage === "email" ? `${LABEL[portal]} sign in` : stage === "code" ? "Check your email" : stage === "resume" ? "Continue sign in" : "Authenticator code";
 
   return (
-    <div data-portal={portal} className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
+    <div {...(portal === "control" ? { "data-portal": "control" } : { "data-staff-app": portal })} className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-12">
       <Link href="/" className="mb-8 inline-flex items-center gap-2 text-label-md text-primary">
         <ArrowLeft aria-hidden="true" className="size-4" /> Back to YBuy
       </Link>
@@ -155,7 +157,7 @@ export function StaffSignInForm({
           <div>
             <h1 className="text-headline-md text-foreground">{title}</h1>
             <p className="text-body-sm text-muted-foreground">
-              {portal === "control" ? "Platform rules and access" : "Marketplace operations"}
+              {APP[portal]}
             </p>
           </div>
         </div>
@@ -163,7 +165,7 @@ export function StaffSignInForm({
         {stage === "email" ? (
           <div className="mb-5 space-y-3">
             <p className="text-body-md text-muted-foreground">
-              Use your {LABEL[portal]} account. Only authorized staff can access this portal.
+              Use your {LABEL[portal]} account. Only authorized staff can access this app.
             </p>
             {googleEnabled ? (
               <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => void signInWithGoogle()}>
@@ -248,25 +250,13 @@ export function StaffSignInForm({
             </Button>
           ) : null}
         </form>
-        <p className="mt-4 text-body-sm text-muted-foreground">
-          {portal === "admin" ? (
-            <>
-              Admin? Use the{" "}
-              <Link href="/control/sign-in" className="text-primary underline">
-                Control center sign-in
-              </Link>
-              .
-            </>
-          ) : (
-            <>
-              Support agent or supervisor? Use the{" "}
-              <Link href="/admin/sign-in" className="text-primary underline">
-                support staff sign-in
-              </Link>
-              .
-            </>
-          )}
-        </p>
+        <nav aria-label="Other staff sign-ins" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
+          {(["support", "supervisor", "admin"] as const).filter((t) => t !== portal).map((t) => (
+            <Link key={t} href={`/${t}/sign-in`} className="inline-flex min-h-11 items-center text-primary underline">
+              {LABEL[t]} sign-in
+            </Link>
+          ))}
+        </nav>
       </div>
     </div>
   );

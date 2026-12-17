@@ -22,7 +22,7 @@ export type StaffSessionResult =
 
 type StaffMe = Omit<StaffSession, "email">;
 
-function staffRedirectUrl(portal: "admin" | "control", next: string | null | undefined): string {
+function staffRedirectUrl(portal: "support" | "supervisor" | "admin" | "control", next: string | null | undefined): string {
   const redirectTo = new URL(`/${portal}/sign-in`, window.location.origin);
   redirectTo.searchParams.set("flow", "staff");
   const safe = safeNextPath(next, "");
@@ -69,7 +69,7 @@ export async function sendStaffEmailCode(
   supabase: SupabaseClient,
   email: string,
   next: string | null | undefined,
-  portal: "admin" | "control",
+  portal: "support" | "supervisor" | "admin" | "control",
   captchaToken: string,
 ) {
   if (!captchaToken) throw new Error("Please complete the security check.");
@@ -82,7 +82,7 @@ export async function sendStaffEmailCode(
 
 export async function signInStaffWithGoogle(
   supabase: SupabaseClient,
-  portal: "admin" | "control",
+  portal: "support" | "supervisor" | "admin" | "control",
   next: string | null | undefined,
 ) {
   const { error } = await supabase.auth.signInWithOAuth({

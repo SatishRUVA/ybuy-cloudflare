@@ -29,6 +29,11 @@ export function YourRequests({ requests }: { requests: SupportRequest[] }) {
                     {r.publicCode ? `${r.publicCode} · ` : ""}
                     {REQUEST_KIND[r.kind]} · <LocalTime iso={r.createdAt} variant="date" prefix="opened " />
                   </p>
+                  {r.status === "waiting" && r.replyBy ? (
+                    <p className="text-body-sm text-muted-foreground">
+                      Reply by <LocalTime iso={r.replyBy} />
+                    </p>
+                  ) : null}
                 </div>
                 <StatusPill tone={st.tone} icon={ICON[r.status]}>{st.label}</StatusPill>
                 </Link>

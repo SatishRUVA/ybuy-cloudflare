@@ -709,7 +709,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
         <h2 className="text-title-md text-foreground">Quick actions</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button asChild variant="secondary" size="sm">
-            <Link href="/admin/support">New ticket</Link>
+            <Link href="/support/cases">New ticket</Link>
           </Button>
           <Button variant="secondary" size="sm" onClick={() => {
             setEmailKind("receipt");
@@ -852,7 +852,7 @@ export function CustomerProfileView({ userId }: { userId: string }) {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild variant="secondary" size="sm">
-              <Link href="/admin/support">Open support inbox</Link>
+              <Link href="/support/cases">Open support inbox</Link>
             </Button>
             <Button asChild variant="secondary" size="sm">
               <Link href="/admin/disputes">Open disputes</Link>

@@ -110,6 +110,14 @@ function portalRpc(req, name, a) {
       state.users.get(id)?.user_metadata?.full_name || "Demo user";
   };
   const mask = (email) => String(email ?? "user@example.com").replace(/^([^@])[^@]*/, "$1***");
+  const helpStatus = (ticket) => {
+    if (ticket.stage === "resolved" || ticket.stage === "closed") return ticket.stage;
+    // Tickets seeded without a stage: a "waiting" status means waiting on the customer, as the stage trigger does.
+    if (!ticket.stage && ticket.status === "waiting") return "waiting";
+    if (String(ticket.stage ?? "").startsWith("waiting") &&
+        ["customer", ticket.customerSide].includes(ticket.waitParty)) return "waiting";
+    return ticket.status === "resolved" || ticket.status === "closed" ? ticket.status : "open";
+  };
   const gate = (superOnly = false) => {
     if (!me) return { ok: false, code: "forbidden" };
     const row = state.staff.get(me.id);
@@ -139,13 +147,28 @@ function portalRpc(req, name, a) {
     termsVersion: "2026-11",
   }));
 
+  if (name === "submit_support_request" || name === "submit_public_support_request") {
+    const isPublic = name === "submit_public_support_request";
+    if (!isPublic && !me) return { ok: false, code: "unauthorized" };
+    const ticket = {
+      id: randomUUID(), publicCode: code("SP"), subject: String(a.p_topic),
+      message: String(a.p_message), status: "open", stage: "open",
+      kind: isPublic ? "contact" : a.p_kind,
+      customer: isPublic ? "Visitor" : who(me.id), customerId: isPublic ? null : me.id,
+      queue: "general", assignee: null, createdAt: now(),
+      respondBy: new Date(Date.now() + 24 * 3600_000).toISOString(),
+    };
+    portal.tickets.push(ticket);
+    return { id: ticket.id, publicCode: ticket.publicCode, replyBy: ticket.respondBy };
+  }
   if (name === "customer_help") {
     if (!me) return { ok: false, code: "forbidden" };
     const b = a.p_booking ? [a.p_booking] : null;
     return {
-      // customer_help() shape: the customer sees topic, kind, status, message and when it was opened.
+      // Mirrors customer_help(): customer-safe statuses and reply deadlines only.
       tickets: portal.tickets.filter((t) => !t.customerId || t.customerId === me.id).map((t) => ({
-        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact", status: t.status,
+        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact",
+        status: helpStatus(t), replyBy: helpStatus(t) === "waiting" ? t.waitUntil ?? null : null,
         message: t.message ?? "", createdAt: t.createdAt,
       })),
       disputes: portal.disputes.filter((d) =>
@@ -319,20 +342,37 @@ function portalRpc(req, name, a) {
   const roleOf = () => (me ? state.staff.get(me.id)?.role : null);
   const isAgent = () => roleOf() === "agent";
   const queueOf = (t) => t.queue ?? "general";
+  const H = 3_600_000;
+  const stageOf = (t) => t.stage ?? (t.status === "waiting" ? "waiting_customer" : t.status === "resolved" ? "resolved" : t.status === "closed" ? "closed" : t.firstReplyAt ? "open" : "new");
+  const coarse = (stage) => (stage.startsWith("waiting") ? "waiting" : ["resolved", "closed"].includes(stage) ? stage : "open");
   const caseJson = (t) => {
     const q = QUEUES.find((x) => x[0] === queueOf(t)) ?? QUEUES[1];
-    const st = t.status === "overdue" ? "open" : (t.status ?? "open");
+    const stage = stageOf(t);
+    const st = coarse(stage);
+    const teamOf = { payments: "finance", safety: "trust", bugs: "engineering", escalations: "leadership" }[q[0]] ?? "support";
     return {
       id: t.id, publicCode: t.publicCode, subject: t.subject, kind: t.kind ?? "contact",
-      status: st, priority: t.priority ?? "normal", queue: q[0], queueName: q[1], stream: q[2],
+      caseType: t.caseType ?? (t.kind === "callback" ? "callback" : "support"), category: t.category ?? null, channel: t.channel ?? "app",
+      stage, status: st, priority: t.priority ?? "normal", queue: q[0], queueName: q[1], stream: q[2], team: teamOf,
       assignee: t.assignee ?? null, assigneeName: t.assignee ? who(t.assignee) : null, mine: Boolean(me && t.assignee === me.id),
-      customerName: t.customer ?? who(t.customerId), bookingId: t.bookingId ?? null, bookingCode: t.bookingCode ?? null,
+      customerId: t.customerId ?? null, customerName: t.customer ?? who(t.customerId), customerSide: t.customerSide ?? null,
+      otherPartyName: t.otherParty?.name ?? null,
+      bookingId: t.bookingId ?? null, bookingCode: t.bookingCode ?? t.booking?.publicCode ?? null,
+      tags: t.caseTags ?? [], amountCents: t.amountCents ?? null,
       triageReasons: t.triageReasons ?? [], escalated: Boolean(t.escalationReason) && st !== "resolved",
       escalationReason: t.escalationReason ?? null, escalatedBy: t.escalatedBy ? who(t.escalatedBy) : null,
+      waitUntil: st === "waiting" ? (t.waitUntil ?? new Date(Date.now() + 13 * H).toISOString()) : null,
+      waitParty: st === "waiting" ? (t.waitParty ?? "customer") : null, callAttempts: t.callAttempts ?? 0,
+      legalHold: Boolean(t.legalHold), mergedInto: t.mergedInto ?? null,
+      linked: (t.linked ?? []).map((id) => portal.tickets.find((x) => x.id === id)).filter(Boolean).map((x) => ({ id: x.id, publicCode: x.publicCode, subject: x.subject, stage: stageOf(x) })),
+      sameBooking: t.bookingCode ? portal.tickets.filter((x) => x.id !== t.id && x.bookingCode === t.bookingCode && !(t.linked ?? []).includes(x.id) && coarse(stageOf(x)) !== "resolved" && !x.mergedInto)
+        .map((x) => ({ id: x.id, publicCode: x.publicCode, subject: x.subject, customerName: x.customer })) : [],
+      disputeId: t.caseType === "dispute" ? `d-${t.id}` : null, resolution: t.resolution ?? null, decision: t.decision ?? null,
+      appealUntil: t.appealUntil ?? null, appeal: t.appeal ?? null,
       createdAt: t.createdAt ?? now(), firstReplyAt: t.firstReplyAt ?? null,
-      respondBy: t.respondBy ?? (t.status === "overdue" ? new Date(Date.now() - 3_600_000).toISOString() : new Date(Date.now() + 3 * 3_600_000).toISOString()),
-      resolveBy: t.resolveBy ?? new Date(Date.now() + 20 * 3_600_000).toISOString(),
-      waitingSince: t.waitingSince ?? null, lastCustomerAt: t.createdAt ?? null, resolvedAt: null,
+      respondBy: t.respondBy ?? (t.status === "overdue" ? new Date(Date.now() - H).toISOString() : new Date(Date.now() + 3 * H).toISOString()),
+      resolveBy: t.resolveBy ?? new Date(Date.now() + 20 * H).toISOString(),
+      waitingSince: t.waitingSince ?? null, lastCustomerAt: t.createdAt ?? null, resolvedAt: null, closedAt: null,
     };
   };
   const visible = (t) => !isAgent() || !QUEUES.find((x) => x[0] === queueOf(t))?.[3] || t.assignee === me.id || t.escalatedBy === me.id;
@@ -342,10 +382,426 @@ function portalRpc(req, name, a) {
     available: r.available ?? true, capacity: r.capacity ?? 12, onCall: portal.onCall === id,
     load: portal.tickets.filter((t) => t.assignee === id && t.status !== "resolved").length,
   }));
+  // Requests waiting for a supervisor: approvals, Finance refunds and account requests (no initialisers, so safe before they are declared).
+  function pendingApprovals() {
+    return portal.approvals.filter((x) => x.status === "pending").length + (portal.finance?.refunds ?? []).filter((x) => x.status === "needs_approval").length
+      + (portal.trust?.requests ?? []).filter((x) => x.status === "pending").length
+      + (portal.trust?.limited ?? []).filter((r) => r.appeal).length + portal.tickets.filter((t) => stageOf(t) === "appeal_review" && t.appeal && !t.mergedInto).length;
+  }
+  if (name === "staff_app_frame") {
+    const refused = gate();
+    if (refused) return refused;
+    const role = roleOf();
+    const want = { support: "agent", supervisor: "admin", admin: "super_admin" }[a.p_app];
+    if (want !== role) return { ok: false, code: "wrong_app" };
+    const row = state.staff.get(me.id);
+    const open = portal.tickets.filter((t) => t.status !== "resolved" && visible(t));
+    return {
+      ok: true,
+      me: { userId: me.id, name: who(me.id), role, roleLabel: { agent: "Support agent", admin: "Support supervisor", super_admin: "Admin" }[role],
+        title: row.title ?? "", team: row.team ?? (role === "super_admin" ? "leadership" : "support"), available: row.available ?? true, capacity: row.capacity ?? 12 },
+      supportOpen: true, timeZone: "America/Chicago", onCall: null,
+      counts: { open: open.length, overdue: open.filter((t) => t.status === "overdue").length,
+        triage: portal.tickets.filter((t) => queueOf(t) === "triage" && t.status !== "resolved").length,
+        approvals: pendingApprovals() },
+      queues: QUEUES.filter(([id, , , sup]) => id !== "triage" && (role !== "agent" || !sup)).map(([id, qname, stream]) => ({ id, name: qname, stream, open: open.filter((t) => queueOf(t) === id).length })),
+      streams: ["help", "tech", "disputes"].map((id) => ({ id, open: open.filter((t) => caseJson(t).stream === id && queueOf(t) !== "triage").length })),
+      alertsUnread: (portal.alerts ?? []).filter((x) => x.to === me.id && !x.read).length,
+    };
+  }
+  if (name === "staff_alerts_list") {
+    const refused = gate();
+    if (refused) return refused;
+    return { ok: true, items: (portal.alerts ?? []).filter((x) => x.to === me.id).map((x) => ({ id: x.id, text: x.text, ticketId: x.ticketId ?? null, createdAt: x.createdAt ?? now(), read: Boolean(x.read) })) };
+  }
+  if (name === "staff_alerts_read") {
+    const refused = gate();
+    if (refused) return refused;
+    for (const x of portal.alerts ?? []) if (x.to === me.id && (!a.p_alert || x.id === a.p_alert)) x.read = true;
+    return { ok: true };
+  }
   if (name === "staff_callback_queue") {
     const refused = gate();
     if (refused) return refused;
     return { ok: true, items: [] };
+  }
+  if (name === "staff_callbacks_list") {
+    const refused = gate();
+    if (refused) return refused;
+    const items = portal.tickets.filter((t) => caseJson(t).caseType === "callback" && visible(t)).map((t) => {
+      const c = caseJson(t);
+      const start = t.windowStart ?? new Date(Date.parse(t.createdAt ?? now()) + H).toISOString();
+      return { id: t.id, publicCode: t.publicCode, subject: t.subject, note: null, customerId: t.customerId ?? "c1", customerName: c.customerName,
+        phoneMasked: t.phoneMasked ?? "•••-•••-0177", start, end: new Date(Date.parse(start) + 2 * H).toISOString(), attempts: t.callAttempts ?? 0,
+        stage: c.stage, status: c.status, outcome: t.callOutcome ?? null, assignee: c.assignee, assigneeName: c.assigneeName, mine: c.mine,
+        overdue: false, bookingCode: c.bookingCode };
+    });
+    return { ok: true, items };
+  }
+  if (name === "staff_callback_reveal") {
+    const refused = gate();
+    if (refused) return refused;
+    if (!String(a.p_reason ?? "").trim() || !String(a.p_code ?? "").trim()) return { ok: false, code: "reason_or_code_required" };
+    audit(state.staff.get(me.id), "callback_reveal", "support", "ticket", a.p_ticket, String(a.p_reason));
+    return { ok: true, phone: "+14025550177" };
+  }
+  if (name === "staff_callback_schedule") {
+    const refused = gate();
+    if (refused) return refused;
+    if (roleOf() === "super_admin") return { ok: false, code: "forbidden" };
+    if (!["1h", "3h", "tomorrow"].includes(a.p_when) || String(a.p_reason ?? "").trim().length < 3 || !state.users.has(a.p_customer)) return { ok: false, code: "invalid_request" };
+    if (portal.tickets.some((t) => t.customerId === a.p_customer && t.caseType === "callback" && coarse(stageOf(t)) !== "resolved" && coarse(stageOf(t)) !== "closed")) return { ok: false, code: "callback_exists" };
+    const hours = a.p_when === "1h" ? 1 : a.p_when === "3h" ? 3 : 20;
+    const t = { id: randomUUID(), publicCode: `CB-${4000 + portal.tickets.length}`, caseType: "callback", kind: "callback", channel: "phone", queue: "callbacks",
+      subject: `Call back: ${String(a.p_reason).trim()}`, customer: who(a.p_customer), customerId: a.p_customer, stage: "new",
+      assignee: isAgent() ? me.id : null, createdAt: now(), windowStart: new Date(Date.now() + hours * H).toISOString() };
+    portal.tickets.push(t);
+    audit(state.staff.get(me.id), "callback_scheduled", "support", "ticket", t.id, String(a.p_reason));
+    return { ok: true, id: t.id, publicCode: t.publicCode, start: t.windowStart };
+  }
+  if (name === "staff_customers_search") {
+    const refused = gate();
+    if (refused) return refused;
+    const term = String(a.p_term ?? "").trim();
+    if (term.length === 1) return { ok: true, items: [] };
+    return { ok: true, items: users().filter((u) => !term || match(`${who(u.id)} ${u.email}`, term)).slice(0, 50).map((u) => ({
+      id: u.id, name: who(u.id), city: "Omaha", email: roleOf() === "agent" ? mask(u.email) : u.email, phone: roleOf() === "agent" ? "•••-•••-0177" : "+1 402-555-0177", contactMasked: roleOf() === "agent",
+      joinedAt: now(), verified: ["Email", "Phone"],
+      renter: true, owner: false, status: "active", openCases: portal.tickets.filter((t) => t.customerId === u.id && coarse(stageOf(t)) === "open").length })) };
+  }
+  if (name === "staff_customer_card") {
+    const refused = gate();
+    if (refused) return refused;
+    const u = state.users.get(a.p_user);
+    if (!u) return { ok: false, code: "not_found" };
+    const cases = portal.tickets.filter((t) => t.customerId === u.id && visible(t));
+    return { ok: true,
+      customer: { id: u.id, name: who(u.id), city: "Omaha", joinedAt: now(), ownerSince: null, email: roleOf() === "agent" ? mask(u.email) : u.email,
+        phone: roleOf() === "agent" ? "•••-•••-0177" : "+1 402-555-0177",
+        contactMasked: roleOf() === "agent", status: "active", rentals: 3, listings: 1, rating: u.email.startsWith("jordan") ? { avg: 4.8, count: 5 } : null,
+        hasOpenCallback: cases.some((t) => t.caseType === "callback" && coarse(stageOf(t)) === "open") },
+      verifications: [{ label: "Email confirmed", ok: true }, { label: "Phone verified", ok: true }, { label: "Profile completed", ok: false }, { label: "Payouts set up", ok: false, na: true }],
+      bookings: [], payments: [], payouts: [],
+      categories: ["Account", "Bidding", "Booking", "Bug", "Chargeback", "Damage", "Handoff", "Not as described", "Other", "Payments", "Payouts", "Safety"],
+      cases: cases.map((t) => ({ id: t.id, publicCode: t.publicCode, subject: t.subject, caseType: caseJson(t).caseType, stage: stageOf(t), createdAt: t.createdAt ?? now() })) };
+  }
+  if (name === "staff_case_create") {
+    const refused = gate();
+    if (refused) return refused;
+    if (roleOf() === "super_admin") return { ok: false, code: "forbidden" };
+    if (String(a.p_subject ?? "").trim().length < 3 || !String(a.p_message ?? "").trim() || !state.users.has(a.p_customer)) return { ok: false, code: "invalid_request" };
+    const t = { id: randomUUID(), publicCode: `CS-${2000 + portal.tickets.length}`, caseType: "support", channel: "phone", category: a.p_category ?? null,
+      queue: { Payments: "payments", Payouts: "payments", Safety: "safety", Bug: "bugs" }[a.p_category] ?? "general", subject: String(a.p_subject).trim(),
+      message: String(a.p_message).trim(), customer: who(a.p_customer), customerId: a.p_customer, stage: "new", assignee: isAgent() ? me.id : null, createdAt: now() };
+    portal.tickets.push(t);
+    audit(state.staff.get(me.id), "case_created", "support", "ticket", t.id, t.subject);
+    return { ok: true, id: t.id, publicCode: t.publicCode };
+  }
+  const bookingOf = (t) => (t.booking ? { id: t.booking.id, publicCode: t.booking.publicCode, title: t.booking.title, status: t.booking.status,
+    startDate: t.booking.startDate, endDate: t.booking.endDate, renterName: t.customer ?? who(t.customerId), ownerName: "Maya L.", totalCents: t.booking.renterPaidCents } : null);
+  if (name === "staff_bookings_lookup") {
+    const refused = gate();
+    if (refused) return refused;
+    const seen = new Map();
+    for (const t of portal.tickets) { const b = bookingOf(t); if (b && !seen.has(b.id)) seen.set(b.id, b); }
+    const term = String(a.p_term ?? "").trim();
+    return { ok: true, items: [...seen.values()].filter((b) => !term || match(`${b.publicCode} ${b.title} ${b.renterName} ${b.ownerName}`, term))
+      .map((b) => ({ ...b, openCases: portal.tickets.filter((t) => t.booking?.id === b.id && coarse(stageOf(t)) !== "resolved").length })) };
+  }
+  if (name === "staff_booking_card") {
+    const refused = gate();
+    if (refused) return refused;
+    const src = portal.tickets.find((t) => t.booking?.id === a.p_booking);
+    if (!src) return { ok: false, code: "not_found" };
+    const b = src.booking;
+    return { ok: true,
+      booking: { ...bookingOf(src), quantity: 1, handoff: "pickup", createdAt: now(), renterId: src.customerId ?? "c1", ownerId: "c2" },
+      money: { rentalCents: 4400, discountCents: 0, serviceFeeCents: 440, deliveryCents: 0, installationCents: 0, protectionCents: 0, taxCents: 440,
+        totalCents: b.renterPaidCents, holdCents: b.holdCents, paymentStatus: "paid", paidAt: now(), paidCents: b.renterPaidCents, refundedCents: b.refundedCents,
+        ownerShareCents: b.ownerGetsCents, platformShareCents: b.renterPaidCents - b.ownerGetsCents, transferStatus: "awaiting_connect" },
+      refunds: [], transfers: [], timeline: [{ kind: "booking_confirmed", at: now() }],
+      cases: portal.tickets.filter((t) => t.booking?.id === b.id && visible(t)).map((t) => ({ id: t.id, publicCode: t.publicCode, subject: t.subject, stage: stageOf(t), customerName: t.customer })) };
+  }
+  const finance = () => (portal.finance ??= {
+    refunds: [
+      { id: "r1", code: "RF-301", request: true, caseId: null, caseCode: "CS-1042", customer: "Maya L.", amountCents: 18000, reason: "Owner didn’t show up for pickup", askedBy: "Marcus Lee", askedById: "seed", status: "needs_approval", at: new Date(Date.now() - 5 * H).toISOString() },
+      { id: "r2", code: "RF-302", request: true, caseId: null, caseCode: "DSP-1201", customer: "Jordan T.", amountCents: 6336, reason: "Item not as described (photos on case)", askedBy: "Priya Shah", askedById: "seed", status: "needs_approval", at: new Date(Date.now() - 2 * H).toISOString() },
+      { id: "r3", code: "RF-298", request: false, caseId: null, caseCode: "CS-1031", customer: "Sam K.", amountCents: 1200, reason: "Late pickup by owner, goodwill", askedBy: "Marcus Lee", askedById: "seed", status: "refunded", at: new Date(Date.now() - 30 * H).toISOString() },
+    ],
+    cbk: [
+      { id: "dp_1QwX", payment: "pi_3Q•••A18", bookingCode: "BK-55188", customer: "Jordan T.", amountCents: 6336, reason: "product_not_received", status: "needs_response", due: new Date(Date.now() + 70 * H).toISOString(), closedAt: null, evidence: { pin: true, receipt: true, msgs: true, photos: 2 } },
+      { id: "dp_1QpL", payment: "pi_3Q•••Z02", bookingCode: "BK-55102", customer: "Kim L.", amountCents: 4180, reason: "fraudulent", status: "needs_response", due: new Date(Date.now() + 20 * H).toISOString(), closedAt: null, evidence: { pin: true, receipt: true, msgs: false, photos: 0 } },
+      { id: "dp_1QhB", payment: "pi_3Q•••T77", bookingCode: "BK-54990", customer: "Chris B.", amountCents: 9600, reason: "duplicate", status: "under_review", due: null, closedAt: null, evidence: { pin: true, receipt: true, msgs: true, photos: 1 } },
+      { id: "dp_1QaE", payment: "pi_3Q•••119", bookingCode: "BK-54871", customer: "Ravi S.", amountCents: 2800, reason: "product_not_received", status: "won", due: null, closedAt: now(), evidence: { pin: true, receipt: true, msgs: true, photos: 3 } },
+    ],
+    po: [
+      { id: "p1", code: "po_9KfA", owner: "Maya L.", amountCents: 2112, bookingCode: "BK-55001", status: "held", canPause: false, why: "Open chargeback dp_1QhB", eligibleAt: now(), paidAt: null, askedAt: null },
+      { id: "p2", code: "po_9KcR", owner: "Sam K.", amountCents: 4488, bookingCode: "BK-54990", status: "failed", canPause: false, why: "Bank account closed", eligibleAt: now(), paidAt: null, askedAt: null },
+      { id: "p3", code: "po_9KbZ", owner: "Lee M.", amountCents: 3168, bookingCode: "BK-54871", status: "pending", canPause: true, why: null, eligibleAt: new Date(Date.now() + 48 * H).toISOString(), paidAt: null, askedAt: null },
+      { id: "p4", code: "po_9KaQ", owner: "Ravi S.", amountCents: 7392, bookingCode: "BK-54800", status: "paid", canPause: false, why: null, eligibleAt: now(), paidAt: now(), askedAt: null },
+    ],
+  });
+  const financeGate = () => {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    return row.role === "agent" && row.team === "finance" ? null : { ok: false, code: "forbidden" };
+  };
+  const financeLimit = () => state.staff.get(me.id)?.refundLimitCents ?? 20000;
+  if (name === "staff_finance_refunds") {
+    const refused = financeGate();
+    if (refused) return refused;
+    return { ok: true, limitCents: financeLimit(), me: me.id, items: finance().refunds };
+  }
+  if (name === "staff_finance_refund_issue") {
+    const refused = financeGate();
+    if (refused) return refused;
+    const cents = Number(a.p_amount_cents);
+    if (!(cents > 0) || String(a.p_reason ?? "").trim().length < 3) return { ok: false, code: "invalid_request" };
+    const t = portal.tickets.find((x) => x.publicCode === String(a.p_case_code ?? "").trim().toUpperCase());
+    if (!t) return { ok: false, code: "not_found" };
+    const needsApproval = cents > financeLimit();
+    finance().refunds.unshift({ id: randomUUID(), code: `RF-${300 + finance().refunds.length}`, request: needsApproval, caseId: t.id, caseCode: t.publicCode,
+      customer: t.customer ?? "Customer", amountCents: cents, reason: String(a.p_reason).trim(), askedBy: who(me.id), askedById: me.id,
+      status: needsApproval ? "needs_approval" : "refunded", at: now() });
+    audit(state.staff.get(me.id), "finance_refund_issued", "Finance", "ticket", t.id, String(a.p_reason));
+    return { ok: true, needsApproval, amountCents: cents };
+  }
+  if (name === "staff_finance_refund_decide") {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    if (row.role === "agent" && row.team !== "finance") return { ok: false, code: "forbidden" };
+    const legacy = portal.approvals.find((x) => x.id === a.p_request && (x.kind ?? "refund") === "refund");
+    const r = finance().refunds.find((x) => x.id === a.p_request) ?? (legacy && { id: legacy.id, amountCents: legacy.amountCents ?? 0, askedById: legacy.requestedBy, status: legacy.status === "pending" ? "needs_approval" : legacy.status, legacy }) ;
+    if (!r) return { ok: false, code: "not_found" };
+    if (r.status !== "needs_approval" || r.askedById === me.id) return { ok: false, code: "invalid_state" };
+    if (!a.p_approve && String(a.p_reason ?? "").trim().length < 3) return { ok: false, code: "reason_required" };
+    if (a.p_approve && row.role !== "super_admin" && r.amountCents > financeLimit()) return { ok: false, code: "over_limit" };
+    if (r.legacy) r.legacy.status = a.p_approve ? "approved" : "denied";
+    else r.status = a.p_approve ? "refunded" : "rejected";
+    audit(state.staff.get(me.id), "finance_refund_decided", "Finance", "approval_request", r.id, String(a.p_reason ?? ""));
+    return { ok: true, status: a.p_approve ? "approved" : "denied", amountCents: a.p_approve ? r.amountCents : 0 };
+  }
+  if (name === "staff_finance_chargebacks") {
+    const refused = financeGate();
+    if (refused) return refused;
+    return { ok: true, items: finance().cbk };
+  }
+  if (name === "staff_finance_chargeback_respond") {
+    const refused = financeGate();
+    if (refused) return refused;
+    const c = finance().cbk.find((x) => x.id === a.p_dispute);
+    if (!c) return { ok: false, code: "not_found" };
+    if (c.status !== "needs_response") return { ok: false, code: "invalid_state" };
+    if (!Array.isArray(a.p_evidence) || !a.p_evidence.length || String(a.p_summary ?? "").trim().length < 10) return { ok: false, code: "invalid_request" };
+    c.status = "draft_saved";
+    c.due = null;
+    audit(state.staff.get(me.id), "finance_chargeback_responded", "Finance", "dispute", c.id, String(a.p_summary));
+    return { ok: true };
+  }
+  if (name === "staff_finance_payouts") {
+    const refused = financeGate();
+    if (refused) return refused;
+    return { ok: true, items: finance().po };
+  }
+  if (name === "staff_finance_payout_act") {
+    const refused = financeGate();
+    if (refused) return refused;
+    const p = finance().po.find((x) => x.id === a.p_transfer);
+    if (!p) return { ok: false, code: "not_found" };
+    if (a.p_action === "release" && p.status === "held") { p.status = "pending"; p.why = null; p.canPause = true; }
+    else if (a.p_action === "pause" && p.canPause) { p.status = "held"; p.why = String(a.p_reason ?? ""); p.canPause = false; }
+    else if (a.p_action === "ask_bank" && p.status === "failed") { p.askedAt = now(); }
+    else return { ok: false, code: "invalid_state" };
+    audit(state.staff.get(me.id), "finance_payout_changed", "Finance", "payout", p.id, String(a.p_reason ?? ""));
+    return { ok: true, status: p.status };
+  }
+  const trust = () => (portal.trust ??= {
+    restrictDays: [7, 14, 30],
+    flags: [
+      { id: "tf1", code: "F-77", userId: "u-quickcash22", account: "quickcash22", signal: "Same card used on 3 new accounts in 2 days", score: 92, status: "open", at: new Date(Date.now() - 3 * H).toISOString() },
+      { id: "tf2", code: "F-76", userId: "u-chrisb", account: "Chris B.", signal: "Asked a renter to pay by Zelle in chat", score: 78, status: "open", at: new Date(Date.now() - 6 * H).toISOString() },
+      { id: "tf3", code: "F-74", userId: "u-tomw", account: "Tom W.", signal: "5 high-value bookings in 1 hour", score: 70, status: "open", at: new Date(Date.now() - 20 * H).toISOString() },
+      { id: "tf4", code: "F-70", userId: "u-kiml", account: "Kim L.", signal: "Login from a new country", score: 35, status: "dismissed", at: new Date(Date.now() - 50 * H).toISOString() },
+    ],
+    ids: [
+      { id: "ti1", code: "ID-41", userId: "u-ravis", account: "Ravi S.", document: "Driver license", issue: "Name on ID doesn’t match the account name (Ravi Sharma vs Ravi S.)", status: "needs_review", at: new Date(Date.now() - 4 * H).toISOString() },
+      { id: "ti2", code: "ID-40", userId: "u-kiml", account: "Kim L.", document: "Passport", issue: "Photo is blurry; Stripe couldn’t read the date of birth", status: "needs_review", at: new Date(Date.now() - 9 * H).toISOString() },
+      { id: "ti3", code: "ID-38", userId: "u-leem", account: "Lee M.", document: "Driver license", issue: "", status: "approved", at: new Date(Date.now() - 70 * H).toISOString() },
+    ],
+    reports: [
+      { id: "tr1", kind: "user", code: "R-512", type: "Listing", what: "“Airsoft replica rifle” by Alex P.", by: "Maya L.", why: "Banned or unsafe item: weapons and replicas", copyright: false, status: "open", at: new Date(Date.now() - H).toISOString() },
+      { id: "tr2", kind: "user", code: "R-511", type: "Listing", what: "“Kayak” by Sam K.", by: "Rights holder", why: "Copyright notice: photo copied from a store website", copyright: true, status: "open", at: new Date(Date.now() - 7 * H).toISOString() },
+      { id: "tr3", kind: "review", code: "R-509", type: "Review", what: "Review on Sam K. by Chris D.", by: "Sam K.", why: "Shares a personal phone number", copyright: false, status: "open", at: new Date(Date.now() - 12 * H).toISOString() },
+      { id: "tr4", kind: "user", code: "R-507", type: "Person", what: "Chris B.", by: "Maya L.", why: "Harassment: messages after a declined booking", copyright: false, status: "open", at: new Date(Date.now() - 15 * H).toISOString() },
+    ],
+    limited: [
+      { userId: "u-danr", account: "Dan R.", status: "suspended", reason: "Fraudulent damage claim with edited photos", since: new Date(Date.now() - 120 * H).toISOString(), until: null,
+        appeal: { id: "ta1", message: "It was my brother’s account, he made the claim.", at: new Date(Date.now() - 30 * H).toISOString() }, pending: null },
+      { userId: "u-tomw", account: "Tom W.", status: "restricted", reason: "Unusual booking pattern under review", since: new Date(Date.now() - 18 * H).toISOString(),
+        until: new Date(Date.now() + 150 * H).toISOString(), appeal: null, pending: null },
+    ],
+    accounts: {},
+    requests: [],
+  });
+  const trustGate = () => {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    return row.role === "agent" && row.team === "trust" ? null : { ok: false, code: "forbidden" };
+  };
+  const reasonOk = (r) => String(r ?? "").trim().length >= 3;
+  const acct = (id) => (trust().accounts[id] ??= { status: "active", warned: false, payoutsBlocked: false, listingsHidden: false, idCheck: false, idVerified: false, pending: null });
+  if (name === "staff_trust_flags") {
+    const refused = trustGate();
+    if (refused) return refused;
+    return { ok: true, restrictDays: trust().restrictDays, items: [...trust().flags].sort((x, y) => (y.status === "open") - (x.status === "open")) };
+  }
+  if (name === "staff_trust_flag_decide") {
+    const refused = trustGate();
+    if (refused) return refused;
+    const f = trust().flags.find((x) => x.id === a.p_flag);
+    if (!f) return { ok: false, code: "not_found" };
+    if (f.status !== "open") return { ok: false, code: "invalid_state" };
+    if (!["dismiss", "restrict"].includes(a.p_action) || (a.p_action === "restrict" && !trust().restrictDays.includes(a.p_days))) return { ok: false, code: "invalid_request" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    if (a.p_action === "restrict") {
+      trust().limited.unshift({ userId: f.userId, account: f.account, status: "restricted", reason: String(a.p_reason).trim(), since: now(),
+        until: new Date(Date.now() + a.p_days * 24 * H).toISOString(), appeal: null, pending: null });
+    }
+    f.status = a.p_action === "dismiss" ? "dismissed" : "restricted";
+    audit(state.staff.get(me.id), `trust_flag_${f.status}`, "Trust & safety", "risk_flag", f.id, String(a.p_reason));
+    return { ok: true, status: f.status };
+  }
+  if (name === "staff_trust_id_checks") {
+    const refused = trustGate();
+    if (refused) return refused;
+    return { ok: true, items: [...trust().ids].sort((x, y) => (y.status === "needs_review") - (x.status === "needs_review")) };
+  }
+  if (name === "staff_trust_id_decide") {
+    const refused = trustGate();
+    if (refused) return refused;
+    const c = trust().ids.find((x) => x.id === a.p_check);
+    if (!c) return { ok: false, code: "not_found" };
+    if (!["approve", "retry", "reject"].includes(a.p_action)) return { ok: false, code: "invalid_request" };
+    if (c.status !== "needs_review") return { ok: false, code: "invalid_state" };
+    if (a.p_action !== "retry" && !reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    c.status = { approve: "approved", retry: "pending", reject: "rejected" }[a.p_action];
+    if (a.p_action === "retry") c.issue = "Waiting for a new photo";
+    audit(state.staff.get(me.id), `trust_id_${c.status}`, "Trust & safety", "id_check", c.id, String(a.p_reason ?? ""));
+    return { ok: true, status: c.status };
+  }
+  if (name === "staff_trust_reports") {
+    const refused = trustGate();
+    if (refused) return refused;
+    return { ok: true, restrictDays: 7, items: [...trust().reports].sort((x, y) => (y.status === "open") - (x.status === "open")) };
+  }
+  if (name === "staff_trust_report_decide") {
+    const refused = trustGate();
+    if (refused) return refused;
+    const r = trust().reports.find((x) => x.id === a.p_report && x.kind === a.p_kind);
+    if (!r) return { ok: false, code: "not_found" };
+    if (!["remove", "dismiss"].includes(a.p_action)) return { ok: false, code: "invalid_request" };
+    if (r.status !== "open") return { ok: false, code: "invalid_state" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    if (a.p_action === "remove" && r.type === "Person") {
+      trust().limited.unshift({ userId: `u-${r.what}`, account: r.what, status: "restricted", reason: String(a.p_reason).trim(), since: now(),
+        until: new Date(Date.now() + 7 * 24 * H).toISOString(), appeal: null, pending: null });
+    }
+    r.status = a.p_action === "remove" ? "removed" : "dismissed";
+    audit(state.staff.get(me.id), `trust_report_${r.status}`, "Trust & safety", "report", r.id, String(a.p_reason));
+    return { ok: true, status: r.status };
+  }
+  if (name === "staff_trust_restrictions") {
+    const refused = trustGate();
+    if (refused) return refused;
+    return { ok: true, lockoutMonths: 6, items: trust().limited };
+  }
+  const limitedRow = (userId) => trust().limited.find((x) => x.userId === userId);
+  const suspensionLift = (row, reason) => {
+    trust().requests.push({ id: randomUUID(), userId: row.userId, account: row.account, changes: ["Lift suspension"], by: me.id, reason, status: "pending", caseId: null, at: now() });
+    row.pending = ["Lift suspension"];
+  };
+  if (name === "staff_trust_restriction_lift") {
+    const refused = trustGate();
+    if (refused) return refused;
+    const row = limitedRow(a.p_user);
+    if (!row) return { ok: false, code: "not_found" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    if (row.status === "suspended") {
+      if (row.pending) return { ok: false, code: "already_pending" };
+      suspensionLift(row, String(a.p_reason).trim());
+      audit(state.staff.get(me.id), "trust_suspension_lift_requested", "Trust & safety", "account", row.userId, String(a.p_reason));
+      return { ok: true, needsApproval: true };
+    }
+    trust().limited.splice(trust().limited.indexOf(row), 1);
+    audit(state.staff.get(me.id), "trust_restriction_lifted", "Trust & safety", "account", row.userId, String(a.p_reason));
+    return { ok: true, needsApproval: false };
+  }
+  if (name === "staff_trust_appeal_decide") {
+    const refused = trustGate();
+    if (refused) return refused;
+    const row = limitedRow(a.p_user);
+    if (!row?.appeal) return { ok: false, code: "not_found" };
+    if (!["keep", "lift"].includes(a.p_decision)) return { ok: false, code: "invalid_request" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    let needsApproval = false;
+    if (a.p_decision === "lift") {
+      if (row.status === "suspended") {
+        if (row.pending) return { ok: false, code: "already_pending" };
+        suspensionLift(row, String(a.p_reason).trim());
+        needsApproval = true;
+      } else trust().limited.splice(trust().limited.indexOf(row), 1);
+    }
+    row.appeal = null;
+    audit(state.staff.get(me.id), "trust_appeal_decided", "Trust & safety", "account", a.p_user, String(a.p_reason));
+    return { ok: true, needsApproval };
+  }
+  if (name === "staff_account_action") {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    if (row.role === "super_admin") return { ok: false, code: "forbidden" };
+    const t = portal.tickets.find((x) => x.id === a.p_case);
+    if (!t || !visible(t)) return { ok: false, code: "not_found" };
+    const ids = [t.customerId ?? "c1", ...(t.otherParty ? ["c2"] : [])];
+    if (!ids.includes(a.p_user) || !["active", "warned", "restricted", "suspended"].includes(a.p_status)) return { ok: false, code: "invalid_request" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    const u = acct(a.p_user);
+    const direct = row.role === "admin";
+    const state_ = u.status !== "active" ? u.status : u.warned ? "warned" : "active";
+    const light = [];
+    const heavy = [];
+    if (a.p_status !== state_) {
+      if (a.p_status === "warned" && state_ === "active") light.push("warned");
+      else if (a.p_status === "active" && state_ === "warned") light.push("warning cleared");
+      else if (["restricted", "suspended"].includes(a.p_status)) heavy.push(a.p_status);
+      else heavy.push(a.p_status === "warned" ? "restrictions lifted, warned" : "restrictions lifted");
+    }
+    if (Boolean(a.p_block_payouts) !== u.payoutsBlocked) heavy.push(a.p_block_payouts ? "payouts blocked" : "payouts unblocked");
+    if (Boolean(a.p_hide_listings) !== u.listingsHidden) heavy.push(a.p_hide_listings ? "listings hidden" : "listings visible");
+    if (Boolean(a.p_id_check) !== u.idCheck) light.push(a.p_id_check ? "ID check requested" : "ID check removed");
+    if (!light.length && !heavy.length) return { ok: false, code: "no_change" };
+    if (!direct && heavy.length && u.pending) return { ok: false, code: "already_pending" };
+    if (light.some((x) => x.startsWith("warn"))) { u.warned = a.p_status === "warned"; }
+    u.idCheck = Boolean(a.p_id_check);
+    let requestId = null;
+    if (direct) {
+      u.status = a.p_status === "warned" ? "active" : a.p_status;
+      u.warned = a.p_status === "warned";
+      u.payoutsBlocked = Boolean(a.p_block_payouts);
+      u.listingsHidden = Boolean(a.p_hide_listings);
+    } else if (heavy.length) {
+      u.pending = { changes: heavy, by: who(me.id), byId: me.id };
+      requestId = randomUUID();
+      trust().requests.push({ id: requestId, userId: a.p_user, account: a.p_user === (t.customerId ?? "c1") ? t.customer : t.otherParty?.name, changes: heavy,
+        by: me.id, reason: String(a.p_reason).trim(), status: "pending", caseId: t.id, at: now(),
+        want: { status: a.p_status, payoutsBlocked: Boolean(a.p_block_payouts), listingsHidden: Boolean(a.p_hide_listings) } });
+    }
+    const applied = direct ? [...light, ...heavy] : light;
+    audit(state.staff.get(me.id), applied.length ? "account_action_applied" : "account_action_requested", "Trust & safety", "account", a.p_user, String(a.p_reason));
+    return { ok: true, applied, pending: direct ? [] : heavy, requestId };
   }
   if (name === "staff_support_overview") {
     const refused = gate();
@@ -353,6 +809,7 @@ function portalRpc(req, name, a) {
     const open = portal.tickets.filter((t) => t.status !== "resolved");
     return {
       ok: true, role: roleOf(), openNow: true, timeZone: "America/Chicago", onCall: portal.onCall ? who(portal.onCall) : null,
+      hours: Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map((d, i) => [d, i < 5 ? { open: "09:00", close: "17:00" } : null])),
       streams: ["help", "tech", "disputes"].map((id) => ({
         id, open: open.filter((t) => caseJson(t).stream === id).length,
         triage: open.filter((t) => queueOf(t) === "triage" && caseJson(t).stream === id).length,
@@ -362,12 +819,16 @@ function portalRpc(req, name, a) {
       counts: {
         open: open.length, unassigned: open.filter((t) => !t.assignee).length, overdue: open.filter((t) => t.status === "overdue").length,
         mine: open.filter((t) => t.assignee === me.id).length, triage: open.filter((t) => queueOf(t) === "triage").length,
-        escalated: open.filter((t) => t.escalationReason).length, approvals: portal.approvals.filter((x) => x.status === "pending").length,
+        escalated: open.filter((t) => t.escalationReason).length, approvals: pendingApprovals(),
         satisfaction: 4.6,
       },
       queues: QUEUES.map(([id, qname]) => ({ id, name: qname, team: "support", open: open.filter((t) => queueOf(t) === id).length, overdue: 0 })),
       attention: open.filter((t) => t.status === "overdue" && visible(t)).map(caseJson),
       escalations: isAgent() ? [] : open.filter((t) => t.escalationReason).map(caseJson),
+      recent: portal.ticketMessages.filter((m) => m.kind === "system").slice(-8).reverse().map((m) => {
+        const t = portal.tickets.find((x) => x.id === m.ticketId);
+        return { at: m.at, who: m.author, text: m.body, caseId: m.ticketId, caseCode: t?.publicCode ?? null };
+      }),
       team: team(),
     };
   }
@@ -376,18 +837,19 @@ function portalRpc(req, name, a) {
     if (refused) return refused;
     const v = String(a.p_view ?? "all_open");
     if (isAgent() && (v === "triage" || v === "escalated")) return { ok: false, code: "invalid_view" };
-    const items = portal.tickets.filter(visible).filter((t) => !a.p_queue || queueOf(t) === a.p_queue).filter((t) => {
-      const st = caseJson(t).status;
-      if (v === "mine") return t.assignee === me.id && st !== "resolved";
-      if (v === "unassigned") return !t.assignee && st !== "resolved";
-      if (v === "overdue") return t.status === "overdue";
-      if (v === "waiting") return st === "waiting";
-      if (v === "escalated") return Boolean(t.escalationReason) && st !== "resolved";
-      if (v === "triage") return queueOf(t) === "triage" && st !== "resolved";
-      if (v === "resolved") return st === "resolved";
-      return st !== "resolved";
-    }).filter((t) => !a.p_search || match(`${t.publicCode} ${t.subject} ${t.customer}`, a.p_search));
-    return { ok: true, items: items.map(caseJson) };
+    const qf = String(a.p_queue ?? "");
+    const scope = portal.tickets.filter(visible).filter((t) => !t.mergedInto)
+      .filter((t) => !qf || (qf.startsWith("stream:") ? caseJson(t).stream === qf.slice(7) && queueOf(t) !== "triage" : queueOf(t) === qf))
+      .filter((t) => !a.p_search || match(`${t.publicCode} ${t.subject} ${t.customer} ${t.bookingCode ?? ""}`, a.p_search));
+    const open = (t) => caseJson(t).status !== "resolved" && caseJson(t).status !== "closed";
+    const test = {
+      all_open: open, mine: (t) => t.assignee === me.id && open(t), unassigned: (t) => !t.assignee && open(t),
+      overdue: (t) => t.status === "overdue", high: (t) => ["high", "urgent"].includes(t.priority) && open(t),
+      waiting: (t) => caseJson(t).status === "waiting", escalated: (t) => Boolean(t.escalationReason) && open(t),
+      triage: (t) => queueOf(t) === "triage" && open(t), resolved: (t) => !open(t),
+    };
+    const counts = Object.fromEntries(["all_open", "mine", "overdue", "high", "waiting", "resolved", "unassigned"].map((k) => [k, scope.filter(test[k]).length]));
+    return { ok: true, items: scope.filter(test[v] ?? open).map(caseJson), counts };
   }
   if (name === "staff_case_detail") {
     const refused = gate();
@@ -395,17 +857,111 @@ function portalRpc(req, name, a) {
     const t = portal.tickets.find((x) => x.id === a.p_ticket);
     if (!t) return { ok: false, code: "not_found" };
     if (!visible(t)) return { ok: false, code: "forbidden" };
+    const row = state.staff.get(me.id) ?? {};
+    const events = [
+      ...(t.events ?? [{ kind: "customer", at: t.createdAt ?? now(), body: t.message || t.subject, side: t.customerSide ?? "customer", author: t.customer ?? who(t.customerId) }]),
+      ...portal.ticketMessages.filter((m) => m.ticketId === t.id && m.kind).map((m) => ({ kind: m.kind, at: m.at, body: m.body, author: m.author, toParty: m.toParty ?? null, side: null })),
+    ].sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const people = [
+      { id: t.customerId ?? "c1", name: t.customer ?? who(t.customerId), side: t.customerSide ?? "customer", phoneVerified: true, phone: t.phoneMasked ?? "•••-0177", contactMasked: true, otherCases: 1, ...acct(t.customerId ?? "c1") },
+      ...(t.otherParty ? [{ id: "c2", name: t.otherParty.name, side: t.otherParty.side, phoneVerified: true, phone: t.otherParty.phone ?? "•••-4821", contactMasked: true, otherCases: 0, ...acct("c2") }] : []),
+    ];
     return {
-      ok: true, case: caseJson(t), ticket: { id: t.id, tags: t.tags ?? [], customerId: t.customerId },
-      messages: [
-        { id: `${t.id}-first`, at: t.createdAt ?? now(), author: t.customer ?? who(t.customerId), channel: "in_app", body: t.message ?? t.subject },
-        ...portal.ticketMessages.filter((m) => m.ticketId === t.id),
-      ],
-      customer: { id: t.customerId, name: t.customer ?? who(t.customerId), status: "active", riskFlags: [], recentBookings: [], moneySummary: "Spent $0.00 · Held $0.00", otherTickets: 0, profileRoute: `/admin/customers/${t.customerId ?? ""}` },
-      booking: null, savedReplies: portal.savedReplies ?? [],
-      queues: QUEUES.map(([id, qname]) => ({ id, name: qname })), staff: team(), role: roleOf(),
-      refundLimitCents: state.staff.get(me.id)?.refundLimitCents ?? null,
+      ok: true, case: caseJson(t), events,
+      evidence: t.evidence ?? null,
+      related: portal.tickets.filter((x) => x.id !== t.id && (x.customer === t.customer || (t.bookingCode && x.bookingCode === t.bookingCode)))
+        .map((x) => ({ id: x.id, publicCode: x.publicCode, subject: x.subject, stage: stageOf(x), createdAt: x.createdAt ?? now(), sameBooking: Boolean(t.bookingCode) && x.bookingCode === t.bookingCode })),
+      people, booking: t.booking ?? null,
+      queues: QUEUES.map(([id, qname, , sup]) => ({ id, name: qname, team: "support", supervisorOnly: sup })),
+      staff: team().filter((x) => x.role !== "super_admin").map((x) => ({ ...x, team: state.staff.get(x.userId)?.team ?? "support" })),
+      savedReplies: (portal.savedReplies ?? []).map((r) => ({ id: r.id, title: r.title, body: r.body, followUp: r.followUp ?? "none" })),
+      categories: ["Account", "Bidding", "Booking", "Bug", "Chargeback", "Damage", "Handoff", "Not as described", "Other", "Payments", "Payouts", "Safety"],
+      role: roleOf(), team: row.team ?? "support", canApprove: roleOf() !== "agent",
+      refundLimitCents: row.refundLimitCents ?? (roleOf() === "agent" ? 20000 : 100000),
+      settings: { appealDays: 7, reminderHours: 12, noResponse: "default", autoCloseDays: 7 },
     };
+  }
+  if (name === "staff_my_work") {
+    const refused = gate();
+    if (refused) return refused;
+    const open = (t) => !["resolved", "closed"].includes(caseJson(t).status) && !t.mergedInto;
+    const mine = portal.tickets.filter((t) => t.assignee === me.id && open(t)).map(caseJson);
+    const pool = portal.tickets.filter((t) => !t.assignee && open(t) && visible(t)).map(caseJson);
+    const row = state.staff.get(me.id) ?? {};
+    return { ok: true,
+      counts: { mine: mine.length, dueSoon: mine.filter((c) => c.status === "open").length, waiting: mine.filter((c) => c.status === "waiting").length,
+        awaitingApproval: portal.tickets.filter((t) => t.decision?.state === "pending" && t.decision.by === me.id).length },
+      next: pool[0] ?? null, mine, unassigned: pool.slice(0, 6), unassignedCount: pool.length,
+      announcements: (portal.announcements ?? []).filter((x) => new Date(x.endsAt).getTime() > Date.now() && (!x.team || x.team === (row.team ?? "support")))
+        .map((x) => ({ id: x.id, title: x.title, body: x.body, by: x.by, endsAt: x.endsAt })), me: { name: who(me.id), team: row.team ?? "support", available: row.available ?? true } };
+  }
+  if (name === "staff_my_performance") {
+    const refused = gate();
+    if (refused) return refused;
+    const mine = portal.tickets.filter((t) => t.assignee === me.id);
+    return { ok: true, resolved: mine.filter((t) => ["resolved", "closed"].includes(caseJson(t).status)).length,
+      open: mine.filter((t) => !["resolved", "closed"].includes(caseJson(t).status)).length, rating: 4.8, ratings: 5,
+      decisions: portal.tickets.filter((t) => t.decision?.by === me.id).length,
+      decisionsPending: portal.tickets.filter((t) => t.decision?.by === me.id && t.decision.state === "pending").length,
+      comments: [{ score: 5, comment: "Fast and clear, thank you!", publicCode: "DSP-1176" }], reviews: (portal.qualityReviews ?? []).filter((x) => x.agentId === me.id) };
+  }
+  if (name === "staff_case_update") {
+    const refused = gate();
+    if (refused) return refused;
+    const t = portal.tickets.find((x) => x.id === a.p_ticket);
+    if (!t) return { ok: false, code: "invalid_request" };
+    const p = a.p_payload ?? {};
+    if (roleOf() === "super_admin" && !["note", "legal_hold"].includes(a.p_action)) return { ok: false, code: "forbidden" };
+    if (isAgent() && a.p_action !== "note" && t.assignee !== me.id) return { ok: false, code: "not_assigned" };
+    const ev = (kind, body, extra = {}) => portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), kind, body, ...extra });
+    switch (a.p_action) {
+      case "message":
+        ev("staff", String(p.body ?? ""), { toParty: p.party ?? "customer" });
+        t.firstReplyAt ??= now(); t.assignee ??= me.id;
+        if (p.followUp === "wait") { t.stage = p.party === "customer" || p.party === t.customerSide ? "waiting_customer" : "waiting_other"; t.waitParty = p.party; t.waitUntil = new Date(Date.now() + 48 * H).toISOString(); }
+        else if (p.followUp === "resolve") { t.stage = "resolved"; t.resolution = "Answered"; }
+        else if (stageOf(t) === "new") t.stage = "open";
+        portal.customerNotices = [...(portal.customerNotices ?? []), { to: t.customerId, ticketId: t.id }];
+        break;
+      case "note": ev("note", String(p.body ?? "")); for (const m of p.mentions ?? []) portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to: m, text: `${who(me.id)} mentioned you on ${t.publicCode}`, ticketId: t.id }]; break;
+      case "ask_info":
+        if (![24, 48, 72].includes(Number(p.hours)) || !p.body) return { ok: false, code: "invalid_request" };
+        ev("staff", String(p.body), { toParty: p.party }); ev("system", `Asked the ${p.party} to respond within ${p.hours} hours.`);
+        t.stage = p.party === "customer" || p.party === t.customerSide ? "waiting_customer" : "waiting_other"; t.waitParty = p.party;
+        t.waitUntil = new Date(Date.now() + Number(p.hours) * H).toISOString(); t.firstReplyAt ??= now();
+        break;
+      case "log_call":
+        t.callAttempts = (t.callAttempts ?? 0) + (p.outcome === "reached" ? 0 : 1);
+        ev("system", `Call: ${String(p.outcome).replace(/_/g, " ")}${p.body ? ` · ${p.body}` : ""}.`);
+        if (p.outcome === "reached") t.stage = "open"; else if (t.callAttempts >= 3) { t.stage = "resolved"; t.resolution = "Couldn’t reach the customer"; } else { t.stage = "waiting_customer"; t.waitParty = "customer"; t.waitUntil = new Date(Date.now() + 24 * H).toISOString(); }
+        break;
+      case "resolve":
+        if (t.caseType === "dispute" && !t.decision) return { ok: false, code: "decision_required" };
+        if (p.body) ev("staff", String(p.body), { toParty: "customer" });
+        t.stage = "resolved"; t.resolution = p.resolution ?? "Answered"; ev("system", `Resolved: ${t.resolution}.`);
+        break;
+      case "close": t.stage = "closed"; ev("system", "Closed now. The appeal window has ended."); break;
+      case "stage": t.stage = p.stage; if (String(p.stage).startsWith("waiting")) t.waitUntil = new Date(Date.now() + 48 * H).toISOString(); break;
+      case "category": t.category = p.category; break;
+      case "tags": t.caseTags = p.tags ?? []; break;
+      case "link": t.linked = [...new Set([...(t.linked ?? []), p.other])]; { const o = portal.tickets.find((x) => x.id === p.other); if (o) o.linked = [...new Set([...(o.linked ?? []), t.id])]; } break;
+      case "merge": { const o = portal.tickets.find((x) => x.id === p.from); if (o) { o.mergedInto = t.publicCode; o.stage = "closed"; ev("system", `Combined ${o.publicCode} into this case.`); } break; }
+      case "legal_hold": if (isAgent()) return { ok: false, code: "forbidden" }; t.legalHold = p.on !== false; break;
+      case "decision": {
+        const cents = Number(p.amountCents ?? 0);
+        const limit = state.staff.get(me.id)?.refundLimitCents ?? (isAgent() ? 20000 : 100000);
+        const pending = cents > limit;
+        t.decision = { outcome: p.outcome, amountCents: cents, reasonCode: p.reasonCode, note: p.note, by: me.id, at: now(), state: pending ? "pending" : "done" };
+        t.stage = pending ? "pending_approval" : "resolved";
+        if (!pending) t.appealUntil = new Date(Date.now() + 7 * 24 * H).toISOString();
+        ev("system", pending ? "Decision sent for approval (over your limit)." : "Decision applied. Either side can appeal within 7 days.");
+        if (pending) portal.approvals.push({ id: randomUUID(), status: "pending", kind: "dispute_payout", ticketId: t.id, requestedCents: cents, requestedBy: me.id });
+        break;
+      }
+      default: return { ok: false, code: "invalid_request" };
+    }
+    audit(state.staff.get(me.id), a.p_action, "support", "ticket", t.id, String(a.p_reason ?? ""));
+    return { ok: true, action: a.p_action, case: caseJson(t) };
   }
   if (name === "staff_case_action") {
     const refused = gate();
@@ -416,22 +972,24 @@ function portalRpc(req, name, a) {
     if (isAgent() && (["priority", "triage"].includes(a.p_action) || (a.p_action === "assign" && payload.assignee && payload.assignee !== me.id))) {
       return { ok: false, code: "forbidden" };
     }
+    const ev = (kind, body) => portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), kind, body });
     if (a.p_action === "reply") {
-      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "in_app", body: String(payload.body ?? ""), from: "staff" });
-      t.status = "waiting"; t.firstReplyAt ??= now(); t.waitingSince = now();
+      ev("staff", String(payload.body ?? ""));
+      t.status = "waiting"; t.stage = "waiting_customer"; t.firstReplyAt ??= now(); t.waitingSince = now();
       portal.customerNotices = [...(portal.customerNotices ?? []), { to: t.customerId, ticketId: t.id }];
     }
-    if (a.p_action === "assign") t.assignee = payload.assignee ?? me.id;
+    if (a.p_action === "assign") { t.assignee = payload.assignee ?? me.id; ev("system", `Assigned to ${who(t.assignee)}.`); }
     if (a.p_action === "transfer" || a.p_action === "triage") {
-      t.queue = payload.queue; t.triageReasons = []; if (payload.assignee) t.assignee = payload.assignee;
-      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "internal", body: `Moved to ${QUEUES.find((x) => x[0] === payload.queue)?.[1]}` });
+      t.queue = payload.queue; t.triageReasons = []; t.assignee = payload.assignee ?? null;
+      ev("note", `Moved to ${QUEUES.find((x) => x[0] === payload.queue)?.[1]}${a.p_reason ? `: ${a.p_reason}` : ""}`);
+      if (a.p_action === "triage" || payload.notify) portal.customerNotices = [...(portal.customerNotices ?? []), { to: t.customerId, ticketId: t.id }];
     }
     if (a.p_action === "escalate") {
-      t.queue = "escalations"; t.assignee = null; t.escalationReason = String(a.p_reason ?? ""); t.escalatedBy = me.id;
-      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "internal", body: `Asked a supervisor: ${a.p_reason}` });
+      t.escalationReason = String(a.p_reason ?? ""); t.escalatedBy = me.id; t.priority = t.priority === "urgent" ? "urgent" : "high"; t.assignee ??= me.id;
+      ev("note", `Asked a supervisor: ${a.p_reason}`);
     }
     if (a.p_action === "priority") t.priority = payload.priority;
-    if (a.p_action === "reopen") t.status = "open";
+    if (a.p_action === "reopen") { t.status = "open"; t.stage = "open"; }
     audit(state.staff.get(me.id), a.p_action, "support", "ticket", t.id, String(a.p_reason ?? ""));
     return { ok: true, action: a.p_action, case: caseJson(t) };
   }
@@ -440,13 +998,20 @@ function portalRpc(req, name, a) {
     if (refused) return refused;
     if (isAgent()) return { ok: false, code: "forbidden" };
     let done = 0;
+    if (!["assign", "transfer", "priority"].includes(a.p_action) || !(a.p_tickets ?? []).length) return { ok: false, code: "invalid_request" };
     for (const id of a.p_tickets ?? []) {
       const t = portal.tickets.find((x) => x.id === id);
       if (!t) continue;
-      if (a.p_action === "assign") t.assignee = a.p_payload?.assignee;
-      if (a.p_action === "transfer") t.queue = a.p_payload?.queue;
+      if (a.p_action === "assign") { t.assignee = a.p_payload?.assignee ?? me.id; }
+      if (a.p_action === "transfer") {
+        t.queue = a.p_payload?.queue; t.assignee = null; t.triageReasons = [];
+        if (a.p_payload?.notify) portal.customerNotices = [...(portal.customerNotices ?? []), { to: t.customerId, ticketId: t.id }];
+      }
+      if (a.p_action === "priority") t.priority = a.p_payload?.priority;
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), kind: "system", body: a.p_action === "assign" ? `Assigned to ${who(t.assignee)}.` : a.p_action === "priority" ? `Priority set to ${t.priority}.` : `Moved to ${QUEUES.find((x) => x[0] === t.queue)?.[1]}.` });
       done++;
     }
+    audit(state.staff.get(me.id), "cases_bulk", "support", "ticket", String(done), String(a.p_reason ?? ""));
     return { ok: true, done, failed: 0 };
   }
   if (name === "staff_set_available") {
@@ -470,13 +1035,436 @@ function portalRpc(req, name, a) {
     const refused = gate();
     if (refused) return refused;
     if (isAgent()) return { ok: false, code: "forbidden" };
-    const limit = state.staff.get(me.id)?.refundLimitCents ?? 0;
-    return { ok: true, items: portal.approvals.filter((x) => x.status === "pending").map((x) => ({
-      id: x.id, kind: x.kind ?? "refund", entityType: "booking", entityId: x.bookingId ?? "", requestedCents: x.amountCents ?? null,
-      reason: x.reason ?? "", requestedBy: x.requestedBy ?? "Priya Shah", requesterRole: x.requesterRole ?? "Support agent",
-      createdAt: x.createdAt ?? now(), bookingCode: x.bookingCode ?? null,
-      canDecide: roleOf() === "super_admin" || ((x.requesterRole ?? "Support agent") === "Support agent" && (x.amountCents ?? 0) <= limit),
-    })) };
+    const me_ = state.staff.get(me.id);
+    const limit = me_?.refundLimitCents ?? null;
+    const lim = (id) => state.staff.get(id)?.refundLimitCents ?? null;
+    const nameOf = (x) => (state.users.has(x) ? who(x) : x ?? "Support agent");
+    const roleLabel = (x) => (state.staff.get(x)?.role === "admin" ? "Support supervisor" : state.staff.get(x)?.role === "super_admin" ? "Admin" : "Support agent");
+    const why = (kind, cents, by) => {
+      if (by === me.id) return "own";
+      if (me_.role === "super_admin") return null;
+      if (kind === "config_change") return "admin_only";
+      if (kind === "account_action") return null;
+      if (kind === "dispute_payout" && state.staff.get(by) && state.staff.get(by).role !== "agent") return "admin_only";
+      return (cents ?? 0) > (limit ?? 0) ? "over_limit" : null;
+    };
+    const items = [
+      ...portal.approvals.filter((x) => x.status === "pending").map((x) => {
+        const t = portal.tickets.find((y) => y.id === x.ticketId);
+        const kind = x.kind ?? "refund";
+        const w = why(kind, x.requestedCents ?? x.amountCents, x.requestedBy);
+        return { id: x.id, kind, entityType: "booking", entityId: x.bookingId ?? "", requestedCents: x.requestedCents ?? x.amountCents ?? null,
+          reason: x.reason ?? t?.decision?.note ?? "Needs approval", requestedBy: nameOf(x.requestedBy), requestedById: x.requestedBy ?? null,
+          requesterRole: x.requesterRole ?? roleLabel(x.requestedBy), requesterLimitCents: lim(x.requestedBy), outcome: t?.decision?.outcome ?? null,
+          createdAt: x.createdAt ?? now(), bookingCode: x.bookingCode ?? t?.bookingCode ?? null,
+          caseId: t?.id ?? null, caseCode: t?.publicCode ?? null, customer: t?.customer ?? null, changes: null, canDecide: w === null, why: w };
+      }),
+      ...finance().refunds.filter((x) => x.status === "needs_approval").map((x) => {
+        const w = why("refund", x.amountCents, x.askedById);
+        return { id: x.id, kind: "refund", entityType: "booking", entityId: "", requestedCents: x.amountCents, reason: x.reason, requestedBy: x.askedBy,
+          requestedById: x.askedById, requesterRole: "Support agent", requesterLimitCents: lim(x.askedById), outcome: null, createdAt: x.at, bookingCode: null, caseId: x.caseId, caseCode: x.caseCode,
+          customer: x.customer, changes: null, canDecide: w === null, why: w };
+      }),
+      ...trust().requests.filter((x) => x.status === "pending").map((x) => {
+        const w = why("account_action", null, x.by);
+        const t = portal.tickets.find((y) => y.id === x.caseId);
+        return { id: x.id, kind: "account_action", entityType: "account", entityId: x.userId, requestedCents: null, reason: x.reason, requestedBy: nameOf(x.by),
+          requestedById: x.by, requesterRole: roleLabel(x.by), requesterLimitCents: lim(x.by), outcome: null, createdAt: x.at ?? now(), bookingCode: null, caseId: t?.id ?? null, caseCode: t?.publicCode ?? null,
+          customer: x.account ?? null, changes: x.changes, canDecide: w === null, why: w };
+      }),
+    ];
+    const appeals = [
+      ...trust().limited.filter((r) => r.appeal).map((r) => ({
+        kind: "account", id: r.appeal.id, who: r.account, message: r.appeal.message, at: r.appeal.at,
+        what: `${r.status === "suspended" ? "Suspended" : "Restricted"}: ${r.reason}`, originalById: r.setBy ?? null,
+        originalBy: r.setBy ? nameOf(r.setBy) : null, canDecide: r.setBy !== me.id, why: r.setBy === me.id ? "own_decision" : null,
+      })),
+      ...portal.tickets.filter((t) => stageOf(t) === "appeal_review" && t.appeal).map((t) => ({
+        kind: "case", id: t.id, caseId: t.id, caseCode: t.publicCode, subject: t.subject, who: t.appeal.byName ?? t.customer, message: t.appeal.reason,
+        at: t.appeal.at ?? now(), what: `${String(t.decision?.outcome ?? "decision").replace(/_/g, " ")} $${((t.decision?.amountCents ?? 0) / 100).toFixed(2)}`,
+        reviewer: t.assignee ? who(t.assignee) : null,
+        originalById: t.decision?.by ?? null, originalBy: t.decision?.by ? nameOf(t.decision.by) : null,
+        canDecide: t.decision?.by !== me.id, why: t.decision?.by === me.id ? "own_decision" : null,
+      })),
+    ];
+    return { ok: true, role: me_.role, me: me.id, limitCents: limit, appealDays: 7, items, appeals };
+  }
+  if (name === "staff_decide_money_approval") {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    if (row.role === "agent") return { ok: false, code: "forbidden" };
+    if (String(a.p_reason ?? "").trim().length < 3 || !String(a.p_code ?? "").trim()) return { ok: false, code: "reason_or_code_required" };
+    const item = portal.approvals.find((x) => x.id === a.p_request);
+    if (!item || item.status !== "pending") return { ok: false, code: "not_pending" };
+    const requester = state.staff.get(item.requestedBy);
+    if (item.requestedBy === me.id || (row.role === "admin" && (requester?.role !== "agent" || (item.requestedCents ?? 0) > (row.refundLimitCents ?? 0)))) return { ok: false, code: "needs_admin" };
+    const t = portal.tickets.find((y) => y.id === item.ticketId);
+    item.status = a.p_approve ? "approved" : "denied";
+    if (t) {
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), kind: "system", body: a.p_approve ? "Decision approved and applied." : `Decision returned: ${a.p_reason}` });
+      if (a.p_approve) { t.decision = { ...t.decision, state: "done" }; t.stage = "resolved"; t.appealUntil = new Date(Date.now() + 7 * 24 * H).toISOString(); }
+      else { t.decision = null; t.stage = "under_review"; }
+    }
+    if (!a.p_approve) portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to: item.requestedBy, text: `Your decision on ${t?.publicCode ?? "a case"} was returned: ${a.p_reason}`, ticketId: t?.id ?? null }];
+    audit(state.staff.get(me.id), "money_approval_decided", "Approvals", "approval_request", item.id, String(a.p_reason));
+    return { ok: true, status: item.status };
+  }
+  if (name === "staff_account_action_decide") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const req = trust().requests.find((x) => x.id === a.p_request);
+    if (!req) return { ok: false, code: "not_found" };
+    if (req.by === me.id) return { ok: false, code: "own_request" };
+    if (req.status !== "pending") return { ok: false, code: "invalid_state" };
+    const why_ = String(a.p_reason ?? "").trim() || (a.p_approve ? "Approved" : "");
+    if (!reasonOk(why_)) return { ok: false, code: "reason_required" };
+    req.status = a.p_approve ? "approved" : "denied";
+    const u = acct(req.userId);
+    u.pending = null;
+    if (a.p_approve) {
+      if (req.want) Object.assign(u, { status: req.want.status === "warned" ? "active" : req.want.status, warned: req.want.status === "warned", payoutsBlocked: req.want.payoutsBlocked, listingsHidden: req.want.listingsHidden });
+      else { u.status = "active"; const i = trust().limited.findIndex((x) => x.userId === req.userId); if (i >= 0) trust().limited.splice(i, 1); }
+    } else {
+      const row = trust().limited.find((x) => x.userId === req.userId);
+      if (row) row.pending = null;
+    }
+    portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to: req.by, text: `Your account request for ${req.account ?? "an account"} was ${a.p_approve ? "approved" : `declined: ${why_}`}`, ticketId: req.caseId }];
+    audit(state.staff.get(me.id), "account_action_decided", "Approvals", "approval_request", req.id, why_);
+    return { ok: true, status: req.status };
+  }
+  if (name === "staff_appeal_decide") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    if (!["account", "case"].includes(a.p_kind) || !["keep", "change"].includes(a.p_decision)) return { ok: false, code: "invalid_request" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    if (a.p_kind === "account") {
+      const row = trust().limited.find((x) => x.appeal?.id === a.p_id);
+      if (!row) return { ok: false, code: "not_found" };
+      if (row.setBy === me.id) return { ok: false, code: "own_decision" };
+      if (a.p_decision === "change") { trust().limited.splice(trust().limited.indexOf(row), 1); acct(row.userId).status = "active"; }
+      else row.appeal = null;
+    } else {
+      const t = portal.tickets.find((x) => x.id === a.p_id && stageOf(x) === "appeal_review" && x.appeal);
+      if (!t) return { ok: false, code: "not_found" };
+      if (t.decision?.by === me.id) return { ok: false, code: "own_decision" };
+      t.appeal = { ...t.appeal, outcome: a.p_decision === "keep" ? "kept" : "new_decision" };
+      t.stage = a.p_decision === "keep" ? "closed" : "under_review";
+      if (a.p_decision === "change") t.assignee = me.id;
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), kind: "system", body: `Appeal ${a.p_decision === "keep" ? "turned down; the original decision stands" : "accepted; a new decision will be recorded"}.` });
+    }
+    audit(state.staff.get(me.id), "appeal_decided", "Approvals", a.p_kind, a.p_id, String(a.p_reason));
+    return { ok: true, decision: a.p_decision };
+  }
+  const teamOfQueue = (id) => ({ payments: "finance", safety: "trust", bugs: "engineering", escalations: "leadership" })[id] ?? "support";
+  const activeStaff = () => [...state.staff.entries()].filter(([, r]) => r.status === "active");
+  const staffLoad = (id) => portal.tickets.filter((t) => t.assignee === id && !["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto).length;
+  if (name === "staff_triage_list") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const route = { Booking: "general", Payments: "payments", Payouts: "payments", Chargeback: "payments", Bidding: "general", Handoff: "disputes",
+      Damage: "disputes", "Not as described": "disputes", Account: "general", Safety: "safety", Bug: "bugs", Other: "general" };
+    const agents = activeStaff().filter(([, r]) => r.role === "agent");
+    return {
+      ok: true, mode: portal.triageMode ?? "unclear",
+      items: portal.tickets.filter((t) => queueOf(t) === "triage" && !["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto)
+        .map((t) => ({ case: caseJson(t), message: t.message || t.subject, suggested: route[t.category] ?? "general" })),
+      queues: QUEUES.filter(([id]) => id !== "triage").map(([id, qname, stream, sup]) => ({
+        id, name: qname, team: teamOfQueue(id), stream, supervisorOnly: sup, firstReplyHours: 4,
+        next: agents.filter(([uid, r]) => r.team === teamOfQueue(id) && (r.available ?? true) && staffLoad(uid) < (r.capacity ?? 12))
+          .sort((x, y) => staffLoad(x[0]) - staffLoad(y[0]))[0]?.[0] ?? null,
+      })),
+      staff: agents.map(([uid, r]) => ({ userId: uid, name: who(uid), team: r.team ?? "support", queues: r.queues ?? [], available: r.available ?? true, capacity: r.capacity ?? 12, load: staffLoad(uid) })),
+    };
+  }
+  const supervisorOf = (r) => (r.managerEmail ? [...state.users.values()].find((u) => u.email === r.managerEmail)?.id ?? null : null);
+  if (name === "staff_team_overview") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const labelOf = (r) => (r.role === "agent" ? "Support agent" : r.role === "admin" ? "Support supervisor" : "Admin");
+    const agentRows = activeStaff().filter(([, r]) => r.role === "agent");
+    const skilled = (q, onlyAvailable) => agentRows.filter(([, r]) => (r.skills?.[q] ?? 0) >= 2 && (!onlyAvailable || (r.available ?? true))).length;
+    const listed = [...state.staff.entries()].filter(([, r]) => r.status === "active" || r.status === "invited");
+    return {
+      ok: true, me: me.id, role: roleOf(),
+      unassigned: QUEUES.map(([id, qname]) => ({
+        id, name: qname, team: teamOfQueue(id),
+        count: portal.tickets.filter((t) => queueOf(t) === id && !t.assignee && !["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto).length,
+      })),
+      people: listed.map(([id, r]) => {
+        const manager = supervisorOf(r);
+        const mine = portal.tickets.filter((t) => t.assignee === id && !["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto);
+        return {
+          userId: id, name: who(id), role: r.role, status: r.status, roleLabel: labelOf(r), title: r.title || labelOf(r), team: r.team ?? "support", managerId: manager,
+          managerName: manager ? who(manager) : null, directReport: manager === me.id, queues: r.queues ?? [], skills: r.skills ?? {}, shift: r.shift ?? null,
+          capacity: r.capacity ?? 12, available: r.available ?? true, onCall: portal.onCall === id, refundLimitCents: r.refundLimitCents ?? null,
+          load: mine.length, overdue: mine.filter((t) => t.status === "overdue").length,
+          cases: mine.slice(0, 100).map((t) => ({ id: t.id, publicCode: t.publicCode, subject: t.subject, priority: t.priority ?? "normal", stage: stageOf(t), queue: queueOf(t) })),
+        };
+      }),
+      queues: QUEUES.filter((x) => !x[3]).map(([id, qname]) => ({ id, name: qname, team: teamOfQueue(id), skilled: skilled(id, false), availableSkilled: skilled(id, true) })),
+    };
+  }
+  if (name === "staff_team_member_save") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const row = state.staff.get(a.p_user);
+    if (!row || row.status !== "active" || row.role === "super_admin") return { ok: false, code: "not_found" };
+    if (roleOf() === "admin" && supervisorOf(row) !== me.id) return { ok: false, code: "forbidden" };
+    const ids = QUEUES.map((x) => x[0]);
+    if (!(a.p_capacity >= 1 && a.p_capacity <= 100) || String(a.p_shift ?? "").length > 80 || !Array.isArray(a.p_queues) || a.p_queues.some((q) => !ids.includes(q))
+      || !a.p_skills || Object.entries(a.p_skills).some(([k, v]) => !ids.includes(k) || !(v >= 0 && v <= 3))) return { ok: false, code: "invalid_request" };
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    Object.assign(row, { capacity: a.p_capacity, shift: String(a.p_shift ?? "").trim() || null, queues: a.p_queues, skills: Object.fromEntries(Object.entries(a.p_skills).filter(([, v]) => v > 0)) });
+    portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to: a.p_user, text: `${who(me.id)} updated your capacity, shift, queues or skills.` }];
+    audit(state.staff.get(me.id), "team_member_changed", "Staff", "staff_member", a.p_user, String(a.p_reason));
+    return { ok: true };
+  }
+  if (name === "staff_set_member_available") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    const row = state.staff.get(a.p_user);
+    if (!row || row.status !== "active" || typeof a.p_available !== "boolean") return { ok: false, code: "invalid_request" };
+    if (row.role === "super_admin" && roleOf() !== "super_admin") return { ok: false, code: "forbidden" };
+    row.available = a.p_available;
+    if (a.p_user !== me.id) portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to: a.p_user, text: `${who(me.id)} set you to ${a.p_available ? "available" : "away"}.` }];
+    audit(state.staff.get(me.id), "member_availability_changed", "Staff", "staff_member", a.p_user, String(a.p_note ?? ""));
+    return { ok: true, available: a.p_available };
+  }
+  if (name === "staff_invite_member") {
+    const refused = gate();
+    if (refused) return refused;
+    if (isAgent()) return { ok: false, code: "forbidden" };
+    if (roleOf() !== "admin") return { ok: false, code: "forbidden" };
+    const email = String(a.p_email ?? "").trim().toLowerCase();
+    const supportQueues = QUEUES.filter((x) => !x[3] && teamOfQueue(x[0]) === "support").map((x) => x[0]);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !String(a.p_name ?? "").trim() || String(a.p_name).trim().length > 80
+      || !Array.isArray(a.p_queues) || !a.p_queues.length || a.p_queues.some((q) => !supportQueues.includes(q))) return { ok: false, code: "invalid_request" };
+    const person = [...state.users.values()].find((u) => String(u.email).toLowerCase() === email);
+    if (!person) return { ok: false, code: "user_not_found" };
+    if (state.staff.has(person.id)) return { ok: false, code: "already_staff" };
+    state.staff.set(person.id, {
+      role: "agent", status: "invited", refundLimitCents: 20000, refundDailyLimitCents: 100000, lastSignInAt: null, team: "support",
+      title: String(a.p_title ?? "").trim() || "Support agent", managerEmail: state.users.get(me.id)?.email ?? null,
+      queues: [...new Set(a.p_queues)], skills: {}, shift: null, capacity: 12,
+    });
+    audit(state.staff.get(me.id), "staff_invited", "Staff", "staff_member", person.id, "Invited");
+    return { ok: true, userId: person.id };
+  }
+  // ---- Supervisor app, part 2: quality, schedules, announcements, reports, messages, activity, requests to admin ----
+  const notSupervisor = () => gate() ?? (isAgent() ? { ok: false, code: "forbidden" } : null);
+  const tell = (to, text, ticketId = null) => { portal.alerts = [...(portal.alerts ?? []), { id: randomUUID(), to, text, ticketId }]; };
+  const isoDay = (d) => d.toISOString().slice(0, 10);
+  const closedCase = (t) => ["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto;
+  const supportAgents = () => [...state.staff.entries()].filter(([, r]) => r.status === "active" && r.role === "agent" && (r.team ?? "support") === "support");
+  if (name === "staff_quality_overview") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    portal.coachingPlans ??= [];
+    const reviews = portal.qualityReviews ?? [];
+    const reviewed = new Set(reviews.map((x) => x.ticketId));
+    const agentIds = supportAgents().map(([id]) => id);
+    return {
+      ok: true,
+      agents: supportAgents().map(([id]) => {
+        const mine = reviews.filter((x) => x.agentId === id);
+        return { userId: id, name: who(id), reviews: mine.length,
+          average: mine.length ? Math.round(mine.reduce((s, x) => s + (x.accuracy + x.tone + x.policy + x.resolution) / 4, 0) / mine.length * 10) / 10 : null };
+      }),
+      ready: portal.tickets.filter((t) => closedCase(t) && agentIds.includes(t.assignee) && !reviewed.has(t.id)).slice(0, 6)
+        .map((t) => ({ id: t.id, publicCode: t.publicCode, subject: t.subject, agentId: t.assignee, agentName: who(t.assignee) })),
+      reviews: reviews.map((x) => ({ id: x.id, code: x.code, publicCode: x.publicCode, agentName: who(x.agentId), accuracy: x.accuracy, tone: x.tone,
+        policy: x.policy, resolution: x.resolution, note: x.note, acknowledged: x.acknowledged, createdAt: x.createdAt })),
+      plans: portal.coachingPlans.map((p) => ({ ...p, agentName: who(p.agentId) })),
+    };
+  }
+  if (name === "staff_quality_review_save") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    portal.qualityReviews ??= [];
+    const t = portal.tickets.find((x) => x.id === a.p_ticket);
+    if (!t) return { ok: false, code: "not_found" };
+    const scores = [a.p_accuracy, a.p_tone, a.p_policy, a.p_resolution];
+    if (!closedCase(t) || !supportAgents().some(([id]) => id === t.assignee) || scores.some((s) => !(s >= 1 && s <= 4)) || !String(a.p_note ?? "").trim()) return { ok: false, code: "invalid_request" };
+    if (portal.qualityReviews.some((x) => x.ticketId === t.id)) return { ok: false, code: "invalid_state" };
+    portal.qualityReviews.unshift({
+      id: randomUUID(), code: `QA-${randomBytes(2).toString("hex").toUpperCase()}`, ticketId: t.id, agentId: t.assignee, publicCode: t.publicCode, subject: t.subject,
+      accuracy: a.p_accuracy, tone: a.p_tone, policy: a.p_policy, resolution: a.p_resolution, note: String(a.p_note).trim(), reviewer: who(me.id),
+      reply: null, acknowledged: false, createdAt: now(),
+    });
+    tell(t.assignee, `New quality review on ${t.publicCode}`, t.id);
+    audit(state.staff.get(me.id), "quality_reviewed", "Staff", "quality_review", t.id, "Quality review saved");
+    return { ok: true };
+  }
+  if (name === "staff_coaching_plan_save") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    portal.coachingPlans ??= [];
+    if (!supportAgents().some(([id]) => id === a.p_agent) || !String(a.p_goal ?? "").trim()) return { ok: false, code: "invalid_request" };
+    portal.coachingPlans.unshift({ id: randomUUID(), agentId: a.p_agent, goal: String(a.p_goal).trim(), dueOn: a.p_due ?? null, progress: 0, lastNote: null });
+    tell(a.p_agent, `New coaching plan: ${String(a.p_goal).trim()}`);
+    audit(state.staff.get(me.id), "coaching_plan_created", "Staff", "coaching_plan", a.p_agent, "Coaching plan created");
+    return { ok: true };
+  }
+  if (name === "staff_coaching_note") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const plan = (portal.coachingPlans ?? []).find((x) => x.id === a.p_plan);
+    if (!plan) return { ok: false, code: "not_found" };
+    if (!String(a.p_note ?? "").trim() || (a.p_progress != null && !(a.p_progress >= 0 && a.p_progress <= 100))) return { ok: false, code: "invalid_request" };
+    plan.lastNote = String(a.p_note).trim();
+    if (a.p_progress != null) plan.progress = a.p_progress;
+    tell(plan.agentId, `New coaching note from ${who(me.id)}`);
+    audit(state.staff.get(me.id), "coaching_note_added", "Staff", "coaching_plan", plan.id, "Coaching note added");
+    return { ok: true };
+  }
+  const rotaPeople = () => [...state.staff.entries()].filter(([, r]) => r.status === "active" && ["agent", "admin"].includes(r.role));
+  if (name === "staff_schedule_overview") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    portal.shifts ??= {};
+    portal.timeOff ??= [];
+    const todayIdx = (new Date().getDay() + 6) % 7;
+    const monday = new Date(Date.now() - todayIdx * 24 * H);
+    const offOn = (id, day) => portal.timeOff.some((o) => o.userId === id && o.status === "approved" && isoDay(new Date(monday.getTime() + day * 24 * H)) >= o.from && isoDay(new Date(monday.getTime() + day * 24 * H)) <= o.to);
+    const expected = [2, 4, 6, 8, 7, 5, 6, 4];
+    return {
+      ok: true, weekStart: isoDay(monday), today: todayIdx, closedToday: false, timeZone: "America/Chicago",
+      people: rotaPeople().map(([id, r]) => ({ userId: id, name: who(id), title: r.title || (r.role === "agent" ? "Support agent" : "Support supervisor"),
+        days: Array.from({ length: 7 }, (_, d) => ({ shift: portal.shifts[`${id}:${d}`] ?? "", timeOff: offOn(id, d) })) })),
+      coverage: expected.map((e, i) => {
+        const hour = 9 + i;
+        const staffed = supportAgents().filter(([id]) => {
+          const s = portal.shifts[`${id}:${todayIdx}`];
+          const start = { "8–4": 8, "9–5": 9, "10–6": 10 }[s];
+          return start != null && hour >= start && hour < start + 8 && !offOn(id, todayIdx);
+        }).length;
+        return { hour, expected: e, staffed };
+      }),
+      timeOff: portal.timeOff.map((o) => ({ id: o.id, userId: o.userId, name: who(o.userId), from: o.from, to: o.to, reason: o.reason, status: o.status, decisionNote: o.note ?? null, mine: o.userId === me.id })),
+    };
+  }
+  if (name === "staff_shift_save") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    portal.shifts ??= {};
+    const shift = String(a.p_shift ?? "").trim();
+    if (!(a.p_day >= 0 && a.p_day <= 6) || (shift && !["8–4", "9–5", "10–6", "On call"].includes(shift)) || !rotaPeople().some(([id]) => id === a.p_user)) return { ok: false, code: "invalid_request" };
+    if ((portal.shifts[`${a.p_user}:${a.p_day}`] ?? "") === shift) return { ok: false, code: "no_change" };
+    if (shift) portal.shifts[`${a.p_user}:${a.p_day}`] = shift; else delete portal.shifts[`${a.p_user}:${a.p_day}`];
+    tell(a.p_user, `Your ${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][a.p_day]} shift changed to ${shift || "off"}`);
+    audit(state.staff.get(me.id), "shift_changed", "Staff", "staff_member", a.p_user, "Shift updated");
+    return { ok: true };
+  }
+  if (name === "staff_time_off_request") {
+    const refused = gate();
+    if (refused) return refused;
+    if (roleOf() === "super_admin" || !a.p_from || !a.p_to || a.p_to < a.p_from || !String(a.p_reason ?? "").trim()) return { ok: false, code: roleOf() === "super_admin" ? "forbidden" : "invalid_request" };
+    portal.timeOff ??= [];
+    portal.timeOff.unshift({ id: randomUUID(), userId: me.id, from: a.p_from, to: a.p_to, reason: String(a.p_reason).trim(), status: "pending" });
+    return { ok: true };
+  }
+  if (name === "staff_time_off_decide") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const o = (portal.timeOff ?? []).find((x) => x.id === a.p_request);
+    if (!o) return { ok: false, code: "not_found" };
+    if (o.userId === me.id) return { ok: false, code: "own_request" };
+    if (o.status !== "pending") return { ok: false, code: "not_pending" };
+    if (!a.p_approve && !reasonOk(a.p_reason)) return { ok: false, code: "reason_required" };
+    o.status = a.p_approve ? "approved" : "declined";
+    o.note = a.p_approve ? null : String(a.p_reason).trim();
+    tell(o.userId, a.p_approve ? `Time off approved: ${o.from}–${o.to}` : `Time off declined: ${o.note}`);
+    audit(state.staff.get(me.id), "time_off_decided", "Staff", "time_off", o.id, a.p_approve ? "Approved" : o.note);
+    return { ok: true };
+  }
+  if (name === "staff_announcements_list") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    return { ok: true, items: (portal.announcements ?? []).map((x) => ({ ...x, active: new Date(x.endsAt).getTime() > Date.now() })) };
+  }
+  if (name === "staff_announcement_save") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const title = String(a.p_title ?? "").trim();
+    const body = String(a.p_body ?? "").trim();
+    if (!title || title.length > 60 || !body || body.length > 200 || !["all", "support", "finance", "trust"].includes(a.p_audience) || ![24, 72, 168].includes(a.p_hours)) return { ok: false, code: "invalid_request" };
+    portal.announcements = [{ id: randomUUID(), title, body, team: a.p_audience === "all" ? null : a.p_audience, by: who(me.id), createdAt: now(),
+      endsAt: new Date(Date.now() + a.p_hours * H).toISOString() }, ...(portal.announcements ?? [])];
+    audit(state.staff.get(me.id), "announcement_posted", "Staff", "announcement", title, "Announcement posted");
+    return { ok: true };
+  }
+  if (name === "staff_announcement_end") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const x = (portal.announcements ?? []).find((y) => y.id === a.p_id && new Date(y.endsAt).getTime() > Date.now());
+    if (!x) return { ok: false, code: "not_found" };
+    x.endsAt = now();
+    audit(state.staff.get(me.id), "announcement_ended", "Staff", "announcement", x.id, "Announcement ended");
+    return { ok: true };
+  }
+  if (name === "staff_reports") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const done = portal.tickets.filter(closedCase);
+    return {
+      ok: true, days: 30, resolved: done.length, slaPct: 100, open: portal.tickets.filter((t) => !closedCase(t) && !t.mergedInto).length, refundsCents: 12500,
+      satisfaction: 4.8, ratings: 5,
+      people: rotaPeople().map(([id, r]) => {
+        const mine = portal.tickets.filter((t) => t.assignee === id);
+        return { userId: id, name: who(id), title: r.title ?? "", open: mine.filter((t) => !closedCase(t)).length, resolved: mine.filter(closedCase).length,
+          overdue: mine.filter((t) => t.status === "overdue").length, rating: r.role === "agent" ? 4.8 : null };
+      }),
+      comments: [{ score: 5, comment: "Fast and clear, thank you!", publicCode: "DSP-1176" }],
+      categories: Object.entries(portal.tickets.reduce((m, t) => ({ ...m, [t.category ?? "Other"]: (m[t.category ?? "Other"] ?? 0) + 1 }), {}))
+        .map(([category, count]) => ({ category, count })).sort((x, y) => y.count - x.count),
+    };
+  }
+  if (name === "staff_cases_export") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    return { ok: true, items: portal.tickets.map((t) => {
+      const q = QUEUES.find((x) => x[0] === queueOf(t)) ?? QUEUES[1];
+      return { code: t.publicCode, type: t.caseType ?? "support", stream: q[2], category: t.category ?? null, stage: stageOf(t), priority: t.priority ?? "normal",
+        queue: q[1], assignee: t.assignee ? who(t.assignee) : null, openedAt: t.createdAt ?? now(), resolution: t.resolution ?? null, rating: null };
+    }) };
+  }
+  if (name === "staff_messages_list") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    return { ok: true, items: portal.tickets.filter((t) => t.firstReplyAt).slice(0, 5).map((t, i) => ({
+      id: i + 1, at: t.firstReplyAt, to: t.customer ?? "Customer", caseCode: t.publicCode, template: "New reply", channels: i % 2 ? "In app, email" : "In app",
+      text: `We replied about ${t.subject}.`, status: i % 2 ? "Delivered" : "Opened" })) };
+  }
+  if (name === "staff_audit_list") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const rows = portal.audit.map((r, i) => ({ id: i + 1, at: r.at, who: String(r.staffEmail ?? "System").replace(/@.*/, ""), action: r.action, module: r.module,
+      entityType: r.entityType ?? null, entityId: r.entityId ?? null, reason: r.reason || null, result: "ok" })).reverse();
+    const older = a.p_before == null ? rows : rows.filter((r) => r.id < a.p_before);
+    return { ok: true, hasMore: older.length > 100, items: older.slice(0, 100) };
+  }
+  if (name === "staff_admin_requests_list") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    return { ok: true, items: (portal.adminRequests ?? []).map((r) => ({ ...r })) };
+  }
+  if (name === "staff_admin_request_create") {
+    const refused = notSupervisor();
+    if (refused) return refused;
+    const title = String(a.p_title ?? "").trim();
+    if (!["policy", "setting", "bug"].includes(a.p_kind) || !title || !String(a.p_why ?? "").trim()) return { ok: false, code: "invalid_request" };
+    portal.adminRequests = [{ id: randomUUID(), code: `AR-${(portal.adminRequests?.length ?? 0) + 1}`, kind: a.p_kind, title, why: String(a.p_why).trim(), from: who(me.id), fromId: me.id,
+      createdAt: now(), status: "sent" }, ...(portal.adminRequests ?? [])];
+    for (const [id, r] of state.staff) if (r.role === "super_admin" && r.status === "active") tell(id, `${who(me.id)} sent a request to admin: ${title}`);
+    audit(state.staff.get(me.id), "admin_request_sent", "Staff", "admin_request", title, String(a.p_why));
+    return { ok: true };
   }
   if (name === "staff_support_setup") {
     const refused = gate(true);
@@ -493,37 +1481,497 @@ function portalRpc(req, name, a) {
   }
   if (name === "staff_queue_save") {
     const refused = gate(true);
-    return refused ?? { ok: true };
+    if (refused) return refused;
+    const q = a.p_queue ?? {};
+    if (!/^[a-z][a-z0-9_]{1,30}$/.test(String(q.id ?? "")) || !String(q.name ?? "").trim() || !reasonOk(a.p_reason)) return { ok: false, code: "forbidden" };
+    if (QUEUES.some((x) => x[0] === q.id)) {
+      (portal.queueEdits ??= {})[q.id] = { name: q.name, team: q.team, firstReplyHours: q.firstReplyHours, resolveHours: q.resolveHours, autoAssign: Boolean(q.autoAssign) };
+    } else portal.extraQueues = [...(portal.extraQueues ?? []).filter((x) => x.id !== q.id), q];
+    audit(state.staff.get(me.id), "queue_saved", "Configuration", "support_queue", q.id, String(a.p_reason));
+    return { ok: true };
   }
   if (name === "staff_routing_rule_save") {
     const refused = gate(true);
     if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return { ok: false, code: "forbidden" };
     portal.rules ??= [];
     if (a.p_delete) portal.rules = portal.rules.filter((r) => r.id !== a.p_rule?.id);
     else if (a.p_rule?.id) portal.rules = portal.rules.map((r) => (r.id === a.p_rule.id ? a.p_rule : r));
     else portal.rules.push({ ...a.p_rule, id: randomUUID() });
+    audit(state.staff.get(me.id), "routing_rule_saved", "Configuration", "routing_rule", a.p_rule?.id ?? null, String(a.p_reason));
     return { ok: true };
   }
-  if (name === "my_support_thread" || name === "my_support_reply") {
+  // ---- Admin app, part 1: overview, analytics, support hours, routing, case rules, staff, saved replies, templates ----
+  const adminOnly = () => gate(true);
+  const adminCfg = () => (portal.adminCfg ??= {
+    timeZone: "America/Chicago",
+    hours: { days: [1, 2, 3, 4, 5], open: "09:00", close: "17:00", callbackHours: 2 },
+    holidays: [`${new Date().getUTCFullYear() + 1}-11-26`, `${new Date().getUTCFullYear() + 1}-12-25`].map((date, i) => ({ date, name: ["Thanksgiving", "Christmas Day"][i] })),
+    cases: { triageMode: "unclear", triageAmountCents: 20000, reminderHours: 12, noResponse: "default", autoCloseDays: 7, appealDays: 7 },
+  });
+  const ADMIN_ACTIONS = ["support_hours_changed", "case_rules_changed", "holiday_saved", "category_routes_saved", "queue_saved", "routing_rule_saved",
+    "staff_member_updated", "staff_admin_invited", "staff_access_changed", "saved_reply_saved", "template_saved"];
+  const adminQueues = () => [
+    ...QUEUES.map(([id, qname, stream, sup], i) => ({ id, name: qname, team: teamOfQueue(id), stream, firstReplyHours: 4, resolveHours: 24, autoAssign: !sup,
+      supervisorOnly: sup, position: i + 1, ...(portal.queueEdits?.[id] ?? {}) })),
+    ...(portal.extraQueues ?? []),
+  ];
+  const defaultRules = () => [
+    { id: "r1", name: "Call back requests", kind: "callback", pattern: null, queue: "callbacks", priority: null, position: 1, enabled: true },
+    { id: "r2", name: "Questions", kind: "contact", pattern: null, queue: "general", priority: null, position: 2, enabled: true },
+  ];
+  const routes = () => (portal.routes ??= Object.entries({ Booking: "general", Payments: "payments", Payouts: "payments", Chargeback: "payments", Bidding: "general", Handoff: "disputes",
+    Damage: "disputes", "Not as described": "disputes", Account: "general", Safety: "safety", Bug: "bugs", Other: "general" }).map(([category, queue]) => ({ category, queue })));
+  const skilledIn = (q, onlyAvailable) => [...state.staff.values()].filter((r) => r.status === "active" && r.role === "agent" && (r.skills?.[q.id] ?? 0) >= 2 && (!onlyAvailable || (r.available ?? true))).length;
+  const openCase = (t) => !["resolved", "closed"].includes(coarse(stageOf(t))) && !t.mergedInto;
+  const fail = (code) => ({ ok: false, code });
+  if (name === "staff_admin_overview") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const cfg = adminCfg();
+    const active = [...state.staff.values()].filter((r) => r.status === "active");
+    const names = Object.fromEntries(["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((d, i) => [i, d]));
+    const today = new Date();
+    return {
+      ok: true, members: state.users.size, open: portal.tickets.filter(openCase).length, overdue: portal.tickets.filter((t) => openCase(t) && t.status === "overdue").length,
+      staffAvailable: active.filter((r) => r.available ?? true).length, staffTotal: active.length, canApprove: active.filter((r) => r.canApprove ?? r.role !== "agent").length,
+      takeRateBps: 1000, marketplace: { ownerFeeBps: 0, renterFeeBps: 1000, minPhotos: 1, maxPhotos: 4, requestHours: 12 },
+      hours: Object.fromEntries(Object.entries(names).map(([i, d]) => [d, cfg.hours.days.includes(Number(i)) ? { open: cfg.hours.open, close: cfg.hours.close } : null])),
+      timeZone: cfg.timeZone, triageMode: cfg.cases.triageMode,
+      days: Array.from({ length: 14 }, (_, i) => {
+        const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 13 + i)).toISOString().slice(0, 10);
+        return { day: d, count: portal.tickets.filter((t) => String(t.createdAt ?? now()).slice(0, 10) === d).length };
+      }),
+      queues: adminQueues().map((q) => ({ id: q.id, name: q.name, team: q.team, open: portal.tickets.filter((t) => openCase(t) && queueOf(t) === q.id).length,
+        skilled: skilledIn(q, false), availableSkilled: skilledIn(q, true), supervisorOnly: q.supervisorOnly })),
+      changes: portal.audit.filter((r) => ADMIN_ACTIONS.includes(r.action)).slice(-6).reverse().map((r, i) => ({
+        id: i + 1, action: r.action, at: r.at, who: [...state.users.values()].find((u) => u.email === r.staffEmail)?.user_metadata?.full_name ?? "Admin",
+        reason: r.reason || null, entityId: r.entityId ?? null })),
+    };
+  }
+  if (name === "staff_admin_analytics") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    return {
+      ok: true, days: 30,
+      now: { gmvCents: 4821000, revenueCents: 1060600, bookings: 1284, newCustomers: 612, renters: 900, repeatRenters: 342, activeListings: 480 },
+      before: { gmvCents: 4300000, revenueCents: 946000, bookings: 1178, newCustomers: 519, renters: 840, repeatRenters: 294, activeListings: 462 },
+      funnel: { started: 2100, booked: 1284, completed: 1100 },
+      categories: [["Tools", 1420000], ["Outdoors", 1010000], ["Party & events", 830000], ["Garden & yard", 640000]].map(([name, cents]) => ({ name, cents })),
+    };
+  }
+  if (name === "staff_admin_console_data") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const cfg = portal.marketplaceConfig ??= {
+      fees: { ownerFeeBps: 0, renterFeeBps: 1000, waiverFeeBps: 1000, waiverCapCents: 5000, weeklyMinDays: 7, monthlyMinDays: 28, maxDiscountPercent: 50 },
+      "listing-rules": { minPhotos: 1, maxPhotos: 4, maxOpenDays: 90, requestHours: 12, idCheckOverCents: 50000, maxDeliveryFeeCents: 5000, maxRadiusMiles: 25, maxSetupFeeCents: 10000 },
+      privacy: { retentionYears: 3, piiRoles: ["supervisor", "trust", "admin"], aboutYou: true, minGroup: 5 },
+    };
+    if (a.p_view === "fees" || a.p_view === "listing-rules" || a.p_view === "privacy")
+      return { ok: true, config: cfg[a.p_view] };
+    if (a.p_view === "accounts") return {
+      ok: true, items: users().filter((u) => {
+        const profile = state.profiles.get(u.id);
+        const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || u.user_metadata?.full_name || "YBuy member";
+        return match(name, a.p_query);
+      }).map((u) => {
+        const profile = state.profiles.get(u.id);
+        return { id: u.id, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || u.user_metadata?.full_name || "YBuy member",
+          usesYBuyAs: "Renter", joinedAt: u.created_at ?? now(), openCases: 0, status: portal.accountStatus?.[u.id]?.status ?? "active",
+          warned: false, payoutsBlocked: portal.accountStatus?.[u.id]?.payoutsBlocked ?? false,
+          verified: { email: Boolean(u.email_confirmed_at), phone: Boolean(u.phone_confirmed_at), id: false, age: false } };
+      }),
+    };
+    if (a.p_view === "moderation") return { ok: true, items: portal.moderation ?? [], reviewEvents: portal.listingReviewEvents ?? [] };
+    if (a.p_view === "categories") return { ok: true, categories: portal.categories ?? [
+      { id: "cat-tools", name: "Tools", liveListings: 0, idCheckThresholdCents: 50000, active: true },
+    ], bannedItems: portal.bannedItems ?? [] };
+    if (a.p_view === "discounts") return { ok: true, promotions: portal.promotions ?? [], campaigns: portal.rewardCampaigns ?? [] };
+    if (a.p_view === "who-uses-ybuy") return { ok: true, minimumGroup: 5, aboutYou: true, members: users().length,
+      answered: 0, ageBands: [], aboutYouGroups: [] };
+    if (a.p_view === "switches") return { ok: true, items: portal.featureSwitches ?? [
+      { key: "auction_enabled", enabled: true, environment: "all", rolloutPercent: 100, emergencyOff: false },
+    ] };
+    return { ok: true, items: [] };
+  }
+  if (name === "staff_admin_console_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const payload = a.p_payload ?? {};
+    if (a.p_action === "settings" && ["fees", "listing-rules", "privacy"].includes(a.p_view)) {
+      const cfg = portal.marketplaceConfig ??= {};
+      cfg[a.p_view] = { ...(cfg[a.p_view] ?? {}), ...payload };
+    } else if (a.p_action === "account_status") {
+      (portal.accountStatus ??= {})[a.p_id] = { ...payload };
+    } else if (a.p_action === "category") {
+      const categories = portal.categories ??= [{ id: "cat-tools", name: "Tools", liveListings: 0, idCheckThresholdCents: 50000, active: true }];
+      const row = categories.find((x) => x.id === a.p_id);
+      if (!row) return fail("not_found");
+      Object.assign(row, payload);
+    } else if (a.p_action === "banned_item") {
+      portal.bannedItems ??= [];
+      const row = { id: a.p_id || randomUUID(), ...payload };
+      const at = portal.bannedItems.findIndex((x) => x.id === row.id);
+      if (at < 0) portal.bannedItems.push(row); else portal.bannedItems[at] = row;
+    } else if (a.p_action === "promo_create") {
+      portal.promotions ??= [];
+      const row = { id: randomUUID(), ...payload, spentCents: 0, uses: 0, status: "active" };
+      portal.promotions.push(row);
+    } else if (a.p_action === "promo_end") {
+      const row = (portal.promotions ?? []).find((x) => x.id === a.p_id);
+      if (!row || row.status !== "active") return fail("invalid_state");
+      row.status = "ended";
+    } else if (a.p_action === "switch") {
+      const rows = portal.featureSwitches ??= [{ key: "auction_enabled", enabled: true, environment: "all", rolloutPercent: 100, emergencyOff: false }];
+      const row = rows.find((x) => x.key === a.p_id);
+      if (!row) return fail("not_found");
+      Object.assign(row, payload);
+    } else return fail("invalid_request");
+    audit(state.staff.get(me.id), `admin_${a.p_action}`, "Configuration", a.p_view, a.p_id, String(a.p_reason));
+    return { ok: true };
+  }
+  if (name === "staff_admin_job_run") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (a.p_job !== "apply-config-versions") return fail("invalid_request");
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    audit(state.staff.get(me.id), "health_job_run", "System health", "cron_job", a.p_job, String(a.p_reason));
+    return { ok: true, applied: 0 };
+  }
+  if (name === "staff_support_config") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const cfg = adminCfg();
+    return { ok: true, timeZone: cfg.timeZone, hours: cfg.hours, holidays: [...cfg.holidays].sort((x, y) => x.date.localeCompare(y.date)), cases: cfg.cases };
+  }
+  if (name === "staff_support_config_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const cfg = adminCfg();
+    const ch = a.p_changes;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    if (!["hours", "cases"].includes(a.p_section) || !ch || typeof ch !== "object") return fail("invalid_request");
+    const before = a.p_section === "hours" ? cfg.hours : cfg.cases;
+    if (Object.keys(ch).some((k) => !(k in before))) return fail("invalid_request");
+    const after = { ...before, ...ch };
+    const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    const valid = a.p_section === "hours"
+      ? Array.isArray(after.days) && after.days.length >= 1 && after.days.every((d) => int(d, 0, 6)) && after.callbackHours >= 1 && after.callbackHours <= 8 && after.open < after.close
+      : ["unclear", "all", "off"].includes(after.triageMode) && int(after.triageAmountCents, 0, 500000) && int(after.reminderHours, 1, 71) && ["default", "resolve"].includes(after.noResponse)
+        && int(after.autoCloseDays, 1, 30) && int(after.appealDays, 1, 30);
+    if (!valid) return fail("invalid_request");
+    if (JSON.stringify(after) === JSON.stringify(before)) return fail("no_change");
+    if (a.p_section === "hours") cfg.hours = { ...after, days: [...new Set(after.days)].sort((x, y) => x - y) };
+    else cfg.cases = after;
+    audit(state.staff.get(me.id), a.p_section === "hours" ? "support_hours_changed" : "case_rules_changed", "Configuration", "platform_config", a.p_section, String(a.p_reason));
+    return { ok: true };
+  }
+  if (name === "staff_holiday_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const cfg = adminCfg();
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const had = cfg.holidays.some((h) => h.date === a.p_date);
+    if (!a.p_date || typeof a.p_remove !== "boolean" || (!a.p_remove && !String(a.p_name ?? "").trim())) return fail("invalid_request");
+    if (a.p_remove && !had) return fail("not_found");
+    if (!a.p_remove && had) return fail("no_change");
+    cfg.holidays = a.p_remove ? cfg.holidays.filter((h) => h.date !== a.p_date) : [...cfg.holidays, { date: a.p_date, name: String(a.p_name).trim() }];
+    audit(state.staff.get(me.id), "holiday_saved", "Configuration", "holiday", a.p_date, String(a.p_reason));
+    return { ok: true };
+  }
+  if (name === "staff_routing_overview") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    return { ok: true, queues: adminQueues(), routes: [...routes()].sort((x, y) => x.category.localeCompare(y.category)), rules: (portal.rules ??= defaultRules()) };
+  }
+  if (name === "staff_category_routes_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const input = a.p_routes ?? {};
+    const ids = adminQueues().map((q) => q.id);
+    if (!Object.keys(input).length || Object.entries(input).some(([c, q]) => !routes().some((r) => r.category === c) || !ids.includes(q) || q === "triage")) return fail("invalid_request");
+    const changed = routes().filter((r) => input[r.category] && input[r.category] !== r.queue);
+    if (!changed.length) return fail("no_change");
+    for (const r of changed) r.queue = input[r.category];
+    audit(state.staff.get(me.id), "category_routes_saved", "Configuration", "category_routes", null, String(a.p_reason));
+    return { ok: true };
+  }
+  const labelOfRole = (r) => (r.role === "agent" ? "Support agent" : r.role === "admin" ? "Support supervisor" : "Admin");
+  const emailOf = (id) => state.users.get(id)?.email ?? null;
+  if (name === "staff_admin_people") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    return {
+      ok: true, me: me.id,
+      people: [...state.staff.entries()].filter(([, r]) => r.status === "active" || r.status === "invited").map(([id, r]) => {
+        const manager = supervisorOf(r);
+        return { userId: id, name: who(id), role: r.role, status: r.status, roleLabel: labelOfRole(r), title: r.title || labelOfRole(r), team: r.team ?? "support", managerId: manager,
+          managerName: manager ? who(manager) : null, queues: r.queues ?? [], skills: r.skills ?? {}, shift: r.shift ?? null, capacity: r.capacity ?? 12, available: r.available ?? true,
+          onCall: portal.onCall === id, refundLimitCents: r.role === "super_admin" ? null : (r.refundLimitCents ?? 20000), canApprove: r.canApprove ?? r.role !== "agent", load: staffLoad(id) };
+      }).sort((x, y) => ["super_admin", "admin", "agent"].indexOf(x.role) - ["super_admin", "admin", "agent"].indexOf(y.role) || String(x.name).localeCompare(String(y.name))),
+      queues: adminQueues().map((q) => ({ id: q.id, name: q.name, team: q.team, supervisorOnly: q.supervisorOnly, skilled: skilledIn(q, false), availableSkilled: skilledIn(q, true) })),
+    };
+  }
+  if (name === "staff_admin_invite") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const email = String(a.p_email ?? "").trim().toLowerCase();
+    const ids = adminQueues().map((q) => q.id);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !String(a.p_name ?? "").trim() || !["agent", "admin", "super_admin"].includes(a.p_role)
+      || !["support", "finance", "trust", "engineering", "leadership"].includes(a.p_team) || !Array.isArray(a.p_queues) || a.p_queues.some((q) => !ids.includes(q))
+      || (a.p_manager && !state.staff.has(a.p_manager)) || (a.p_refund_limit_cents != null && (a.p_refund_limit_cents <= 0 || a.p_role === "super_admin"))) return fail("invalid_request");
+    const person = [...state.users.values()].find((u) => String(u.email).toLowerCase() === email);
+    if (!person) return fail("user_not_found");
+    if (state.staff.has(person.id)) return fail("already_staff");
+    state.staff.set(person.id, {
+      role: a.p_role, status: "invited", team: a.p_team, title: String(a.p_title ?? "").trim() || labelOfRole({ role: a.p_role }), managerEmail: a.p_manager ? emailOf(a.p_manager) : null,
+      queues: [...new Set(a.p_queues)], skills: {}, shift: null, capacity: 12, canApprove: a.p_role !== "agent", lastSignInAt: null,
+      refundLimitCents: a.p_role === "super_admin" ? null : (a.p_refund_limit_cents ?? (a.p_role === "admin" ? 100000 : 20000)), refundDailyLimitCents: a.p_role === "super_admin" ? null : 500000,
+    });
+    audit(state.staff.get(me.id), "staff_admin_invited", "Staff", "staff_member", person.id, "Invited");
+    return { ok: true, userId: person.id };
+  }
+  if (name === "staff_member_update") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const row = state.staff.get(a.p_user);
+    if (!row || !["active", "invited"].includes(row.status)) return fail("not_found");
+    const ch = a.p_changes;
+    if (a.p_user === me.id || !ch || typeof ch !== "object") return fail("invalid_request");
+    const cur = { role: row.role, title: row.title || labelOfRole(row), team: row.team ?? "support", managerId: supervisorOf(row), refundLimitCents: row.role === "super_admin" ? null : (row.refundLimitCents ?? 20000),
+      canApprove: row.canApprove ?? row.role !== "agent", capacity: row.capacity ?? 12, shift: row.shift ?? null, queues: row.queues ?? [], skills: row.skills ?? {} };
+    if (Object.keys(ch).some((k) => !(k in cur))) return fail("invalid_request");
+    const next = { ...cur, ...ch };
+    if (next.role === "super_admin" && !("refundLimitCents" in ch)) next.refundLimitCents = null;
+    const ids = adminQueues().map((q) => q.id);
+    if (!["agent", "admin", "super_admin"].includes(next.role) || !String(next.title ?? "").trim() || !["support", "finance", "trust", "engineering", "leadership"].includes(next.team)
+      || !(next.capacity >= 1 && next.capacity <= 100) || !Array.isArray(next.queues) || next.queues.some((q) => !ids.includes(q))
+      || Object.entries(next.skills).some(([k, v]) => !ids.includes(k) || !(v >= 0 && v <= 3))
+      || (next.refundLimitCents != null && (next.refundLimitCents <= 0 || next.role === "super_admin"))) return fail("invalid_request");
+    if (next.managerId) {
+      if (!state.staff.has(next.managerId)) return fail("invalid_request");
+      for (let x = next.managerId, guard = 0; x && guard < 30; guard++) {
+        if (x === a.p_user) return fail("org_loop");
+        x = supervisorOf(state.staff.get(x) ?? {});
+      }
+    }
+    if (row.role === "super_admin" && next.role !== "super_admin" && ![...state.staff.entries()].some(([id, r]) => id !== a.p_user && r.role === "super_admin" && r.status === "active")) return fail("last_admin");
+    const changed = Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(cur[k]));
+    if (!changed.length) return fail("no_change");
+    Object.assign(row, { role: next.role, title: String(next.title).trim(), team: next.team, managerEmail: next.managerId ? emailOf(next.managerId) : null, canApprove: next.canApprove,
+      capacity: next.capacity, shift: String(next.shift ?? "").trim() || null, queues: next.queues, skills: Object.fromEntries(Object.entries(next.skills).filter(([, v]) => v > 0)) });
+    if (next.role === "super_admin") row.refundLimitCents = null;
+    else if (next.refundLimitCents != null) row.refundLimitCents = next.refundLimitCents;
+    else if (changed.includes("role")) row.refundLimitCents = next.role === "admin" ? 100000 : 20000;
+    tell(a.p_user, `${who(me.id)} updated your profile: ${changed.join(", ")}.`);
+    audit(state.staff.get(me.id), "staff_member_updated", "Staff", "staff_member", a.p_user, String(a.p_reason));
+    return { ok: true };
+  }
+  if (name === "staff_member_access") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const row = state.staff.get(a.p_user);
+    if (!row) return fail("not_found");
+    if (typeof a.p_on !== "boolean" || a.p_user === me.id) return fail("invalid_request");
+    let returned = 0;
+    if (a.p_on) {
+      if (row.status !== "invited") return fail("invalid_state");
+      row.status = "active";
+      tell(a.p_user, `${who(me.id)} turned on your staff access.`);
+    } else {
+      if (row.status === "disabled") return fail("invalid_state");
+      if (row.role === "super_admin" && row.status === "active" && ![...state.staff.entries()].some(([id, r]) => id !== a.p_user && r.role === "super_admin" && r.status === "active")) return fail("last_admin");
+      for (const t of portal.tickets) {
+        if (t.assignee === a.p_user && openCase(t)) { t.assignee = null; returned += 1; }
+      }
+      const boss = row.managerEmail ?? null;
+      for (const r of state.staff.values()) if (supervisorOf(r) === a.p_user) r.managerEmail = boss;
+      row.status = "disabled";
+      row.available = false;
+    }
+    audit(state.staff.get(me.id), "staff_access_changed", "Staff", "staff_member", a.p_user, String(a.p_reason));
+    return { ok: true, returned };
+  }
+  if (name === "staff_saved_replies_list") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    return { ok: true, items: (portal.savedReplies ?? []).map((r) => ({ id: r.id, title: r.title, body: r.body, followUp: r.followUp ?? "none" })) };
+  }
+  if (name === "staff_saved_reply_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    portal.savedReplies ??= [];
+    const at = portal.savedReplies.findIndex((r) => r.id === a.p_id);
+    if (a.p_delete === true) {
+      if (at < 0) return fail("not_found");
+      portal.savedReplies.splice(at, 1);
+    } else {
+      const title = String(a.p_title ?? "").trim();
+      const body = String(a.p_body ?? "").trim();
+      if (!title || !body || !["none", "wait", "resolve"].includes(a.p_follow_up ?? "none")) return fail("invalid_request");
+      if (a.p_id && at < 0) return fail("not_found");
+      const row = { id: a.p_id ?? randomUUID(), title, body, followUp: a.p_follow_up ?? "none" };
+      if (at < 0) portal.savedReplies.push(row);
+      else portal.savedReplies[at] = row;
+    }
+    audit(state.staff.get(me.id), "saved_reply_saved", "Configuration", "saved_reply", a.p_id ?? "new", String(a.p_reason));
+    return { ok: true };
+  }
+  const templates = () => (portal.templates ??= [
+    ["hold_requires_action", "hold_needs_action", "Security hold needs you", "Confirm your security hold", "Your bank needs you to confirm the hold before handoff.", "renter", true],
+    ["no_show", "no_show", "No-show outcomes", "Handoff marked as a no-show", "Open the booking to see what happens next.", "both", true],
+    ["status:confirmed", "booking_update", "Booking updates", "Booking confirmed", "Payment received and the dates are booked.", "both", false],
+    ["on_my_way", "handoff_progress", "Handoff progress", "On the way", "The other person is heading to the handoff.", "other", false],
+  ].map(([event, type, typeLabel, title, body, audience, required]) => ({ event, type, typeLabel, title, body, audience, required, channels: required ? "In app and email" : "In app",
+    defaultOn: true, version: 1, changedAt: null, versions: [{ version: 1, title, body, changedAt: now(), reason: "Original template" }] })));
+  if (name === "staff_templates_list") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    return { ok: true, items: templates() };
+  }
+  if (name === "staff_template_save") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const t = templates().find((x) => x.event === a.p_event);
+    if (!t) return fail("not_found");
+    const title = String(a.p_title ?? "").trim();
+    const body = String(a.p_body ?? "").trim();
+    if (!title || title.length > 80 || !body || body.length > 300) return fail("invalid_request");
+    if (t.required && a.p_default_on === false) return fail("required_message");
+    const words = title !== t.title || body !== t.body;
+    const flip = a.p_default_on != null && !t.required && a.p_default_on !== t.defaultOn;
+    if (!words && !flip) return fail("no_change");
+    if (words) {
+      Object.assign(t, { title, body, version: t.version + 1, changedAt: now() });
+      t.versions.push({ version: t.version, title, body, changedAt: t.changedAt, reason: String(a.p_reason) });
+    }
+    if (flip) for (const x of templates()) if (x.type === t.type) x.defaultOn = a.p_default_on;
+    audit(state.staff.get(me.id), "template_saved", "Configuration", "template", t.event, String(a.p_reason));
+    return { ok: true, version: t.version };
+  }
+  if (name === "staff_template_restore") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    if (!reasonOk(a.p_reason)) return fail("reason_required");
+    const t = templates().find((x) => x.event === a.p_event);
+    const version = t?.versions.find((x) => x.version === Number(a.p_version));
+    if (!t || !version) return fail("not_found");
+    if (t.title === version.title && t.body === version.body) return fail("no_change");
+    t.title = version.title;
+    t.body = version.body;
+    t.version += 1;
+    t.changedAt = now();
+    t.versions.push({ version: t.version, title: t.title, body: t.body, changedAt: t.changedAt, reason: String(a.p_reason) });
+    audit(state.staff.get(me.id), "template_restored", "Configuration", "template", t.event, String(a.p_reason));
+    return { ok: true, version: t.version };
+  }
+  if (name === "staff_admin_request_done") {
+    const refused = adminOnly();
+    if (refused) return refused;
+    const r = (portal.adminRequests ?? []).find((x) => x.id === a.p_id);
+    if (!r) return fail("not_found");
+    if (!reasonOk(a.p_reply)) return fail("reason_required");
+    if (!["sent", "in_progress"].includes(r.status)) return fail("invalid_state");
+    r.status = "done";
+    if (r.fromId) tell(r.fromId, `Admin finished your request: ${r.title}`);
+    audit(state.staff.get(me.id), "admin_request_done", "Staff", "admin_request", r.id, String(a.p_reply));
+    return { ok: true };
+  }
+  if (name === "my_support_thread" || name === "my_support_reply" ||
+      name === "my_support_appeal" || name === "my_support_rate") {
     if (!me) return { ok: false, code: "forbidden" };
     const t = portal.tickets.find((x) => x.id === a.p_ticket && x.customerId === me.id);
     if (name === "my_support_thread") {
       if (!t) return { __null: true };
+      const status = helpStatus(t);
+      const party = t.customerSide ?? "customer";
       return {
-        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact", status: t.status === "overdue" ? "open" : t.status,
-        createdAt: t.createdAt ?? now(), bookingId: null, bookingCode: null, canReply: t.status !== "closed",
+        id: t.id, publicCode: t.publicCode, topic: t.subject, kind: t.kind ?? "contact", status,
+        replyBy: status === "waiting" ? t.waitUntil ?? null : null,
+        createdAt: t.createdAt ?? now(), bookingId: null, bookingCode: null, canReply: true,
+        canAppeal: t.stage === "resolved" && Boolean(t.decision) && !t.appeal &&
+          Date.parse(t.appealUntil ?? "") > Date.now(),
+        appealUntil: t.appealUntil ?? null,
+        canRate: ["resolved", "closed"].includes(status) && !t.satisfaction,
+        hasRated: Boolean(t.satisfaction),
         messages: [
           { id: `${t.id}-first`, at: t.createdAt ?? now(), from: "customer", author: "You", body: t.message ?? t.subject },
-          ...portal.ticketMessages.filter((m) => m.ticketId === t.id && m.channel !== "internal").map((m) => ({
+          ...portal.ticketMessages.filter((m) => m.ticketId === t.id && m.channel !== "internal" && !m.internal &&
+            (m.from === "customer" && (m.authorId === me.id || !m.authorId) ||
+              m.from === "staff" && ["customer", "both", party].includes(m.toParty))).map((m) => ({
             id: m.id, at: m.at, from: m.from === "customer" ? "customer" : "staff",
-            author: m.from === "customer" ? "You" : `${String(m.author).split(" ")[0]} from YBuy support`, body: m.body,
+            author: m.from === "customer" ? "You" : "YBuy support", body: m.body,
           })),
         ],
       };
     }
     if (!t) return { ok: false, code: "not_found" };
-    portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, at: now(), author: who(me.id), channel: "in_app", body: String(a.p_body ?? ""), from: "customer" });
+    if (name === "my_support_appeal") {
+      if (!String(a.p_reason ?? "").trim()) return { ok: false, code: "reason_required" };
+      const reviewer = [...state.staff.entries()].find(([id, member]) =>
+        member.status === "active" && member.role === "admin" && id !== t.decision?.by);
+      if (t.stage !== "resolved" || !t.decision || t.appeal || Date.parse(t.appealUntil ?? "") <= Date.now())
+        return { ok: false, code: "appeal_unavailable" };
+      if (!reviewer) return { ok: false, code: "reviewer_unavailable" };
+      t.stage = "appeal_review";
+      t.status = "open";
+      t.assignee = reviewer[0];
+      t.appeal = { by: me.id, byName: "You", reason: String(a.p_reason).trim(), at: now(), reviewer: reviewer[0] };
+      portal.staffAlerts ??= [];
+      portal.staffAlerts.push({ staffId: reviewer[0], ticketId: t.id, text: "A customer appealed a decision." });
+      return { ok: true, reviewerAssigned: true };
+    }
+    if (name === "my_support_rate") {
+      const score = Number(a.p_score);
+      if (!Number.isInteger(score) || score < 1 || score > 5) return { ok: false, code: "invalid_rating" };
+      if (!["resolved", "closed"].includes(helpStatus(t))) return { ok: false, code: "not_resolved" };
+      if (t.satisfaction) return { ok: false, code: "already_rated" };
+      t.satisfaction = { score, comment: String(a.p_comment ?? "").trim() || null };
+      return { ok: true };
+    }
+    if (t.status === "closed" || t.stage === "closed") {
+      const created = {
+        id: randomUUID(), publicCode: code("SP"), subject: t.subject, customer: who(me.id),
+        customerId: me.id, status: "open", stage: "new", kind: "contact", message: String(a.p_body ?? ""),
+        queue: t.queue ?? "general", assignee: null, createdAt: now(),
+      };
+      portal.tickets.push(created);
+      portal.ticketMessages.push({ id: randomUUID(), ticketId: created.id, at: now(), authorId: me.id, channel: "in_app", body: created.message, from: "customer" });
+      return { ok: true, ticketId: created.id, publicCode: created.publicCode, newCase: true };
+    }
+    portal.ticketMessages.push({ id: randomUUID(), ticketId: t.id, authorId: me.id, at: now(), author: who(me.id), channel: "in_app", body: String(a.p_body ?? ""), from: "customer" });
     t.status = "open";
+    t.stage = "open";
+    t.waitUntil = null;
+    if (t.assignee) {
+      portal.staffAlerts ??= [];
+      portal.staffAlerts.push({ staffId: t.assignee, ticketId: t.id, text: "A customer replied." });
+    }
+    return { ok: true, ticketId: t.id, newCase: false };
+  }
+  if (name === "my_support_about_you") {
+    if (!me) return { ok: false, code: "forbidden" };
+    const profile = state.profiles.get(me.id);
+    const enabled = portal.config.get("support_about_you") ?? true;
+    return {
+      enabled,
+      dateOfBirth: enabled ? profile?.date_of_birth ?? null : null,
+      aboutYou: enabled ? profile?.about_you ?? null : null,
+    };
+  }
+  if (name === "my_support_about_you_save") {
+    if (!me) return { ok: false, code: "forbidden" };
+    if (!(portal.config.get("support_about_you") ?? true)) return { ok: false, code: "feature_disabled" };
+    const profile = state.profiles.get(me.id);
+    profile.date_of_birth = a.p_date_of_birth ?? null;
+    profile.about_you = a.p_about_you ?? null;
     return { ok: true };
   }
   if (name === "staff_reviews") {
@@ -931,10 +2379,11 @@ function portalRpc(req, name, a) {
     const refused = gate(true);
     if (refused) return refused;
     return { items: [
-      { name: "Webhooks", status: "healthy", detail: "Last delivery 2 minutes ago", runNow: false },
-      { name: "Payout cron", status: "healthy", detail: "Next run in 3 hours", runNow: true },
-      { name: "Email queue", status: "degraded", detail: "3 retries in the last hour", runNow: true },
-      { name: "Reconciliation", status: "healthy", detail: "Last run 06:00", runNow: true },
+      { name: "Scheduled configuration", status: "ok", detail: "0 due versions, 2 active", runNow: true, rpc: "staff_run_config_versions" },
+      { name: "Cron jobs", status: "ok", detail: "4 active cron jobs", runNow: false },
+      { name: "Webhook backlog", status: "ok", detail: "12 events, 0 failed, last 2 minutes ago", runNow: false },
+      { name: "Email queue", status: "ok", detail: "3 queued, 0 failed", runNow: false },
+      { name: "Stripe reconciliation", status: "ok", detail: "0 expired open checkout sessions", runNow: false },
     ] };
   }
   if (name === "staff_decide_approval") {
@@ -2087,6 +3536,11 @@ const server = createServer(async (req, res) => {
     if (p === "/__mock/portal" && req.method === "POST") {
       const b = body();
       const portal = state.portal;
+      if (b.savedReplies) portal.savedReplies = b.savedReplies;
+      if (b.timeOff) portal.timeOff = b.timeOff;
+      if (b.adminRequests) portal.adminRequests = b.adminRequests;
+      if (b.moderation) portal.moderation = b.moderation;
+      if (b.listingReviewEvents) portal.listingReviewEvents = b.listingReviewEvents;
       for (const t of b.tickets ?? []) {
         const item = {
           id: t.id ?? randomUUID(),
@@ -2106,12 +3560,19 @@ const server = createServer(async (req, res) => {
           queue: t.queue ?? "general",
           triageReasons: t.triageReasons ?? [],
           escalationReason: t.escalationReason ?? null,
+          // Staff apps: case fields (type, stage, people, booking, evidence, events) pass straight through.
+          ...Object.fromEntries(["caseType", "category", "channel", "stage", "customerSide", "otherParty", "bookingCode", "booking", "evidence",
+            "events", "amountCents", "caseTags", "decision", "linked", "legalHold", "waitUntil", "waitParty", "firstReplyAt", "respondBy",
+            "resolveBy", "phoneMasked", "appeal", "appealUntil", "satisfaction"].filter((k) => t[k] !== undefined).map((k) => [k, t[k]])),
         };
         portal.tickets.push(item);
         portal.ticketMessages.push({
-          id: randomUUID(), ticketId: item.id, at: now(), author: item.customer,
-          channel: "email", body: t.message ?? "I need help with my booking.",
+          id: randomUUID(), ticketId: item.id, at: now(), author: item.customer, authorId: item.customerId,
+          channel: "email", body: t.message ?? "I need help with my booking.", from: "customer",
         });
+      }
+      for (const message of b.ticketMessages ?? []) {
+        portal.ticketMessages.push({ id: randomUUID(), ...message });
       }
       for (const d of b.disputes ?? []) {
         const item = {
@@ -2178,6 +3639,13 @@ const server = createServer(async (req, res) => {
           refundLimitCents: b.refundLimitCents ?? null,
           refundDailyLimitCents: b.refundDailyLimitCents ?? null,
           lastSignInAt: null,
+          team: b.team ?? (b.staffRole === "super_admin" ? "leadership" : "support"),
+          title: b.title ?? "",
+          managerEmail: b.managerEmail ?? null,
+          queues: b.queues ?? (b.staffRole === "agent" ? ["general", "callbacks", "disputes"] : []),
+          skills: b.skills ?? {},
+          shift: b.shift ?? null,
+          capacity: b.capacity ?? 12,
         });
       }
       if (b.onboarded) {
