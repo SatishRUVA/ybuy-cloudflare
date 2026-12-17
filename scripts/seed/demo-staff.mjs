@@ -44,6 +44,10 @@ for (const p of people) {
   if (!emailOk(p.email)) fail(`Pass --${p.arg} <email you can read> (staff sign in with an email code).`);
 }
 
+if (new Set(people.map((p) => p.email.toLowerCase())).size !== people.length) {
+  fail("Use three different emails (one person can hold only one staff role). Plus-addresses work: you+agent@…, you+sup@…, you+admin@….");
+}
+
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 const { data: list, error: listError } = await db.auth.admin.listUsers({ perPage: 1000 });
 if (listError) fail(`list users: ${listError.message}`);
@@ -79,13 +83,18 @@ for (const p of people) {
       shift: p.shift,
       can_approve: Boolean(p.canApprove),
       available: true,
-      manager_id: p.arg === "agent" ? ids.supervisor : p.arg === "supervisor" ? ids.admin : null,
     },
     { onConflict: "user_id" },
   );
   if (error) fail(`staff ${p.email}: ${error.message}`);
-  console.log(`✓ ${p.title}: ${p.email} → /${p.arg === "agent" ? "support" : p.arg}/sign-in`);
 }
+
+// Managers last: each manager must already be staff (agent → supervisor → Admin).
+for (const [who, manager] of [["supervisor", "admin"], ["agent", "supervisor"]]) {
+  const { error } = await db.from("staff_members").update({ manager_id: ids[manager] }).eq("user_id", ids[who]);
+  if (error) fail(`manager for ${who}: ${error.message}`);
+}
+for (const p of people) console.log(`✓ ${p.title}: ${p.email} → /${p.arg === "agent" ? "support" : p.arg}/sign-in`);
 
 console.log("\nDemo staff ready. Each signs in at their own app with an email code, then sets up the authenticator app.");
 console.log("Each account can open only its own app: agent → /support, supervisor → /supervisor, admin → /admin.");

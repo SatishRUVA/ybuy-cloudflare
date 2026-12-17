@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 const MOCK = `http://127.0.0.1:${process.env.MOCK_SUPABASE_PORT ?? 55321}`;
 export const DEMO_RENTER = { email: "renter@demo.test", name: "Riley Renter" };
 export const DEMO_OWNER = { email: "owner@demo.test", name: "Olivia Owner" };
+export const DEMO_AGENT = { email: "agent@demo.test", name: "Priya Shah", staffRole: "agent", team: "support" };
 export const DEMO_ADMIN = { email: "admin@demo.test", name: "Avery Admin", staffRole: "admin" };
 export const DEMO_SUPER_ADMIN = {
   email: "superadmin@demo.test",
@@ -35,6 +36,7 @@ export async function seed() {
     owner: true,
   });
   // Staff are separate from customer accounts and skip customer onboarding.
+  const { id: agentId } = await post("/__mock/seed-user", { ...DEMO_AGENT, refundLimitCents: 20000 });
   const { id: adminId } = await post("/__mock/seed-user", {
     ...DEMO_ADMIN,
     refundLimitCents: 5000,
@@ -257,6 +259,28 @@ export async function seed() {
         customer: "Olivia O.", customerId: ownerId, emailMasked: "o***@demo.test",
         status: "overdue", priority: "high", tags: ["Money"], assignee: adminId,
         message: "The refund has not arrived after five business days.", waitingSince: at(-3000),
+      },
+      // Staff apps: one case each for the agent's My work, a call back and a dispute.
+      {
+        id: "11111111-0000-4000-8000-000000003311", publicCode: "CB-3311", caseType: "callback", kind: "callback",
+        category: "Booking", channel: "help_chat", subject: "Call back: can’t change pickup time", customer: "Riley R.",
+        customerId: renterId, customerSide: "renter", queue: "callbacks", stage: "new", assignee: agentId,
+        message: "I need to move pickup from 3 PM to 6 PM but the app won’t let me.",
+      },
+      {
+        id: "11111111-0000-4000-8000-000000001187", publicCode: "DSP-1187", caseType: "dispute", category: "Damage",
+        subject: "Drill chuck slips after rental", customer: "Olivia O.", customerId: ownerId, customerSide: "owner",
+        priority: "high", queue: "disputes", stage: "open", assignee: agentId, amountCents: 2500,
+        otherParty: { name: "Riley R.", side: "renter" }, bookingCode: "BK-55210",
+        booking: { id: "b-55210", publicCode: "BK-55210", title: "Cordless drill", area: "S 13th St, Omaha", status: "completed",
+          startDate: day(-5), endDate: day(-3), renterPaidCents: 2640, ownerGetsCents: 2112, refundedCents: 0, waiver: false,
+          itemValueCents: 30000, holdCents: 15000 },
+        message: "The chuck is loose and slips under load. It was fine before this rental.",
+      },
+      {
+        id: "11111111-0000-4000-8000-000000001048", publicCode: "CS-1048", caseType: "support", category: "Account",
+        subject: "How do I add a second unit?", customer: "Olivia O.", customerId: ownerId, queue: "general",
+        stage: "new", assignee: null, message: "I have two projectors. Do I need two listings?",
       },
     ],
     disputes: [
