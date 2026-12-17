@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AccountView } from "./account-view";
 
 const mocks = vi.hoisted(() => ({
-  update: vi.fn(), push: vi.fn(), invalidate: vi.fn(),
+  update: vi.fn(), push: vi.fn(), invalidate: vi.fn(), aboutYouRpc: vi.fn(),
   profile: { firstName: "Ada", lastName: "Jones", city: "Omaha", postalCode: "68132", phone: null },
 }));
 const BOOKING = "80000000-0000-4000-8000-000000000001";
@@ -42,6 +42,9 @@ vi.mock("@/components/onboarding/phone-verification", () => ({
   PhoneVerification: ({ onDone }: { onDone: () => void }) => <button onClick={onDone}>Verify phone</button>,
 }));
 vi.mock("@/lib/api/profile", () => ({ updateMyProfile: mocks.update }));
+vi.mock("@/lib/supabase/browser", () => ({
+  getSupabaseBrowserClient: () => ({ rpc: mocks.aboutYouRpc }),
+}));
 vi.mock("@/lib/location/location-context", () => ({ useLocation: () => ({ recent: [], clearRecent: vi.fn() }) }));
 vi.mock("@/lib/api/call", () => ({
   apiCall: vi.fn(async (path: string) => path === "/api/account/blocked" ? [] : { blockers: {}, canDelete: true }),
@@ -53,6 +56,7 @@ beforeEach(() => {
   mocks.update.mockReset().mockResolvedValue({});
   mocks.push.mockReset();
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
+  mocks.aboutYouRpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
 });
 
 it("keeps profile edits separate from verified phone updates and resumes callbacks after verification", async () => {
@@ -100,6 +104,28 @@ it("does not show tax forms when there is no payout account", () => {
 
   expect(screen.queryByRole("heading", { name: "Tax forms" })).not.toBeInTheDocument();
   expect(screen.queryByText("Tax forms for your earnings are issued by Stripe.")).not.toBeInTheDocument();
+});
+
+it("shows optional About you only when enabled and saves Prefer not to say", async () => {
+  const { rerender } = render(<AccountView email={null} providers={[]} receipts={receipts} payoutAccount={null} />);
+  expect(screen.queryByRole("link", { name: "About you" })).not.toBeInTheDocument();
+
+  rerender(<AccountView
+    email={null}
+    providers={[]}
+    receipts={receipts}
+    payoutAccount={null}
+    supportAboutYou={{ enabled: true, dateOfBirth: null, aboutYou: null }}
+    section="about-you"
+  />);
+  expect(screen.getByRole("heading", { name: "About you" })).toBeVisible();
+  fireEvent.change(screen.getByLabelText("How do you describe yourself?"), { target: { value: "prefer_not_to_say" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review answers…" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Save these answers?" })).getByRole("button", { name: "Save About you" }));
+  await waitFor(() => expect(mocks.aboutYouRpc).toHaveBeenCalledWith("my_support_about_you_save", {
+    p_date_of_birth: null,
+    p_about_you: "prefer_not_to_say",
+  }));
 });
 
 it("links each available section and selects only the requested pane", () => {

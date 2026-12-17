@@ -202,6 +202,10 @@ export function Toaster() {
     pathname.startsWith("/admin/") ||
     pathname === "/control" ||
     pathname.startsWith("/control/") ||
+    pathname === "/support" ||
+    pathname.startsWith("/support/") ||
+    pathname === "/supervisor" ||
+    pathname.startsWith("/supervisor/") ||
     pathname === "/data-portal" ||
     pathname.startsWith("/data-portal/");
 

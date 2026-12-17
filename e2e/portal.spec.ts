@@ -40,7 +40,7 @@ test("admin signs in separately and works a customer case", async ({ page, reque
   });
   const { id: renterId } = (await renter.json()) as { id: string };
   await request.post(`${MOCK}/__mock/seed-user`, {
-    data: { email: ADMIN, name: "Avery Admin", staffRole: "admin", refundLimitCents: 5000 },
+    data: { email: ADMIN, name: "Avery Admin", staffRole: "super_admin", refundLimitCents: 5000 },
   });
   await seedPortal(request, renterId);
 

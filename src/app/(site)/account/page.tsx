@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AccountView } from "@/components/account/account-view";
 import { PageContainer } from "@/components/layout/page-container";
+import { loadSupportAboutYou } from "@/lib/help/about-you";
 import { safeNextPath, signInUrl } from "@/lib/auth/redirect";
 import { getPayoutAccount } from "@/lib/payments/connect";
 import { getPaidReceiptPage } from "@/lib/receipt/service";
@@ -26,9 +27,10 @@ export default async function AccountPage({
   const query = await searchParams;
   const parsedPage = Number(query.receiptsPage);
   const receiptsPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-  const [receipts, payoutAccount] = await Promise.all([
+  const [receipts, payoutAccount, supportAboutYou] = await Promise.all([
     getPaidReceiptPage(db, receiptsPage),
     getPayoutAccount(admin, user.id),
+    loadSupportAboutYou(db),
   ]);
   const next = safeNextPath(query.next, "");
   return (
@@ -40,6 +42,7 @@ export default async function AccountPage({
         returnTo={next}
         receipts={receipts}
         payoutAccount={payoutAccount}
+        supportAboutYou={supportAboutYou}
         section={query.section ?? (query.receiptsPage ? "receipts" : undefined)}
       />
     </PageContainer>

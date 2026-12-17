@@ -24,6 +24,8 @@ beforeEach(async () => {
   await t.db.query(`insert into public.staff_members (user_id, role, status, available) values
     ('${AGENT}', 'agent', 'active', true), ('${SUPERVISOR}', 'admin', 'active', false),
     ('${ADMIN}', 'super_admin', 'active', false), ('${AGENT2}', 'agent', 'active', false)`);
+  // Auto-assign only picks agents who work the queue (staff apps, 151100).
+  await t.db.query(`update public.staff_members set queues = '{general,callbacks,disputes}' where role = 'agent'`);
 });
 
 afterEach(async () => {
@@ -130,18 +132,20 @@ it("lets an agent reply, escalate to a supervisor, and notifies the customer", a
   const thread = await rpc<{ messages: Array<{ from: string; body: string; author: string }>; canReply: boolean }>(
     "public.my_support_thread($1)", [id]);
   expect(thread.messages.map((m) => m.from)).toEqual(["customer", "staff"]);
-  expect(thread.messages[1]!.author).toMatch(/from YBuy support$/);
+  expect(thread.messages[1]!.author).toMatch(/YBuy support$/);
   expect(await rpc("public.my_support_reply($1, 'Thanks, that worked!')", [id])).toMatchObject({ ok: true });
   expect((await row(id)).status).toBe("open");
   await t.as("authenticated", OTHER);
   expect(await rpc("public.my_support_thread($1)", [id])).toBeNull();
-  await t.fails(`select public.my_support_reply('${id}', 'hi')`, /not_found/);
+  expect(await rpc("public.my_support_reply($1, 'hi')", [id])).toMatchObject({ ok: false, code: "not_found" });
 
   await asStaff(AGENT);
   expect(await rpc("public.staff_case_action($1, 'escalate', '{}', 'Customer wants a goodwill credit')", [id]))
     .toMatchObject({ ok: true });
-  expect(await row(id)).toMatchObject({ queue: "escalations", assignee: null });
-  // The agent who asked can still read the case while a supervisor picks it up.
+  // The case stays with the agent and becomes High; supervisors get an alert (staff apps, 151100).
+  expect(await row(id)).toMatchObject({ queue: "general", assignee: AGENT, priority: "high" });
+  await t.as("superuser");
+  expect(await t.one<number>("select count(*)::int as r from public.staff_alerts where staff_id = $1", [SUPERVISOR])).toBe(1);
   await asStaff(AGENT);
   expect(await rpc("public.staff_case_detail($1)", [id])).toMatchObject({ ok: true });
   expect(await rpc("public.staff_case_action($1, 'assign', jsonb_build_object('assignee', $2::text))", [id, SUPERVISOR]))

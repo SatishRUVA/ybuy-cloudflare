@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -26,6 +27,8 @@ import type { PayoutAccount } from "@/lib/payments/connect";
 import type { PaidReceiptPage } from "@/lib/receipt/schema";
 import { PointsBalance } from "./points-balance";
 import { BlockedPeople } from "./blocked-people";
+import type { SupportAboutYou } from "@/lib/help/about-you";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const card = "flex flex-col gap-3 rounded-lg border border-border bg-card p-4";
 const h2 = "text-title-lg text-foreground";
@@ -86,6 +89,107 @@ function ProfileSection({ returnTo }: { returnTo: string }) {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>
+    </section>
+  );
+}
+
+function AboutYouSection({ initial }: { initial: SupportAboutYou }) {
+  const [dateOfBirth, setDateOfBirth] = useState(initial.dateOfBirth ?? "");
+  const [aboutYou, setAboutYou] = useState(initial.aboutYou ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  async function save() {
+    const client = getSupabaseBrowserClient();
+    if (!client) {
+      setError("We couldn't save that. Try again.");
+      toast.error("We couldn't save that. Try again.");
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      const { data, error: rpcError } = await client.rpc("my_support_about_you_save", {
+        p_date_of_birth: dateOfBirth || null,
+        p_about_you: aboutYou || null,
+      });
+      if (rpcError) throw rpcError;
+      if (!data || typeof data !== "object" || !("ok" in data) || data.ok !== true) {
+        throw new Error("Your details couldn't be saved.");
+      }
+      setConfirmOpen(false);
+      toast.success("About you saved.");
+    } catch {
+      setError("We couldn't save that. Try again.");
+      toast.error("We couldn't save that. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="about-you-h" className={card}>
+      <h2 id="about-you-h" className={h2}>About you</h2>
+      <p className="text-body-md text-muted-foreground">
+        These optional details help us understand who uses YBuy. We only show grouped totals.
+      </p>
+      <form onSubmit={(e) => { e.preventDefault(); setConfirmOpen(true); }} className="flex max-w-xl flex-col gap-3">
+        {error ? <Banner tone="error" title={error} /> : null}
+        <FormField label="Date of birth">
+          {(c) => (
+            <Input
+              {...c}
+              type="date"
+              value={dateOfBirth}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+            />
+          )}
+        </FormField>
+        <p className="-mt-2 text-body-sm text-muted-foreground">Optional. Leave blank or choose “Prefer not to say”.</p>
+        <FormField label="How do you describe yourself?">
+          {(c) => (
+            <select
+              {...c}
+              value={aboutYou}
+              onChange={(e) => setAboutYou(e.target.value)}
+              className="h-12 w-full rounded-md border border-border bg-background px-3 text-body-md text-foreground"
+            >
+              <option value="">Choose an option</option>
+              <option value="woman">Woman</option>
+              <option value="man">Man</option>
+              <option value="non_binary">Non-binary</option>
+              <option value="self_described">I describe myself another way</option>
+              <option value="prefer_not_to_say">Prefer not to say</option>
+            </select>
+          )}
+        </FormField>
+        <Button type="submit" className="self-start" disabled={pending}>
+          Review answers…
+        </Button>
+      </form>
+      <Dialog open={confirmOpen} onOpenChange={(open) => { setConfirmOpen(open); if (!open) setError(null); }}>
+        <DialogContent
+          title="Save these answers?"
+          description="You can update them at any time."
+          footer={(
+            <>
+              <DialogClose asChild><Button variant="secondary">Keep editing</Button></DialogClose>
+              <Button disabled={pending} loading={pending} onClick={() => void save()}>Save About you</Button>
+            </>
+          )}
+        >
+          <div className="flex flex-col gap-2">
+            <p className="text-label-lg text-foreground">What happens</p>
+            <ul className="list-disc space-y-1 pl-5 text-body-md text-muted-foreground">
+              <li>Your optional answers are saved on your profile.</li>
+              <li>YBuy only shows grouped totals from these details.</li>
+            </ul>
+            {error ? <Banner tone="error" title={error} /> : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -344,6 +448,7 @@ export function AccountView({
   returnTo = "",
   receipts,
   payoutAccount,
+  supportAboutYou,
   section,
 }: {
   email: string | null;
@@ -351,10 +456,12 @@ export function AccountView({
   returnTo?: string;
   receipts: PaidReceiptPage;
   payoutAccount: PayoutAccount | null;
+  supportAboutYou?: SupportAboutYou;
   section?: string;
 }) {
   const sections = [
     { id: "profile", label: "Profile", content: <ProfileSection returnTo={returnTo} /> },
+    ...(supportAboutYou?.enabled ? [{ id: "about-you", label: "About you", content: <AboutYouSection initial={supportAboutYou} /> }] : []),
     { id: "verification", label: "Verification", content: <VerificationSection returnTo={returnTo} /> },
     { id: "payouts", label: "Payouts", content: <PayoutsSection hasPayoutAccount={payoutAccount !== null} /> },
     { id: "receipts", label: "Receipts", content: <ReceiptsSection receipts={receipts} returnTo={returnTo} /> },

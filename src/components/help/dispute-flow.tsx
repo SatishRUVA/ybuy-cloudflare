@@ -33,6 +33,7 @@ const STAGE_LABEL: Record<string, string> = {
   waiting_for_customer: "Waiting for you",
   under_review: "Under review",
   resolved: "Resolved",
+  closed: "Closed",
 };
 
 /** Customer Help cases: opens a DP case for a booking, uploads evidence and follows the conversation. */
@@ -231,7 +232,7 @@ export function DisputeFlow({
               <span>
                 <span className="block text-label-lg text-foreground">{item.publicCode} · {item.subject}</span>
                 <span className="block text-body-sm text-muted-foreground">
-                  {item.bookingCode ? `Booking ${item.bookingCode} · ` : ""}{STAGE_LABEL[item.stage] ?? item.stage}
+                  {item.bookingCode ? `Booking ${item.bookingCode} · ` : ""}{STAGE_LABEL[item.stage] ?? "Open"}
                 </span>
               </span>
               {item.stage === "resolved" ? (
@@ -240,9 +241,10 @@ export function DisputeFlow({
                 <AlertTriangle aria-hidden="true" className="size-5 text-muted-foreground" />
               )}
             </button>
-            {item.respondBy && item.stage !== "resolved" ? (
+            {item.respondBy && !["resolved", "closed"].includes(item.stage) ? (
               <p className="mt-2 text-body-sm text-muted-foreground">
-                We aim to respond by <LocalTime iso={item.respondBy} showZone />.
+                {item.stage === "waiting_for_customer" ? "Reply by " : "We aim to respond by "}
+                <LocalTime iso={item.respondBy} showZone />.
               </p>
             ) : null}
             {item.decisionReason ? (

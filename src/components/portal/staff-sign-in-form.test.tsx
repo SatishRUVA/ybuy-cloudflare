@@ -56,14 +56,30 @@ async function finishMfa() {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
-it("prefills the demo email and walks Admin login into the portal", async () => {
-  render(<StaffSignInForm portal="admin" demoEmail="admin@demo.test" next="/admin/bookings" />);
-  expect(screen.getByRole("textbox", { name: "Support staff email" })).toHaveProperty("value", "admin@demo.test");
+it("prefills the demo email and walks a supervisor into the supervisor app", async () => {
+  render(<StaffSignInForm portal="supervisor" demoEmail="supervisor@demo.test" next="/supervisor/triage" />);
+  expect(screen.getByRole("textbox", { name: "Support supervisor email" })).toHaveProperty("value", "supervisor@demo.test");
   fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
   await finishMfa();
-  await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/bookings"));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/supervisor/triage"));
   expect(verifyStaffMfa).toHaveBeenCalledWith(expect.anything(), "factor", "654321");
   expect(recordStaffSignIn).toHaveBeenCalled();
+});
+
+it("keeps each staff app to its own role", async () => {
+  for (const [portal, role, label] of [
+    ["support", "admin", "Support agent"],
+    ["supervisor", "agent", "Support supervisor"],
+    ["admin", "admin", "Admin"],
+  ] as const) {
+    rpc.mockResolvedValue({ role, status: "active" });
+    const view = render(<StaffSignInForm portal={portal} demoEmail="x@demo.test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
+    await finishMfa();
+    expect((await screen.findByRole("alert")).textContent).toContain(`not an active ${label}`);
+    expect(replace).not.toHaveBeenCalled();
+    view.unmount();
+  }
 });
 
 it("uses the Super Admin flow and rejects an Admin account", async () => {
@@ -84,7 +100,7 @@ it("shows the TOTP secret on first enrollment", async () => {
     secret: "JBSWY3DPEHPK3PXP",
     uri: "otpauth://totp/YBuy",
   });
-  render(<StaffSignInForm portal="admin" demoEmail="admin@demo.test" />);
+  render(<StaffSignInForm portal="supervisor" demoEmail="supervisor@demo.test" />);
   fireEvent.click(screen.getByRole("button", { name: "Send sign-in email" }));
   await finishMfa();
   expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeTruthy();

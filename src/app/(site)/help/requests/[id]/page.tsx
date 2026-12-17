@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { RequestReply } from "@/components/help/request-reply";
+import { RequestDecisionActions } from "@/components/help/request-decision-actions";
 import { PageContainer } from "@/components/layout/page-container";
 import { LocalTime } from "@/components/ui/local-time";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -40,6 +41,9 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
         <h1 className="text-headline-md">{thread.topic}</h1>
         <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
           <StatusPill tone={st.tone} icon={ICON[thread.status]}>{st.label}</StatusPill>
+          {thread.status === "waiting" && thread.replyBy ? (
+            <span>· Reply by <LocalTime iso={thread.replyBy} /></span>
+          ) : null}
           {thread.publicCode ? <span>{thread.publicCode}</span> : null}
           <span>· <LocalTime iso={thread.createdAt} variant="date" prefix="opened " /></span>
           {thread.bookingId ? (
@@ -57,13 +61,18 @@ export default async function SupportRequestPage({ params }: { params: Promise<{
           </li>
         ))}
       </ol>
-      {thread.canReply ? (
-        <RequestReply id={thread.id} />
-      ) : (
+      {thread.status === "closed" ? (
         <p className="rounded-lg bg-surface-low p-4 text-body-md text-muted-foreground">
-          This request is closed. If you still need help, <Link href="/help#contact" className="text-primary hover:underline">send a new request</Link>.
+          This request is closed. Your reply will start a new request.
         </p>
-      )}
+      ) : null}
+      {thread.canReply ? <RequestReply id={thread.id} closed={thread.status === "closed"} /> : null}
+      <RequestDecisionActions
+        id={thread.id}
+        canAppeal={thread.canAppeal}
+        canRate={thread.canRate}
+        hasRated={thread.hasRated}
+      />
       </div>
     </PageContainer>
   );

@@ -7,8 +7,6 @@ import {
   Flag,
   Gavel,
   Gift,
-  Headphones,
-  Inbox,
   History,
   Landmark,
   LayoutDashboard,
@@ -23,9 +21,6 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
-  Split,
-  UsersRound,
-  Waypoints,
   Star,
   Store,
   Truck,
@@ -48,13 +43,8 @@ export type PortalNavItem = {
 
 export const PORTAL_NAV: Record<PortalId, PortalNavItem[]> = {
   admin: [
-    { key: "support", label: "Support overview", icon: Headphones, href: "/admin/support", section: "Support" },
-    { key: "cases", label: "Cases", icon: Inbox, href: "/admin/cases" },
-    { key: "triage", label: "Triage", icon: Split, href: "/admin/triage", minRole: "supervisor" },
-    { key: "team", label: "Team", icon: UsersRound, href: "/admin/team", minRole: "supervisor" },
-    { key: "approvals", label: "Approvals", icon: ListChecks, href: "/admin/approvals", minRole: "supervisor" },
-    { key: "dashboard", label: "Marketplace dashboard", icon: LayoutDashboard, href: "/admin", section: "Marketplace", minRole: "supervisor" },
-    { key: "users", label: "Users", icon: Users, href: "/admin/users", section: "Marketplace" },
+    { key: "dashboard", label: "Back to YBuy Admin", icon: LayoutDashboard, href: "/admin", section: "Marketplace tools" },
+    { key: "users", label: "Users", icon: Users, href: "/admin/users" },
     { key: "owners", label: "Owners", icon: Store, href: "/admin/owners", minRole: "supervisor" },
     { key: "listings", label: "Listings", icon: ClipboardList, href: "/admin/listings", minRole: "supervisor" },
     { key: "bookings", label: "Bookings", icon: CalendarDays, href: "/admin/bookings" },
@@ -95,7 +85,6 @@ export const PORTAL_NAV: Record<PortalId, PortalNavItem[]> = {
     { key: "insurance", label: "Protection & insurance", icon: Shield, href: "/control/insurance" },
     { key: "delivery", label: "Delivery", icon: Truck, href: "/control/delivery" },
     { key: "supportsettings", label: "Support settings", icon: MessageSquare, href: "/control/support" },
-    { key: "routing", label: "Queues & routing", icon: Waypoints, href: "/control/routing" },
     { key: "tax", label: "Tax", icon: Landmark, href: "/control/tax" },
     { key: "rewards", label: "Rewards & referrals", icon: Sparkles, href: "/control/rewards" },
     { key: "flags", label: "Feature flags", icon: Flag, href: "/control/flags" },
@@ -118,7 +107,7 @@ export function portalSubtitle(portal: PortalId): string {
 /** The page staff land on after signing in: agents start in support. */
 export function portalHome(portal: PortalId, role: string | null | undefined): string {
   if (portal === "control") return "/control";
-  return role === "agent" ? "/admin/support" : "/admin";
+  return role === "agent" ? "/support" : "/admin";
 }
 
 /** The nav item for a path, used by pages to check the role they need. */

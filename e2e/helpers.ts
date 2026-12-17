@@ -121,11 +121,12 @@ export async function signInStaff(
   page: Page,
   request: APIRequestContext,
   email: string,
-  portal: "admin" | "control" = "admin",
+  portal: "support" | "supervisor" | "admin" | "control" = "admin",
 ) {
-  const label = portal === "control" ? "Admin" : "Support staff";
+  const label = { support: "Support agent", supervisor: "Support supervisor", admin: "Admin", control: "Admin" }[portal];
+  const home = `/${portal}`;
   await mockTurnstile(page);
-  await page.goto(portal === "control" ? "/control/sign-in" : "/admin/sign-in");
+  await page.goto(`${home}/sign-in`);
   await waitForTurnstile(page);
   await page.getByLabel(`${label} email`).fill(email);
   await page.getByRole("button", { name: "Send sign-in email" }).click();
@@ -137,7 +138,7 @@ export async function signInStaff(
   // The mock accepts any six digits, including during first-time enrolment.
   await otp.fill("123456");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.waitForURL((u) => u.pathname.startsWith(portal === "control" ? "/control" : "/admin") && !u.pathname.endsWith("/sign-in"));
+  await page.waitForURL((u) => u.pathname.startsWith(home) && !u.pathname.endsWith("/sign-in"));
 }
 
 /** A solid-colour PNG of the given size (for upload tests), built without extra dependencies. */

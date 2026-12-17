@@ -5,8 +5,11 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { LocalTime } from "@/components/ui/local-time";
 import { Textarea } from "@/components/ui/textarea";
 import { apiCall, errorText } from "@/lib/api/call";
+
+type SupportRequestReceipt = { id: string; publicCode: string; replyBy: string };
 
 /** Contact form; with a booking id it is "Report a problem" and is linked to that booking. */
 export function ContactForm({ bookingId, signedOut = false }: { bookingId?: string | undefined; signedOut?: boolean }) {
@@ -14,6 +17,7 @@ export function ContactForm({ bookingId, signedOut = false }: { bookingId?: stri
   const [topic, setTopic] = useState(bookingId ? "Problem with a booking" : "");
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"idle" | "pending" | "sent">("idle");
+  const [receipt, setReceipt] = useState<SupportRequestReceipt | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
@@ -21,7 +25,13 @@ export function ContactForm({ bookingId, signedOut = false }: { bookingId?: stri
     setState("pending");
     setError(null);
     try {
-      await apiCall("/api/support", { body: { kind: bookingId ? "problem" : "contact", topic, message, bookingId, email: signedOut ? email : undefined } });
+      const result = await apiCall<SupportRequestReceipt>("/api/support", {
+        body: { kind: bookingId ? "problem" : "contact", topic, message, bookingId, email: signedOut ? email : undefined },
+      });
+      if (!result.publicCode || !result.replyBy || Number.isNaN(Date.parse(result.replyBy))) {
+        throw new Error("The support request was created without a reply deadline.");
+      }
+      setReceipt(result);
       setState("sent");
       setMessage("");
     } catch (err) {
@@ -30,8 +40,14 @@ export function ContactForm({ bookingId, signedOut = false }: { bookingId?: stri
     }
   }
 
-  if (state === "sent") {
-    return <Banner tone="success" title="Thanks, we got your message and will reply by email." />;
+  if (state === "sent" && receipt) {
+    return (
+      <Banner
+        tone="success"
+        title={`We got your request ${receipt.publicCode}. We'll reply by`}
+        description={<LocalTime iso={receipt.replyBy} showZone />}
+      />
+    );
   }
   return (
     <form onSubmit={(e) => void submit(e)} className="flex max-w-xl flex-col gap-3" aria-label="Contact support">

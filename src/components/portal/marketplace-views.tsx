@@ -280,7 +280,7 @@ export function AdminDashboardStats() {
         { label: "Cancelled bookings", value: data.cancelledBookings, href: "/admin/bookings?status=cancelled" },
         { label: "Live auctions", value: data.liveAuctions, href: "/admin/auctions?status=live" },
         { label: "Open disputes", value: data.openDisputes, href: "/admin/disputes" },
-        { label: "Open tickets", value: data.openTickets, href: "/admin/support" },
+        { label: "Open tickets", value: data.openTickets, href: "/support/cases" },
         { label: "Payment failures", value: data.paymentFailures, href: "/admin/transactions?status=failed" },
         { label: "GMV", value: data.gmvCents, href: "/admin/transactions", money: true },
         { label: "Revenue", value: data.revenueCents, href: "/admin/transactions", money: true },

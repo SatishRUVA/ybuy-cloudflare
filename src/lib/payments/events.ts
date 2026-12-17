@@ -420,6 +420,39 @@ export async function expireCheckoutSession(
   }
 }
 
+const EVIDENCE_LABEL: Record<string, string> = {
+  pin: "Pickup PIN confirmation: the owner confirmed handover with the renter's one-time PIN.",
+  receipt: "Receipt and terms the customer accepted at checkout.",
+  msgs: "Messages between renter and owner are on file.",
+  photos: "Pickup and return condition photos are on file.",
+};
+
+/**
+ * Saves chargeback responses recorded by Finance (staff_finance_chargeback_respond) into the Stripe
+ * dispute as a DRAFT (submit: false). Submitting is final in Stripe, so Finance attaches the photos and
+ * receipts and presses Submit in the Stripe dashboard; the dispute webhook then moves it to under
+ * review. A failure is recorded and retried by the next run (5 tries). Returns how many failed.
+ */
+export async function sendDisputeResponses(deps: PaymentDeps): Promise<number> {
+  const { data, error } = await deps.db.rpc("payment_dispute_responses_due", { p_limit: 20 });
+  if (error || !Array.isArray(data)) return 0;
+  let failed = 0;
+  for (const d of data as Array<{ id: string; summary: string; evidence: string[]; bookingCode: string | null }>) {
+    const text = [d.summary, "", ...(d.evidence ?? []).map((k) => EVIDENCE_LABEL[k]).filter(Boolean)].join("\n");
+    try {
+      await deps.stripe.disputes.update(d.id, { evidence: { uncategorized_text: text.slice(0, 20000) }, submit: false });
+      await deps.db.rpc("record_dispute_response_result", { p_dispute: d.id, p_ok: true, p_error: null });
+    } catch (err) {
+      failed += 1;
+      await deps.db.rpc("record_dispute_response_result", {
+        p_dispute: d.id, p_ok: false, p_error: err instanceof Error ? err.message : String(err),
+      });
+      console.error("[payments] dispute response failed", { dispute: d.id, err });
+    }
+  }
+  return failed;
+}
+
 export type ReconcileSummary = {
   checked: number;
   confirmed: number;
@@ -474,6 +507,12 @@ export async function reconcilePayments(deps: PaymentDeps): Promise<ReconcileSum
   for (const r of c.refunds) {
     if (await refundPayment(deps, r)) summary.refunds += 1;
     else summary.errors += 1;
+  }
+  try {
+    summary.errors += await sendDisputeResponses(deps);
+  } catch (err) {
+    summary.errors += 1;
+    console.error("[reconcile] dispute responses failed", { err });
   }
   try {
     summary.emails = await deliverPendingEmails(deps.db, { siteUrl: deps.siteUrl });

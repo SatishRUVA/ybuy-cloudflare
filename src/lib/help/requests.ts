@@ -8,8 +8,9 @@ export const SupportRequestSchema = z.object({
   id: z.uuid(),
   publicCode: z.string().nullable(),
   topic: z.string(),
-  kind: z.enum(["contact", "problem", "callback"]),
+  kind: z.enum(["contact", "problem", "callback", "dispute", "chargeback", "safety"]),
   status: z.enum(["open", "waiting", "closed", "resolved"]),
+  replyBy: z.string().nullable().optional(),
   message: z.string(),
   createdAt: z.string(),
 });
@@ -57,4 +58,7 @@ export const REQUEST_KIND: Record<SupportRequest["kind"], string> = {
   contact: "Question",
   problem: "Booking problem",
   callback: "Call back",
+  dispute: "Dispute",
+  chargeback: "Chargeback",
+  safety: "Safety",
 };

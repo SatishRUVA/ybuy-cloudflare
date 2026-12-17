@@ -34,6 +34,7 @@
     "seed:testusers": "node --env-file=.env.local scripts/seed/test-users.mjs",
     "seed:localstaff": "node --env-file=.env.local scripts/seed/local-staff.mjs",
     "seed:superadmin": "node --env-file=.env.local scripts/seed/super-admin.mjs",
+    "seed:demostaff": "node --env-file=.env.local scripts/seed/demo-staff.mjs",
     "db:seed": "node --env-file=.env.local scripts/seed/dev-seed.mjs",
     "db:load-zips": "node --env-file=.env.local scripts/zip/load-zip-centroids.mjs",
     "db:concurrency": "node --env-file-if-exists=.env.local scripts/db/booking-concurrency.mjs"

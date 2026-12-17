@@ -64,7 +64,7 @@ type CallbackTicket = {
 /** Open call backs with a logged number reveal. Opening one goes to its case. */
 export function CallbackQueue({ onSelect }: { onSelect?: (id: string) => void }) {
   const router = useRouter();
-  const open = onSelect ?? ((id: string) => router.push(`/admin/cases?case=${id}`));
+  const open = onSelect ?? ((id: string) => router.push(`/support/cases?case=${id}`));
   const queue = useStaffData<{ items: CallbackTicket[] }>("staff_callback_queue");
   const reveal = useStaffAction<{ phone: string }>("staff_callback_reveal");
   const action = useStaffAction("staff_callback_action");
