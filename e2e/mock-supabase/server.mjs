@@ -407,6 +407,7 @@ function portalRpc(req, name, a) {
       queues: QUEUES.filter(([id, , , sup]) => id !== "triage" && (role !== "agent" || !sup)).map(([id, qname, stream]) => ({ id, name: qname, stream, open: open.filter((t) => queueOf(t) === id).length })),
       streams: ["help", "tech", "disputes"].map((id) => ({ id, open: open.filter((t) => caseJson(t).stream === id && queueOf(t) !== "triage").length })),
       alertsUnread: (portal.alerts ?? []).filter((x) => x.to === me.id && !x.read).length,
+      switchRoles: state.staff.get(me.id)?.switchRoles ?? [],
     };
   }
   if (name === "staff_alerts_list") {
@@ -880,6 +881,18 @@ function portalRpc(req, name, a) {
       refundLimitCents: row.refundLimitCents ?? (roleOf() === "agent" ? 20000 : 100000),
       settings: { appealDays: 7, reminderHours: 12, noResponse: "default", autoCloseDays: 7 },
     };
+  }
+  if (name === "staff_switch_role") {
+    const refused = gate();
+    if (refused) return refused;
+    const row = state.staff.get(me.id);
+    if (!(row.switchRoles ?? []).includes(a.p_role)) return { ok: false, code: "forbidden" };
+    const changed = row.role !== a.p_role;
+    row.role = a.p_role;
+    row.team = a.p_role === "super_admin" ? "leadership" : "support";
+    row.refundLimitCents = { agent: 20000, admin: 100000, super_admin: null }[a.p_role];
+    audit(row, "staff_role_switched", "staff", "staff_member", me.id, "Switched role for testing");
+    return { ok: true, role: a.p_role, changed };
   }
   if (name === "staff_my_work") {
     const refused = gate();
@@ -3640,6 +3653,7 @@ const server = createServer(async (req, res) => {
           refundDailyLimitCents: b.refundDailyLimitCents ?? null,
           lastSignInAt: null,
           team: b.team ?? (b.staffRole === "super_admin" ? "leadership" : "support"),
+          switchRoles: b.switchRoles ?? [],
           title: b.title ?? "",
           managerEmail: b.managerEmail ?? null,
           queues: b.queues ?? (b.staffRole === "agent" ? ["general", "callbacks", "disputes"] : []),
@@ -3939,6 +3953,7 @@ const server = createServer(async (req, res) => {
         status: staff.status,
         refundLimitCents: staff.refundLimitCents,
         refundDailyLimitCents: staff.refundDailyLimitCents,
+        switchRoles: staff.switchRoles ?? [],
       });
     }
     if (p === "/rest/v1/rpc/staff_record_sign_in") {

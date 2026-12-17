@@ -1,5 +1,6 @@
 // Demo staff accounts for the three staff apps (docs/staff-apps-scenarios.md F9):
 //   pnpm seed:demostaff -- --agent you+agent@example.com --supervisor you+sup@example.com --admin you+admin@example.com
+//   pnpm seed:demostaff -- --owner you@gmail.com   (one account, switches between all three roles)
 //
 // - Runs only against a local Supabase stack or the ReYbuy dev project. It refuses the production project.
 // - Staff sign in with an email code, so each address must be an inbox you can read (plus-addresses work).
@@ -39,6 +40,31 @@ const people = [
     queues: ["escalations", "safety"], capacity: 20, shift: "On call nights and weekends", canApprove: true,
     skills: { Escalations: 3, "Trust & safety": 2, "Payments & refunds": 2 } },
 ];
+// --owner <email>: one existing account (e.g. your Gmail, so Google sign-in works) becomes the Admin
+// and may switch itself to Support agent or Support supervisor for testing. Its profile is not changed.
+if (args.owner) {
+  if (!emailOk(args.owner)) fail("Pass --owner <your email>.");
+  const db0 = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: all, error: e0 } = await db0.auth.admin.listUsers({ perPage: 1000 });
+  if (e0) fail(`list users: ${e0.message}`);
+  let owner = all.users.find((u) => u.email?.toLowerCase() === args.owner.toLowerCase());
+  if (!owner) {
+    const created = await db0.auth.admin.createUser({ email: args.owner, email_confirm: true });
+    if (created.error) fail(`create ${args.owner}: ${created.error.message}`);
+    owner = created.data.user;
+  }
+  const { error } = await db0.from("staff_members").upsert({
+    user_id: owner.id, role: "super_admin", status: "active", title: "Admin", team: "leadership", queues: [],
+    capacity: 20, can_approve: true, available: true, refund_limit_cents: null,
+    switch_roles: ["agent", "admin", "super_admin"],
+  }, { onConflict: "user_id" });
+  if (error) fail(`owner ${args.owner}: ${error.message}`);
+  console.log(`✓ ${args.owner} is the Admin and can switch to Support agent or Support supervisor.`);
+  console.log("  Sign in at /admin/sign-in, /supervisor/sign-in or /support/sign-in (Google or email code);");
+  console.log("  signing in at an app switches the account to that app's role.");
+  if (!args.agent && !args.supervisor && !args.admin) process.exit(0);
+}
+
 for (const p of people) {
   p.email = args[p.arg] ?? (local ? `${p.arg === "admin" ? "superadmin" : p.arg}@demo.test` : undefined);
   if (!emailOk(p.email)) fail(`Pass --${p.arg} <email you can read> (staff sign in with an email code).`);

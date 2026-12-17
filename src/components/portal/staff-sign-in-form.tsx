@@ -25,7 +25,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { TurnstileCheck } from "@/components/auth/turnstile-check";
 
 type Stage = "email" | "code" | "resume" | "mfa";
-type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string } | null;
+type StaffMe = { role?: string; status?: string; ok?: boolean; code?: string; switchRoles?: string[] } | null;
 
 /** Each staff app accepts only its own role (docs/staff-apps-scenarios.md F1). */
 const ROLES: Record<SignInTarget, string[]> = { support: ["agent"], supervisor: ["admin"], admin: ["super_admin"], control: ["super_admin"] };
@@ -121,6 +121,12 @@ export function StaffSignInForm({
         await verifyStaffMfa(supabase, setup.factorId, mfaCode.trim());
 
         const me = await callStaffRpc<StaffMe>(supabase, "staff_me", {});
+        // Owner-testing accounts switch to this app's role on sign-in (the server checks switch_roles).
+        const want = ROLES[portal][0];
+        if (me && me.status === "active" && want && !ROLES[portal].includes(me.role ?? "") && (me.switchRoles ?? []).includes(want)) {
+          await callStaffRpc(supabase, "staff_switch_role", { p_role: want });
+          me.role = want;
+        }
         if (!me || me.ok === false || me.status !== "active" || !ROLES[portal].includes(me.role ?? "")) {
           await supabase.auth.signOut();
           throw new Error(

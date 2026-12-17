@@ -1576,3 +1576,22 @@ describe("Admin prompt 3 part 2", () => {
     expect(await auditCount("health_job_run")).toBe(2);
   });
 });
+
+describe("owner testing: one account switches between the three roles", () => {
+  it("switches only to roles in switch_roles, one role at a time, audited", async () => {
+    await t.as("superuser");
+    await t.db.query("update public.staff_members set switch_roles = '{agent,admin,super_admin}' where user_id = $1", [ADMIN]);
+    await asStaff(AGENT);
+    expect(await rpc("public.staff_switch_role('admin')")).toMatchObject({ ok: false, code: "forbidden" });
+    await asStaff(ADMIN);
+    expect(await rpc<{ switchRoles: string[] }>("public.staff_me()")).toMatchObject({ role: "super_admin", switchRoles: ["agent", "admin", "super_admin"] });
+    expect(await rpc("public.staff_switch_role('agent')")).toMatchObject({ ok: true, role: "agent", changed: true });
+    expect(await rpc("public.staff_app_frame('admin')")).toMatchObject({ ok: false, code: "wrong_app" });
+    expect(await rpc("public.staff_app_frame('support')")).toMatchObject({ ok: true, switchRoles: ["agent", "admin", "super_admin"], me: { refundLimitCents: 20000 } });
+    expect(await rpc("public.staff_switch_role('super_admin')")).toMatchObject({ ok: true, role: "super_admin" });
+    expect(await rpc("public.staff_switch_role('bogus')")).toMatchObject({ ok: false });
+    // Two switches plus the refused "bogus" one: refusals are logged too.
+    await t.as("superuser");
+    expect(await t.one<number>("select count(*)::int as r from public.admin_audit_log where action = 'staff_role_switched' and staff_user = $1", [ADMIN])).toBe(3);
+  });
+});
