@@ -113,34 +113,44 @@ export function StaffSignInForm({
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError) throw userError;
         if (!user) throw new Error("This sign-in link could not be verified. Request a new one.");
+        // Google sign-ins skip YBuy's authenticator (owner decision); the database checks the same rule.
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal?.currentAuthenticationMethods?.some((m) => typeof m !== "string" && m.method === "oauth")) {
+          await finish(supabase);
+          return;
+        }
         const factor = await prepareStaffMfa(supabase);
         setSetup(factor);
         setStage("mfa");
       } else {
         if (!setup) throw new Error("Authenticator setup was not completed. Start again.");
         await verifyStaffMfa(supabase, setup.factorId, mfaCode.trim());
-
-        const me = await callStaffRpc<StaffMe>(supabase, "staff_me", {});
-        // Owner-testing accounts switch to this app's role on sign-in (the server checks switch_roles).
-        const want = ROLES[portal][0];
-        if (me && me.status === "active" && want && !ROLES[portal].includes(me.role ?? "") && (me.switchRoles ?? []).includes(want)) {
-          await callStaffRpc(supabase, "staff_switch_role", { p_role: want });
-          me.role = want;
-        }
-        if (!me || me.ok === false || me.status !== "active" || !ROLES[portal].includes(me.role ?? "")) {
-          await supabase.auth.signOut();
-          throw new Error(
-            `That account is not an active ${LABEL[portal]}. Use the ${LABEL[portal]} sign-in flow.`,
-          );
-        }
-        await recordStaffSignIn(supabase);
-        router.replace(destination);
+        await finish(supabase);
       }
     } catch (err) {
       setError(staffErrorMessage(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Checks the staff role for this app (switching owner-testing accounts), then opens the app. */
+  async function finish(supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>) {
+    const me = await callStaffRpc<StaffMe>(supabase, "staff_me", {});
+    // Owner-testing accounts switch to this app's role on sign-in (the server checks switch_roles).
+    const want = ROLES[portal][0];
+    if (me && me.status === "active" && want && !ROLES[portal].includes(me.role ?? "") && (me.switchRoles ?? []).includes(want)) {
+      await callStaffRpc(supabase, "staff_switch_role", { p_role: want });
+      me.role = want;
+    }
+    if (!me || me.ok === false || me.status !== "active" || !ROLES[portal].includes(me.role ?? "")) {
+      await supabase.auth.signOut();
+      throw new Error(
+        `That account is not an active ${LABEL[portal]}. Use the ${LABEL[portal]} sign-in flow.`,
+      );
+    }
+    await recordStaffSignIn(supabase);
+    router.replace(destination);
   }
 
   const title =
@@ -245,7 +255,7 @@ export function StaffSignInForm({
             </p>
           ) : null}
           <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Please wait…" : stage === "email" ? "Send sign-in email" : stage === "resume" ? "Continue to authenticator" : "Continue"}
+            {busy ? "Please wait…" : stage === "email" ? "Send sign-in email" : "Continue"}
           </Button>
           {stage === "resume" ? (
             <Button type="button" variant="secondary" disabled={busy} className="w-full" onClick={() => {
